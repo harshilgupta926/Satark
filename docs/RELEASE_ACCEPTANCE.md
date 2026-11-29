@@ -1,5 +1,7 @@
 # SATARK Sentinel release acceptance record
 
+> Historical acceptance record. Its candidate SHAs and deployment observations predate current `main`; do not treat them as current acceptance. Use [PROJECT_COMPLETION_PLAN.md](PROJECT_COMPLETION_PLAN.md) for the current review and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for candidate sign-off.
+
 ## Candidate
 
 - Repository: `kaustubhdua/Satark`

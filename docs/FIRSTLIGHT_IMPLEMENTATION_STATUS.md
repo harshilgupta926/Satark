@@ -1,5 +1,7 @@
 # SATARK / FIRSTLIGHT implementation status — 2026-11-12
 
+> Historical implementation and acceptance snapshot. The PR and CI status statements below describe 2026-11-12 and are stale. For the current baseline and completion gates, see [PROJECT_COMPLETION_PLAN.md](PROJECT_COMPLETION_PLAN.md). The production-ready decision remains NO-GO until the applicable external acceptance evidence exists.
+
 ## Current architecture
 
 SATARK and FIRSTLIGHT are a self-hosted, open-source-first security product. SATARK Android File Guard is the offline file-inspection application. FIRSTLIGHT is the authenticated case investigation, evidence, and guarded response workspace.

@@ -93,7 +93,7 @@ jobs:
           SATARK_WEB_URL: http://127.0.0.1:3000
           SATARK_WEB_ARTIFACTS: artifacts/web
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: node tests/browser-smoke.mjs
+        run: npm run test:browser
 
       - name: Test the browser-only workspace end to end (no backend configured)
         env:

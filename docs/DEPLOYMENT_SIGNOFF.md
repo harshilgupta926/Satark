@@ -2,6 +2,8 @@
 
 Last reviewed: 2026-10-20 UTC
 
+> Historical sign-off snapshot. Its deployment IDs, SHA values, Vercel state and failed-smoke observations are not current. See [PROJECT_COMPLETION_PLAN.md](PROJECT_COMPLETION_PLAN.md) for the current baseline review and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for per-release evidence.
+
 **Decision: NO-GO for production readiness.** This is an evidence record, not a promise that a missing check passed. CI proves the checked repository paths only; live-provider and production deployment behavior require separate proof.
 
 ## Candidate and deployment identity

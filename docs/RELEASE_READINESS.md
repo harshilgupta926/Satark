@@ -2,7 +2,7 @@
 
 > Scope: this runbook covers the current SATARK platform: offline Android File Guard, the Next.js operations interface, the self-hosted FIRSTLIGHT API/workers, PostgreSQL persistence, Wazuh-only endpoint telemetry and guarded response. Android File Guard remains independently usable offline; see [LOCAL_OFFLINE_ACCEPTANCE.md](LOCAL_OFFLINE_ACCEPTANCE.md).
 
-This document is retained for legacy Streamlit-specific checks. For the current Next.js + self-hosted SATARK/FIRSTLIGHT product, use [Product completion audit](PRODUCT_COMPLETION_AUDIT.md) as the authoritative release checklist. Passing CI is necessary, but it is not proof of production readiness.
+This document is retained for legacy Streamlit-specific checks. For the current Next.js + self-hosted SATARK/FIRSTLIGHT product, use [Project completion plan](PROJECT_COMPLETION_PLAN.md) for current gates and [Release checklist](RELEASE_CHECKLIST.md) as the per-release evidence record. Passing CI is necessary, but it is not proof of production readiness.
 
 ## Current release posture
 

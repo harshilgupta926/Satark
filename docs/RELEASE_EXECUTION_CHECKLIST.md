@@ -2,6 +2,8 @@
 
 Candidate repository: `kaustubhdua/Satark`, branch `main`.
 
+> Historical execution snapshot based on evidence recorded on 2026-10-20. Candidate SHA, provider status and deployment observations below are stale. Use [PROJECT_COMPLETION_PLAN.md](PROJECT_COMPLETION_PLAN.md) and fill a fresh [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for a release.
+
 **Current decision: NO-GO for production readiness.** Use this as an evidence checklist. A blank or blocked item is not a pass.
 
 ## Current evidence (2026-10-20 UTC)

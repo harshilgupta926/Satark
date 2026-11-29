@@ -1,10 +1,10 @@
 # SATARK project completion plan
 
 **Research date:** 2026-11-30  
-**Checkout reviewed:** `main` at `b15445f6`  
+**Baseline reviewed:** `main` at `fbd000c7cb8b52db9dcb62a47a9d4e3e30dc52a8`; the acceptance changes documented below were then made in the working tree.
 **Purpose:** define what “complete” means for the features shown in the product status screenshot and for a release of the whole platform.
 
-This is a code-and-document review, not a penetration test, mobile-device certification, or fresh production deployment audit. The evidence-based production snapshot currently documented in `PRODUCT_COMPLETION_AUDIT.md` is dated 2026-11-12; recheck the live deployment and CI before using that snapshot as current.
+This is a code-and-document review, not a penetration test, mobile-device certification, or fresh production deployment audit. The production snapshot in `PRODUCT_COMPLETION_AUDIT.md` is dated 2026-11-12 and is stale. A newer production smoke run for the baseline commit passed on 2026-11-29. It verified public routes, baseline headers, configuration, and synthetic local analysis. The hosted-authenticated persistence check was skipped because the deployment was detected in browser-only mode. The run confirms the baseline SHA is deployed, not that hosted case persistence or Wazuh is live.
 
 ## Completion definition
 
@@ -36,6 +36,19 @@ The attached slide's Supabase and “simulated response only” labels do not de
 - Used the MIT-licensed `pdfmake` 0.3.15 package with its bundled Roboto font. The generated document is text-only, client-side, and does not load report-provided images, URLs, or fonts.
 - Added page numbering, generation timestamp, report limitations, bundled Roboto font, and a 300,000-character generation bound. Font coverage is not universal; verify unsupported-script handling before promising every language. JSON remains the fallback for oversized reports.
 - Updated the capability directory and marked the old parity matrix as a historical baseline where it conflicts with newer implementation.
+- Added a dedicated production-browser PDF acceptance test. It generates a 10-page report, checks its PDF header and trailer, parses pages and content with PDF.js, verifies the browser download confirmation, proves a saved report with a mismatched digest cannot download, and proves a digest-matched saved snapshot can download.
+- Wired that acceptance test into `npm run test:browser` and the Web CI browser step. Made the Playwright smoke runner accept an explicit installed Chromium executable for local Windows runs.
+- Normalized Compose fixtures to LF before contract assertions so the package suite runs on Windows checkouts as well as Linux CI.
+
+## Verification completed for this working tree
+
+- `npm run typecheck`: passed.
+- `npm test`: 286 tests passed after the Windows newline fix.
+- `npm run build`: passed using the production configuration. The initial sandboxed build could not create Next.js standalone trace directories; rerunning outside the filesystem sandbox completed successfully.
+- `tests/report-pdf-browser.mjs` against the locally served production build: passed in Chrome. The local export was a valid 10-page PDF; the mocked persistent-report flow rejected a mismatched digest and downloaded a matching snapshot.
+- Full `npm run test:browser`: not fully verified on this Windows host. It stops in existing media-fixture setup because FFmpeg is not installed locally; Web CI installs FFmpeg before running the suite.
+- `python -m pytest tests`: not run successfully on this host. The available Python 3.14 environment lacks project dependencies and is Windows, while one Wazuh test imports POSIX-only `fcntl`. Linux FIRSTLIGHT API CI passed on the baseline SHA; rerun CI for this candidate.
+- Read-only Vercel production environment inventory (secret values not requested) contains no `SATARK_API_INTERNAL_URL`, `FIRSTLIGHT_API_URL`, or `FIRSTLIGHT_API_TOKEN`. It also contains legacy Supabase variable names; current frontend source does not use them. Production persistence therefore cannot be enabled until an actual private API host and scoped credentials are provisioned and configured.
 
 The generated PDF is a readable review artifact, not a cryptographically sealed file. The digest on a persistent report authenticates the retrieved snapshot against the server's stored value; it does not prove source truth, collection history, or custody. PDF output itself is not signed or independently anchored.
 
@@ -71,10 +84,11 @@ The generated PDF is a readable review artifact, not a cryptographically sealed 
 These cannot be completed by changing source code alone:
 
 - Choose a license-compatible IOC feed for the intended use and provide a reviewed feed file/source policy; no feed is bundled by design.
-- Provision the self-hosted API, PostgreSQL/evidence storage, mail/MFA settings, TLS, monitoring and backup destination.
+- Provision the self-hosted API, PostgreSQL/evidence storage, mail/MFA settings, TLS, monitoring and backup destination; configure `SATARK_API_INTERNAL_URL`, `FIRSTLIGHT_API_URL` and scoped server tokens only after those services exist and pass readiness checks.
 - Supply an authorized private Wazuh lab and disposable agents; response stays disabled without that controlled acceptance.
 - Supply physical Android devices/OEMs and a lawful, independently labelled evaluation corpus.
-- Recheck the live Vercel/self-hosted deployments and run authenticated flows; the 2026-11-12 production audit is a dated observation, not today's deployment proof.
+- Configure and verify authenticated flows against a hosted SATARK API; current production smoke detects browser-only mode and skips authenticated persistence reads.
+- Recheck production after this change is deployed, since the existing successful smoke belongs to the baseline SHA, not this working tree.
 
 ## Research basis
 
