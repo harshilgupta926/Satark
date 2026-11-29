@@ -46,9 +46,13 @@ The attached slide's Supabase and “simulated response only” labels do not de
 - `npm test`: 286 tests passed after the Windows newline fix.
 - `npm run build`: passed using the production configuration. The initial sandboxed build could not create Next.js standalone trace directories; rerunning outside the filesystem sandbox completed successfully.
 - `tests/report-pdf-browser.mjs` against the locally served production build: passed in Chrome. The local export was a valid 10-page PDF; the mocked persistent-report flow rejected a mismatched digest and downloaded a matching snapshot.
-- Full `npm run test:browser`: not fully verified on this Windows host. It stops in existing media-fixture setup because FFmpeg is not installed locally; Web CI installs FFmpeg before running the suite.
-- `python -m pytest tests`: not run successfully on this host. The available Python 3.14 environment lacks project dependencies and is Windows, while one Wazuh test imports POSIX-only `fcntl`. Linux FIRSTLIGHT API CI passed on the baseline SHA; rerun CI for this candidate.
+- Full `npm run test:browser`: not fully verified on this Windows host. It stops in existing media-fixture setup because FFmpeg is not installed locally. Web CI installed FFmpeg and Chromium and passed the complete desktop/mobile route suite and dedicated PDF acceptance on the published code commit.
+- `python -m pytest tests`: not run successfully on this host. The available Python 3.14 environment lacks project dependencies and is Windows, while one Wazuh test imports POSIX-only `fcntl`. The Linux API and general CI suites passed on the published code commit.
 - Read-only Vercel production environment inventory (secret values not requested) contains no `SATARK_API_INTERNAL_URL`, `FIRSTLIGHT_API_URL`, or `FIRSTLIGHT_API_TOKEN`. It also contains legacy Supabase variable names; current frontend source does not use them. Production persistence therefore cannot be enabled until an actual private API host and scoped credentials are provisioned and configured.
+
+## Published acceptance evidence
+
+The code and acceptance changes were published as commit [`195f1f8d5524444c7c626eb323fe55b0dd44f2b3`](https://github.com/kaustubhdua/Satark/commit/195f1f8d5524444c7c626eb323fe55b0dd44f2b3). Its [general CI](https://github.com/kaustubhdua/Satark/actions/runs/46323124028), [FIRSTLIGHT API CI](https://github.com/kaustubhdua/Satark/actions/runs/46323124000), [Web CI](https://github.com/kaustubhdua/Satark/actions/runs/46323124070), [CodeQL](https://github.com/kaustubhdua/Satark/actions/runs/46323124002), and [production smoke](https://github.com/kaustubhdua/Satark/actions/runs/46323191735) all passed. The matching Vercel production deployment is READY at `dpl_FXZwbYHKC1xtaiT9hvdkeADfP4mf` and serves that SHA. The production smoke's authenticated persistence step was **skipped** because the deployment is in browser-only mode, so the checks do not demonstrate hosted case storage or authenticated tenant isolation.
 
 The generated PDF is a readable review artifact, not a cryptographically sealed file. The digest on a persistent report authenticates the retrieved snapshot against the server's stored value; it does not prove source truth, collection history, or custody. PDF output itself is not signed or independently anchored.
 
@@ -88,7 +92,7 @@ These cannot be completed by changing source code alone:
 - Supply an authorized private Wazuh lab and disposable agents; response stays disabled without that controlled acceptance.
 - Supply physical Android devices/OEMs and a lawful, independently labelled evaluation corpus.
 - Configure and verify authenticated flows against a hosted SATARK API; current production smoke detects browser-only mode and skips authenticated persistence reads.
-- Recheck production after this change is deployed, since the existing successful smoke belongs to the baseline SHA, not this working tree.
+- Recheck production after any later code change; the successful deployment and smoke evidence above are bound to the published code commit.
 
 ## Research basis
 
