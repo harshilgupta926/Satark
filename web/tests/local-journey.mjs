@@ -76,7 +76,7 @@ const localPdf = await pdfjsLib.getDocument({ data: new Uint8Array(localPdfBytes
 const localPdfPage = await localPdf.getPage(1);
 const localPdfText = (await localPdfPage.getTextContent()).items.map(item => ('str' in item ? item.str : '')).join(' ');
 assert.match(localPdfText, /Local-only report journey/);
-assert.match(await page.getByRole('status').filter({ hasText: /verified its sha-256 digest/i }).innerText(), /downloaded the PDF/i);
+assert.match(await page.getByRole('status').filter({ hasText: /verified its stored sha-256 digest/i }).innerText(), /downloaded the PDF/i);
 // A reload must keep the data: it lives in IndexedDB, not in memory.
 await page.reload({ waitUntil: 'networkidle' });
 await page.locator('.report-history-row').nth(reportCountBefore).waitFor();
