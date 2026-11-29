@@ -7,8 +7,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const base = process.env.SATARK_WEB_URL || 'http://127.0.0.1:3000';
+const artifactDir = process.env.SATARK_WEB_ARTIFACTS || 'artifacts/local-journey';
+await fs.mkdir(artifactDir, { recursive: true });
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'satark-journey-'));
 const csv = path.join(dir, 'events.csv');
 await fs.writeFile(csv, [
@@ -17,7 +20,11 @@ await fs.writeFile(csv, [
   '2026-11-18T09:12:15Z,auth.log,Accepted password for deploy from 203.0.113.50 port 51152 ssh2,critical',
 ].join('\n'));
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+    : {}),
+});
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 const failures = [];
 page.on('pageerror', error => failures.push('pageerror: ' + error.message));
@@ -48,14 +55,35 @@ await page.getByText(/Audit chain valid · \d+ events checked/).waitFor();
 
 await page.goto(base + '/cases', { waitUntil: 'networkidle' });
 await page.getByText('Local journey case').first().waitFor({ timeout: 15000 });
-await page.screenshot({ path: '/tmp/claude-0/audit/local-cases.png', fullPage: true });
+await page.screenshot({ path: path.join(artifactDir, 'local-cases.png'), fullPage: true });
 await page.goto(base + '/reports', { waitUntil: 'networkidle' });
-await page.screenshot({ path: '/tmp/claude-0/audit/local-reports.png', fullPage: true });
+await page.screenshot({ path: path.join(artifactDir, 'local-reports.png'), fullPage: true });
+await page.getByText('Device-saved reports').waitFor();
+await page.getByLabel('Review notes').fill('Local-only report journey; retained in this browser profile.');
+await page.locator('.report-history-row').first().waitFor({ timeout: 15000 });
+const reportCountBefore = await page.locator('.report-history-row').count();
+await page.getByRole('button', { name: /save notes and analysis as report/i }).click();
+await page.getByText(/Saved report snapshot on this device/).waitFor({ timeout: 15000 });
+await page.locator('.report-history-row').nth(reportCountBefore).waitFor();
+const latestLocalReport = page.locator('.report-history-row').first();
+const [localReportPdf] = await Promise.all([
+  page.waitForEvent('download'),
+  latestLocalReport.getByRole('button', { name: /verify & save pdf/i }).click(),
+]);
+const localPdfBytes = await fs.readFile(await localReportPdf.path());
+assert.equal(localPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'local snapshot should download as a PDF');
+const localPdf = await pdfjsLib.getDocument({ data: new Uint8Array(localPdfBytes), disableWorker: true }).promise;
+const localPdfPage = await localPdf.getPage(1);
+const localPdfText = (await localPdfPage.getTextContent()).items.map(item => ('str' in item ? item.str : '')).join(' ');
+assert.match(localPdfText, /Local-only report journey/);
+assert.match(await page.getByRole('status').filter({ hasText: /verified its sha-256 digest/i }).innerText(), /downloaded the PDF/i);
 // A reload must keep the data: it lives in IndexedDB, not in memory.
+await page.reload({ waitUntil: 'networkidle' });
+await page.locator('.report-history-row').nth(reportCountBefore).waitFor();
 await page.goto(base + '/cases', { waitUntil: 'networkidle' });
 await page.getByText('Local journey case').first().waitFor({ timeout: 15000 });
 
 assert.deepEqual(failures, [], 'unexpected failures: ' + failures.join('; '));
-console.log('Local journey passed:', await text('.success-message, [role=status]'));
+console.log('Local journey passed: browser-only case, evidence, investigation, report snapshot, digest verification, PDF export and reload persistence.');
 await browser.close();
 await fs.rm(dir, { recursive: true, force: true });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants, setActiveTenant, type SatarkSession, type SatarkTenant } from '../../lib/satark-auth';
 import { createReportPdf } from '../../lib/create-report-pdf';
+import { useLocalMode } from '../local-workspace-panel';
 
 type CaseRow = { id:string; title:string; status:string; severity:string; updated_at:string };
 type ReportRow = { id:string; tenant_id?:string; case_id:string; title:string; report_version:number; snapshot_sha256:string; created_at:string };
@@ -12,6 +13,7 @@ function saveJson(name:string,value:unknown) {
 }
 
 export default function PersistentReports({notes,analysis}:{notes:string;analysis:unknown}) {
+  const localMode=useLocalMode();
   const [session,setSession]=useState<SatarkSession|null>(null);
   const [tenant,setTenant]=useState<SatarkTenant|null>(null);
   const [cases,setCases]=useState<CaseRow[]>([]);
@@ -21,8 +23,10 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
 
-  async function loadReports(tenantId:string,id:string,token:string) {
-    const response=await fetch('/api/reports?tenant_id='+encodeURIComponent(tenantId)+'&case_id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  async function loadReports(tenantId:string,id:string,token?:string) {
+    const headers:Record<string,string>={};
+    if(token)headers.Authorization='Bearer '+token;
+    const response=await fetch('/api/reports?tenant_id='+encodeURIComponent(tenantId)+'&case_id='+encodeURIComponent(id),{headers,cache:'no-store'});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Could not load persistent reports.');
     setReports(Array.isArray(data.reports)?data.reports:[]);
@@ -46,7 +50,7 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
     setBusy(true);try{await loadReports(tenant.id,id,session.access_token);}catch(e){setError(e instanceof Error?e.message:'Could not load reports.');}finally{setBusy(false);}
   }
   async function saveSnapshot() {
-    if(!tenant||!session||!caseId){setError('Sign in and select a saved case before saving a report.');return;}
+    if(!tenant||(!session&&!localMode.active)||!caseId){setError(localMode.active?'Create or select a local case before saving a report.':'Sign in and select a saved case before saving a report.');return;}
     if(!notes.trim()&&!analysis){setError('Add investigation notes or run an analysis before saving.');return;}
     setBusy(true);setError('');setNotice('');
     const snapshot={schema_version:1,generated_at:new Date().toISOString(),case_id:caseId,tenant_id:tenant.id,notes:notes.trim(),analysis_snapshot:analysis,limitations:[
@@ -55,19 +59,25 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
       'The report digest detects snapshot changes relative to the saved digest; it does not prove source authenticity.',
     ]};
     try{
-      const response=await fetch('/api/reports',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({tenant_id:tenant.id,case_id:caseId,title:'SATARK investigation review',snapshot}),cache:'no-store'});
+      const headers:Record<string,string>={'Content-Type':'application/json'};
+      if(session?.access_token)headers.Authorization='Bearer '+session.access_token;
+      const response=await fetch('/api/reports',{method:'POST',headers,body:JSON.stringify({tenant_id:tenant.id,case_id:caseId,title:'SATARK investigation review',snapshot}),cache:'no-store'});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Could not save report snapshot.');
-      await loadReports(tenant.id,caseId,session.access_token);
-      setNotice('Saved immutable report snapshot. SHA-256: '+(data.report?.snapshot_sha256||data.snapshot_sha256));
+      await loadReports(tenant.id,caseId,session?.access_token);
+      setNotice(localMode.active
+        ? 'Saved report snapshot on this device. Browser SHA-256: '+(data.report?.snapshot_sha256||data.snapshot_sha256)
+        : 'Saved immutable report snapshot. SHA-256: '+(data.report?.snapshot_sha256||data.snapshot_sha256));
     }catch(e){setError(e instanceof Error?e.message:'Could not save report snapshot.');}
     finally{setBusy(false);}
   }
   async function downloadSnapshot(item:ReportRow, format:'json'|'pdf'='json') {
-    if(!session)return;
+    if(!session&&!localMode.active)return;
     setBusy(true);setError('');setNotice('');
     try{
-      const response=await fetch('/api/reports/'+encodeURIComponent(item.id)+'?tenant_id='+encodeURIComponent(item.tenant_id||tenant?.id||''),{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});
+      const headers:Record<string,string>={};
+      if(session?.access_token)headers.Authorization='Bearer '+session.access_token;
+      const response=await fetch('/api/reports/'+encodeURIComponent(item.id)+'?tenant_id='+encodeURIComponent(item.tenant_id||tenant?.id||''),{headers,cache:'no-store'});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Report could not be retrieved or its digest did not match.');
       if(data.integrity?.matched!==true || typeof data.integrity?.actual_sha256!=='string') throw new Error('The saved report integrity check did not pass; export was stopped.');
@@ -76,7 +86,9 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
           {heading:'Verified report snapshot',body:JSON.stringify(data.report?.snapshot ?? data.snapshot ?? data,null,2)},
           {heading:'Integrity',body:'Algorithm: SHA-256\nExpected: '+data.integrity.expected_sha256+'\nCalculated: '+data.integrity.actual_sha256+'\nMatched: true'},
         ],'satark-report-'+item.id);
-        setNotice('Retrieved the saved report, verified its SHA-256 digest, and downloaded the PDF.');
+        setNotice(localMode.active
+          ? 'Retrieved the device-saved report, verified its stored SHA-256 digest, and downloaded the PDF.'
+          : 'Retrieved the saved report, verified its SHA-256 digest, and downloaded the PDF.');
       } else {
         saveJson('satark-report-'+item.id+'.json',data);
         setNotice('Retrieved report snapshot and verified its SHA-256 digest: '+data.integrity.actual_sha256);
@@ -86,9 +98,9 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
   }
 
   return <section className="form-panel persistent-reports" aria-labelledby="persistent-reports-title">
-    <div className="panel-heading"><div><div className="panel-kicker">Server-saved reports</div><h2 id="persistent-reports-title">Reproducible snapshots</h2></div><span className={session?'safe-chip':'review-chip'}>{session?'Authenticated':'Local only'}</span></div>
-    {!session?<p className="empty-state">Sign in to save reports against persistent cases. <a href="/login">Open workspace access →</a></p>:!tenant?<p className="empty-state">No workspace membership is available. <a href="/login">Create a workspace →</a></p>:<>
-      <p className="hint">Workspace: {tenant.name}. Each saved report is an immutable snapshot with a server-generated SHA-256 digest.</p>
+    <div className="panel-heading"><div><div className="panel-kicker">{localMode.active?'Device-saved reports':'Server-saved reports'}</div><h2 id="persistent-reports-title">{localMode.active?'This device report archive':'Reproducible snapshots'}</h2></div><span className={localMode.active?'review-chip':session?'safe-chip':'review-chip'}>{localMode.active?'This device':session?'Authenticated':'Sign in required'}</span></div>
+    {!session&&!localMode.active?<p className="empty-state">Sign in to save reports against persistent cases. <a href="/login">Open workspace access →</a></p>:!tenant?<p className="empty-state">{localMode.active?'The local workspace is still starting. Reload this page to try again.':'No workspace membership is available.'} {!localMode.active&&<a href="/login">Create a workspace →</a>}</p>:<>
+      <p className="hint">Workspace: {tenant.name}. {localMode.active?'Snapshots and SHA-256 checks are stored in this browser profile. Export a device backup regularly; local hashes do not prevent a device owner from changing their data.':'Each saved report is an immutable snapshot with a server-generated SHA-256 digest.'}</p>
       <label className="field-label" htmlFor="report-case-select">Attach report to case</label>
       <select id="report-case-select" value={caseId} onChange={e=>void chooseCase(e.target.value)} disabled={busy||!cases.length}>
         {!cases.length&&<option value="">No saved cases available</option>}
