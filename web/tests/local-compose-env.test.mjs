@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const compose = await readFile(new URL('../../docker-compose.local.yml', import.meta.url), 'utf8');
+const compose = (await readFile(new URL('../../docker-compose.local.yml', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
 test('local Compose uses SATARK-owned persistent database and evidence storage', () => {
   assert.match(compose, /SATARK_DATABASE_URL: \$\{SATARK_DATABASE_URL:-sqlite:\/\/\/\/data\/satark\.db\}/);

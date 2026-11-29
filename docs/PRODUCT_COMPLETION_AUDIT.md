@@ -6,6 +6,8 @@
 **UI refresh:** PR #245 merged to `main`  
 **Evidence-first FIRSTLIGHT changes:** PR #246 open; exact-head CI required
 
+> Historical snapshot: this audit describes repository and production state observed on 2026-11-12. PR state, deployment, and release checks below are not current. For the current completion criteria and latest production-smoke evidence, use [PROJECT_COMPLETION_PLAN.md](PROJECT_COMPLETION_PLAN.md). Do not use this record as current release sign-off.
+
 This audit separates implemented code, automated test evidence, and external operational acceptance. A feature is not production-ready because a screen exists, a configuration template exists, or a CI mock passes.
 
 ## Product definition
