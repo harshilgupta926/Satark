@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants, setActiveTenant, type SatarkSession, type SatarkTenant } from '../../lib/satark-auth';
+import { createReportPdf } from '../../lib/create-report-pdf';
 
 type CaseRow = { id:string; title:string; status:string; severity:string; updated_at:string };
 type ReportRow = { id:string; tenant_id?:string; case_id:string; title:string; report_version:number; snapshot_sha256:string; created_at:string };
@@ -62,15 +63,24 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
     }catch(e){setError(e instanceof Error?e.message:'Could not save report snapshot.');}
     finally{setBusy(false);}
   }
-  async function downloadSnapshot(item:ReportRow) {
+  async function downloadSnapshot(item:ReportRow, format:'json'|'pdf'='json') {
     if(!session)return;
     setBusy(true);setError('');setNotice('');
     try{
       const response=await fetch('/api/reports/'+encodeURIComponent(item.id)+'?tenant_id='+encodeURIComponent(item.tenant_id||tenant?.id||''),{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Report could not be retrieved or its digest did not match.');
-      saveJson('satark-report-'+item.id+'.json',data);
-      setNotice('Retrieved report snapshot and verified its SHA-256 digest: '+data.integrity.actual_sha256);
+      if(data.integrity?.matched!==true || typeof data.integrity?.actual_sha256!=='string') throw new Error('The saved report integrity check did not pass; export was stopped.');
+      if(format==='pdf') {
+        await createReportPdf(item.title,[
+          {heading:'Verified report snapshot',body:JSON.stringify(data.report?.snapshot ?? data.snapshot ?? data,null,2)},
+          {heading:'Integrity',body:'Algorithm: SHA-256\nExpected: '+data.integrity.expected_sha256+'\nCalculated: '+data.integrity.actual_sha256+'\nMatched: true'},
+        ],'satark-report-'+item.id);
+        setNotice('Retrieved the saved report, verified its SHA-256 digest, and downloaded the PDF.');
+      } else {
+        saveJson('satark-report-'+item.id+'.json',data);
+        setNotice('Retrieved report snapshot and verified its SHA-256 digest: '+data.integrity.actual_sha256);
+      }
     }catch(e){setError(e instanceof Error?e.message:'Report retrieval failed.');}
     finally{setBusy(false);}
   }
@@ -85,7 +95,7 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
         {cases.map(item=><option key={item.id} value={item.id}>{item.title} · {item.status}</option>)}
       </select>
       <button className="btn btn-primary" type="button" onClick={()=>void saveSnapshot()} disabled={busy||!caseId}>{busy?'Working…':'Save notes and analysis as report'}</button>
-      <div className="saved-cases"><strong>Saved report history</strong>{reports.length?reports.map(item=><div className="report-history-row" key={item.id}><div><strong>{item.title}</strong><small>{new Date(item.created_at).toLocaleString()} · v{item.report_version} · {item.snapshot_sha256.slice(0,16)}…</small></div><button className="mini-btn" type="button" disabled={busy} onClick={()=>void downloadSnapshot(item)}>Verify & export JSON</button></div>):<p className="empty-state">No persistent report snapshots for this case yet.</p>}</div>
+      <div className="saved-cases"><strong>Saved report history</strong>{reports.length?reports.map(item=><div className="report-history-row" key={item.id}><div><strong>{item.title}</strong><small>{new Date(item.created_at).toLocaleString()} · v{item.report_version} · {item.snapshot_sha256.slice(0,16)}…</small></div><button className="mini-btn" type="button" disabled={busy} onClick={()=>void downloadSnapshot(item)}>Verify & export JSON</button><button className="mini-btn" type="button" disabled={busy} onClick={()=>void downloadSnapshot(item,'pdf')}>Verify & save PDF</button></div>):<p className="empty-state">No persistent report snapshots for this case yet.</p>}</div>
     </>}
     {error&&<p className="error-message" role="alert">{error}</p>}
     {notice&&<p className="success-message" role="status">{notice}</p>}

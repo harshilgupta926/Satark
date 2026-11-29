@@ -3,6 +3,7 @@
 import SiteHeader from '../site-header';
 import { useEffect, useState } from 'react';
 import PersistentReports from './persistent-reports';
+import { createReportPdf } from '../../lib/create-report-pdf';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
 
@@ -35,6 +36,9 @@ export default function ReportsPage() {
   const [report, setReport] = useState('');
   const [exported, setExported] = useState(false);
   const [savedAnalysis, setSavedAnalysis] = useState<SavedAnalysis | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState('');
+  const [pdfReady, setPdfReady] = useState(false);
 
   useEffect(() => {
     try {
@@ -51,6 +55,7 @@ export default function ReportsPage() {
     try { window.sessionStorage.removeItem(LAST_ANALYSIS_KEY); } catch {}
     setSavedAnalysis(null);
     setExported(false);
+    setPdfReady(false);
   }
 
   function saveFile(filename: string, content: string, type: string) {
@@ -109,6 +114,33 @@ export default function ReportsPage() {
     }, null, 2) + '\n', 'application/json;charset=utf-8');
   }
 
+  async function downloadPdf() {
+    const notes = report.trim();
+    if (!notes && !savedAnalysis) return;
+    const analysis = savedAnalysis?.analysis;
+    const sections = [
+      ...(notes ? [{ heading: 'Review notes', body: notes }] : []),
+      ...(analysis ? [
+        { heading: 'Analysis summary', body: `${analysis.threat_category} · heuristic priority ${analysis.risk_score}/100\n${analysis.summary}` },
+        { heading: 'Deterministic signals', body: analysis.deterministic_signals.join('\n') || 'None reported' },
+        { heading: 'Indicators', body: analysis.key_indicators.join('\n') || 'None reported' },
+        { heading: 'Recommendations', body: analysis.recommendations.join('\n') || 'None reported' },
+        { heading: 'Limitations and method', body: `${analysis.limitations.join('\n')}\nModel/method: ${analysis.model}\nCaptured: ${savedAnalysis?.created_at}` },
+      ] : []),
+    ];
+    setPdfBusy(true);
+    setPdfError('');
+    setPdfReady(false);
+    try {
+      await createReportPdf('SATARK investigation review', sections, 'satark-investigation-review');
+      setPdfReady(true);
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : 'PDF generation failed. Export the JSON record instead.');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return (
     <main className="shell">
       <SiteHeader />
@@ -129,18 +161,20 @@ export default function ReportsPage() {
             </> : <p>No successful analysis is available in this browser tab. Run an analysis first to include its findings in exports.</p>}
           </div>
           <label htmlFor="notes">Review notes</label>
-          <textarea id="notes" value={report} onChange={event => { setReport(event.target.value); setExported(false); }}
+          <textarea id="notes" value={report} onChange={event => { setReport(event.target.value); setExported(false); setPdfReady(false); }}
             maxLength={20000} placeholder="Example: Sender display name differs from the actual address. Verify through the official channel…"
             aria-describedby="notes-hint" />
           <div className="form-bottom">
             <span className="hint" id="notes-hint" aria-live="polite">{report.length.toLocaleString()} / 20,000 characters</span>
             <div className="button-row">
-              <button className="btn btn-secondary" type="button" disabled={!report} onClick={() => { setReport(''); setExported(false); }}>Clear notes</button>
+              <button className="btn btn-secondary" type="button" disabled={!report} onClick={() => { setReport(''); setExported(false); setPdfReady(false); }}>Clear notes</button>
               <button className="btn btn-primary" type="button" disabled={!report.trim() && !savedAnalysis} onClick={download}>Export notes (.txt) ↓</button>
               <button className="btn btn-secondary" type="button" disabled={!report.trim() && !savedAnalysis} onClick={downloadJson}>Export notes (.json) ↓</button>
+              <button className="btn btn-secondary" type="button" disabled={pdfBusy || (!report.trim() && !savedAnalysis)} onClick={() => void downloadPdf()}>{pdfBusy ? 'Creating PDF…' : 'Download report (.pdf) ↓'}</button>
             </div>
           </div>
-          <p className="export-feedback" role="status" aria-live="polite">{exported ? 'Your notes were sent to the browser download manager.' : ''}</p>
+          <p className="export-feedback" role="status" aria-live="polite">{exported ? 'Your notes were sent to the browser download manager.' : pdfReady ? 'Your report PDF was sent to the browser download manager.' : ''}</p>
+          {pdfError && <p className="error-message" role="alert">{pdfError}</p>}
         </section>
         <PersistentReports notes={report} analysis={savedAnalysis} />
         <div className="notice-panel"><strong>Report boundary</strong><p>Local exports include notes and, when available, the last successful analysis snapshot from this browser tab. Persistent reports are immutable snapshots attached to a case and have a server-calculated digest. Neither type is a certified forensic report or proof of source authenticity.</p></div>

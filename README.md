@@ -37,7 +37,7 @@ SATARK is an independent cybersecurity project with two complementary products: 
 
 | Mode | What you need | What works |
 | --- | --- | --- |
-| **Browser-only** (default when no backend is configured) | Just the Next.js app, for example on Vercel | Scam-awareness learning, file and message analysis, cases, notes, findings, SHA-256-verified evidence, sealed reports, the hash-chained audit trail with verification, JSON export/import backup, and the full ten-rule FIRSTLIGHT investigation, all stored in your own browser and never uploaded |
+| **Browser-only** (default when no backend is configured) | Just the Next.js app, for example on Vercel | Scam-awareness learning, file and message analysis, cases, notes, findings, SHA-256-verified evidence, report downloads as PDF/TXT/JSON, the hash-chained audit trail with verification, JSON export/import backup, and the full ten-rule FIRSTLIGHT investigation, all stored in your own browser and never uploaded |
 | **Hosted / self-hosted** | FastAPI backend, PostgreSQL, worker (see [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) and [docs/HOSTED_DEPLOYMENT.md](docs/HOSTED_DEPLOYMENT.md)) | Everything above plus real accounts, MFA, multi-user tenants, durable server-side investigations, optional S3 evidence storage, Wazuh telemetry and four-eyes guarded response |
 
 The Android app is built and emulator-tested by CI; an installable debug-signed evaluation APK with a SHA-256 file is published on the repository's Releases page (see [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)).
@@ -63,6 +63,7 @@ a port of the Python one and is checked against it with a shared golden fixture.
 - [Wazuh API acceptance](docs/FIRSTLIGHT_WAZUH_API.md)
 - [Live response safety controls](docs/FIRSTLIGHT_LIVE_RESPONSE.md)
 - [Response approval executor design](docs/FIRSTLIGHT_RESPONSE_EXECUTOR.md)
+- [Project completion plan and acceptance gates](docs/PROJECT_COMPLETION_PLAN.md)
 - [Exact-commit release gate](release-gate/EXACT_SHA.md)
 
 ### Self-hosted deployment

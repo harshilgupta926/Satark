@@ -1,7 +1,7 @@
 # SATARK security-tool parity and restoration matrix
 
 Baseline reviewed: main at 265dae7f97d7a6c1fde342db93e76dd0ccd6eedf (2026-10-14).
-This is a current-state inventory and acceptance plan, not a claim that every gate has passed.
+This matrix is a historical baseline and acceptance plan; its rows are not a current implementation inventory. Current code has since added the browser-local media/document tools, self-hosted tenant workspace, guarded Wazuh response, and report print-to-PDF flow. Release acceptance still requires live environment evidence.
 
 ## Status vocabulary
 
@@ -25,10 +25,10 @@ This is a current-state inventory and acceptance plan, not a claim that every ga
 | Deterministic signal ledger | evidence_engine.py, findings.py, satark_utils.py | Some deterministic signals in local analysis API | Define shared typed signal schema and preserve provenance/source spans | Unit tests show each signal references observable input and avoids unsupported certainty |
 | Evidence and timeline | FIRSTLIGHT engines and ingestion modules | /firstlight training flow plus persistence APIs | Connect scanner outputs to stable case evidence IDs; reconcile timestamps/hashes after reload | Fresh-session case lifecycle and refresh/retry/duplicate-write tests |
 | Image metadata/integrity | Related preprocessing helpers | /image-review browser-side inspection and SHA-256 | Keep as a distinct utility and test resource bounds/file handling | Known fixture hashes, malformed image and dimension tests |
-| Case persistence | Legacy history is session-oriented | Supabase case/evidence/finding/report APIs | Run two-tenant isolation and end-to-end persistence tests | User A cannot read/write/export/verify user B records; saved case survives refresh |
-| Reports | reports.py and legacy PDF output | Local TXT/JSON and persistent-report components; full PDF journey not established | Produce case-linked PDF/JSON/CSV with hashes, timestamps, methods, sources and limitations | Export reconciles with saved records and refuses cross-tenant access |
+| Case persistence | Legacy history is session-oriented | Browser-local workspace or authenticated self-hosted case/evidence/finding/report APIs | Run two-tenant isolation and end-to-end persistence tests against the deployed API | User A cannot read/write/export/verify user B records; saved case survives refresh |
+| Reports | reports.py and legacy PDF output | Browser-generated PDF/TXT/JSON; persistent snapshots download JSON or generate PDF after server digest verification | Validate pagination, Unicode, large-report bounds, saved-record reconciliation and cross-tenant denial | Export reconciles with saved records and refuses cross-tenant access |
 | Learning | scam_challenge.py and ui/learning.py | /learn educational UI | Preserve content; label visual OTP demo as non-authentication | Quiz/reset/keyboard tests; no OTP success presented as identity verification |
-| Real response actions | Optional integrations/response_actions.py adapters | FIRSTLIGHT controls are simulated | Keep real actions disabled until explicit target-bound authorization and safe integration tests | Simulation causes no real action; adapter tests use mocks/non-destructive targets only |
+| Real response actions | Optional integrations/response_actions.py adapters | Guarded Wazuh 4.14.x response API is implemented; browser-only actions remain unavailable, and live response is disabled by default | Keep real actions disabled until explicit target-bound authorization and safe authorized-lab integration tests | Browser-only mode causes no real action; authorized lab acceptance covers approval, execution, independent verification and recovery |
 
 ## Required architecture
 
