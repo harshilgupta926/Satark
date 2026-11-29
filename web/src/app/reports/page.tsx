@@ -147,7 +147,7 @@ export default function ReportsPage() {
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">Reports</div>
         <h1>Keep the reasoning reviewable.</h1>
-        <p className="lead">Draft and export review notes locally, or save an immutable report snapshot against a persistent case when signed in.</p>
+        <p className="lead">Draft and export review notes locally. Save report snapshots to this browser in device-only mode or to a shared workspace when using the hosted service.</p>
         <section className="form-panel" aria-labelledby="notes-title">
           <h2 id="notes-title">Investigation notes</h2>
           <p className="field-note">Record observable facts, evidence references, unresolved questions, and your next steps. Reports remain local to this browser session unless you export them.</p>
@@ -177,7 +177,7 @@ export default function ReportsPage() {
           {pdfError && <p className="error-message" role="alert">{pdfError}</p>}
         </section>
         <PersistentReports notes={report} analysis={savedAnalysis} />
-        <div className="notice-panel"><strong>Report boundary</strong><p>Local exports include notes and, when available, the last successful analysis snapshot from this browser tab. Persistent reports are immutable snapshots attached to a case and have a server-calculated digest. Neither type is a certified forensic report or proof of source authenticity.</p></div>
+        <div className="notice-panel"><strong>Report boundary</strong><p>Local exports include notes and, when available, the last successful analysis snapshot from this browser tab. Saved report snapshots are attached to a case and their stored SHA-256 digest is checked on retrieval; device-local hashes do not protect against deliberate changes by the device owner. Neither type is a certified forensic report or proof of source authenticity.</p></div>
       </div>
     </main>
   );
