@@ -17,11 +17,15 @@ try {
   page.on('pageerror', error => { throw error; });
   const response = await page.goto(`${baseURL}/reports`, { waitUntil: 'networkidle' });
   assert.ok(response && response.status() === 200, 'reports page should load successfully');
+  assert.equal(await page.getByRole('button', { name: /download report \(\.pdf\)/i }).isDisabled(), true,
+    'an empty report should not offer an enabled PDF download');
 
   const notes = [
     'Synthetic PDF acceptance fixture. Reports are local review artifacts, not proof of authenticity.',
     'Accented Latin: café, naïve, résumé.',
+    'Mixed scripts: सुरक्षा परीक्षण · 安全確認 · 🔒',
     'Wrapped URL: https://example.invalid/' + 'segment-'.repeat(45) + 'end',
+    'Long unbroken token: ' + 'A'.repeat(512),
     ...Array.from({ length: 220 }, (_, index) => `Observation ${index + 1}: synthetic content checks wrapping, pagination and footers.`),
   ].join('\n\n');
   await page.getByLabel('Review notes').fill(notes);
@@ -51,7 +55,7 @@ try {
 
   const tenantId = '22222222-2222-4222-8222-222222222222';
   const caseId = '33333333-3333-4333-8333-333333333333';
-  const reportRows = ['tampered', 'verified'].map(id => ({
+  const reportRows = ['tampered', 'verified', 'oversized'].map(id => ({
     id: `report-${id}`,
     tenant_id: tenantId,
     case_id: caseId,
@@ -74,6 +78,10 @@ try {
     else if (url.pathname === '/api/reports/report-verified') body = {
       report: { snapshot: { marker: 'verified-snapshot-acceptance' } },
       integrity: { matched: true, expected_sha256: 'c'.repeat(64), actual_sha256: 'c'.repeat(64) },
+    };
+    else if (url.pathname === '/api/reports/report-oversized') body = {
+      report: { snapshot: { marker: 'oversized-snapshot-acceptance', content: 'x'.repeat(300_001) } },
+      integrity: { matched: true, expected_sha256: 'd'.repeat(64), actual_sha256: 'd'.repeat(64) },
     };
     else return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Unexpected mock API request.' }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -99,7 +107,13 @@ try {
   const verifiedText = (await verifiedPage.getTextContent()).items.map(item => ('str' in item ? item.str : '')).join(' ');
   assert.match(verifiedText, /verified-snapshot-acceptance/);
   assert.match(await page.getByRole('status').filter({ hasText: /verified its sha-256 digest/i }).innerText(), /downloaded the PDF/i);
-  console.log(`PASS report PDF: ${document.numPages} pages, valid structure, extracted content and download feedback.`);
+
+  const oversizedRow = historyRows.nth(2);
+  const oversizedDownload = page.waitForEvent('download', { timeout: 1000 }).then(() => true, () => false);
+  await oversizedRow.getByRole('button', { name: /verify & save pdf/i }).click();
+  await page.getByRole('alert').filter({ hasText: /too large to export as one pdf/i }).waitFor();
+  assert.equal(await oversizedDownload, false, 'an oversized report must show an error and must not produce a PDF');
+  console.log(`PASS report PDF: ${document.numPages} pages, mixed-script and long-token input, verified digest gate, size-limit error and download feedback.`);
 } finally {
   await browser.close();
 }
