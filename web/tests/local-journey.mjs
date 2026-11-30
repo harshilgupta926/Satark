@@ -56,6 +56,22 @@ await page.getByText(/Audit chain valid · \d+ events checked/).waitFor();
 await page.goto(base + '/cases', { waitUntil: 'networkidle' });
 await page.getByText('Local journey case').first().waitFor({ timeout: 15000 });
 await page.screenshot({ path: path.join(artifactDir, 'local-cases.png'), fullPage: true });
+const [workspaceBackupDownload] = await Promise.all([
+  page.waitForEvent('download'),
+  page.getByRole('button', { name: 'Export backup' }).click(),
+]);
+const workspaceBackup = JSON.parse(await fs.readFile(await workspaceBackupDownload.path(), 'utf8'));
+assert.equal(workspaceBackup.format, 'satark-local-workspace');
+assert.equal(typeof workspaceBackup.export_sha256, 'string');
+const alteredWorkspaceBackup = structuredClone(workspaceBackup);
+alteredWorkspaceBackup.state.cases[0].title = 'Altered local backup';
+await page.getByLabel('Choose a SATARK workspace backup').setInputFiles({
+  name: 'altered-workspace.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify(alteredWorkspaceBackup)),
+});
+await page.getByRole('alert').filter({ hasText: /backup file was modified after export/i }).waitFor();
+await page.getByText('Local journey case').first().waitFor();
 await page.goto(base + '/reports', { waitUntil: 'networkidle' });
 await page.screenshot({ path: path.join(artifactDir, 'local-reports.png'), fullPage: true });
 await page.getByText('Device-saved reports').waitFor();
