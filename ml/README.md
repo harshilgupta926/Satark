@@ -25,6 +25,11 @@ python ml/train_pdf_model.py --data <reviewed-pdf-feature-dataset.csv>
 python ml/train_image_model.py --cache <reviewed-image-feature-cache.csv>
 ```
 
+Each trainer now rejects an empty or single-class train/validation/test split
+before fitting or calculating thresholds and metrics. This prevents a run from
+reporting metrics when a split cannot represent both classes; it does not make
+the source data representative or the resulting model reliable by itself.
+
 Do not copy newly generated model files into the web application until dataset
 rights, feature-extraction parity, split methodology, threshold selection,
 metrics, and parity fixtures have been reviewed. Never present an advisory

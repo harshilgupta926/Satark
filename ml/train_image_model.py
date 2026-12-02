@@ -8,6 +8,10 @@ the exact same bucketed forensic tokens locally with zero network calls.
 from __future__ import annotations
 import argparse, csv, hashlib, io, json, random
 from pathlib import Path
+if __package__:
+    from .training_validation import validate_binary_splits
+else:
+    from training_validation import validate_binary_splits
 
 
 SEED = 20261127
@@ -214,10 +218,12 @@ def main():
     tr, va = int(0.8 * n), int(0.9 * n)
     parts = {"train": rows[:tr], "val": rows[tr:va], "test": rows[va:]}
 
+    y = {k: np.array([l for _, l in v]) for k, v in parts.items()}
+    validate_binary_splits(y)
+
     cv = CountVectorizer(analyzer=lambda s: s.split(), binary=True, min_df=2)
     cv.fit([t for t, _ in parts["train"]])
     X = {k: cv.transform([t for t, _ in v]) for k, v in parts.items()}
-    y = {k: np.array([l for _, l in v]) for k, v in parts.items()}
 
     clf = LogisticRegression(C=1.0, max_iter=800, solver="liblinear", class_weight="balanced").fit(X["train"], y["train"])
     vs = clf.decision_function(X["val"])

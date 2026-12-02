@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import io
+import os
 import sqlite3
 import tarfile
 import tempfile
 import unittest
+from contextlib import closing
 from unittest import mock
 from pathlib import Path
 
@@ -14,6 +16,14 @@ from scripts.satark_backup import _pg_env, create_backup, restore_backup, verify
 
 
 class SatarkBackupTests(unittest.TestCase):
+    def _symlink_or_skip(self, link: Path, target: Path, *, target_is_directory=False):
+        try:
+            link.symlink_to(target, target_is_directory=target_is_directory)
+        except OSError as exc:
+            if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows symlink privilege is unavailable in this environment")
+            raise
+
     def test_sqlite_database_and_private_evidence_round_trip(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -21,7 +31,7 @@ class SatarkBackupTests(unittest.TestCase):
             evidence = root / "source-evidence"
             evidence.mkdir()
             (evidence / "case-1.json").write_text('{"event":"login"}', encoding="utf-8")
-            with sqlite3.connect(database) as connection:
+            with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute("CREATE TABLE incidents (id INTEGER PRIMARY KEY, title TEXT)")
                 connection.execute("INSERT INTO incidents(title) VALUES (?)", ("Synthetic incident",))
                 connection.execute("CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, object_key TEXT)")
@@ -39,10 +49,10 @@ class SatarkBackupTests(unittest.TestCase):
             restored_evidence = root / "restored-evidence"
             restored_manifest = restore_backup(archive, f"sqlite:///{restored_database}", restored_evidence)
             self.assertEqual(restored_manifest["evidence_objects_rebased"], 1)
-            with sqlite3.connect(restored_database) as connection:
+            with closing(sqlite3.connect(restored_database)) as connection, connection:
                 row = connection.execute("SELECT title FROM incidents WHERE id = 1").fetchone()
             self.assertEqual(row[0], "Synthetic incident")
-            with sqlite3.connect(restored_database) as connection:
+            with closing(sqlite3.connect(restored_database)) as connection, connection:
                 restored_object_key = connection.execute(
                     "SELECT object_key FROM satark_evidence WHERE id = 'evidence-1'"
                 ).fetchone()[0]
@@ -52,11 +62,12 @@ class SatarkBackupTests(unittest.TestCase):
                 (restored_evidence / "case-1.json").read_text(encoding="utf-8"),
                 '{"event":"login"}',
             )
-            import stat
-            self.assertEqual(stat.S_IMODE(archive.stat().st_mode), 0o600)
-            self.assertEqual(stat.S_IMODE(restored_database.stat().st_mode), 0o600)
-            self.assertEqual(stat.S_IMODE(restored_evidence.stat().st_mode), 0o700)
-            self.assertEqual(stat.S_IMODE((restored_evidence / "case-1.json").stat().st_mode), 0o600)
+            if os.name != "nt":
+                import stat
+                self.assertEqual(stat.S_IMODE(archive.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(restored_database.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(restored_evidence.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE((restored_evidence / "case-1.json").stat().st_mode), 0o600)
 
 
     def test_firstlight_response_ledger_is_included_and_restored(self):
@@ -66,10 +77,10 @@ class SatarkBackupTests(unittest.TestCase):
             evidence = root / "source-evidence"
             evidence.mkdir()
             ledger = root / "response-ledger.sqlite3"
-            with sqlite3.connect(database) as connection:
+            with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute("CREATE TABLE incidents (id INTEGER PRIMARY KEY, title TEXT)")
                 connection.execute("INSERT INTO incidents(title) VALUES ('lab incident')")
-            with sqlite3.connect(ledger) as connection:
+            with closing(sqlite3.connect(ledger)) as connection, connection:
                 connection.execute("CREATE TABLE audit_events (sequence INTEGER PRIMARY KEY, event_type TEXT)")
                 connection.execute("INSERT INTO audit_events(event_type) VALUES ('approval.requested')")
 
@@ -82,7 +93,7 @@ class SatarkBackupTests(unittest.TestCase):
             restored_evidence = root / "restored-evidence"
             restored_ledger = root / "restored-response-ledger.sqlite3"
             restore_backup(archive, f"sqlite:///{restored_database}", restored_evidence, restored_ledger)
-            with sqlite3.connect(restored_ledger) as connection:
+            with closing(sqlite3.connect(restored_ledger)) as connection, connection:
                 row = connection.execute("SELECT event_type FROM audit_events WHERE sequence=1").fetchone()
             self.assertEqual(row[0], "approval.requested")
 
@@ -92,7 +103,7 @@ class SatarkBackupTests(unittest.TestCase):
             database = root / "source.db"
             evidence = root / "evidence"
             evidence.mkdir()
-            with sqlite3.connect(database) as connection:
+            with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute("CREATE TABLE test (value TEXT)")
                 connection.execute("INSERT INTO test(value) VALUES ('ok')")
             archive = root / "good.tar.gz"
@@ -125,7 +136,7 @@ class SatarkBackupTests(unittest.TestCase):
             database = root / "source.db"
             evidence = root / "source-evidence"
             evidence.mkdir()
-            with sqlite3.connect(database) as connection:
+            with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute("CREATE TABLE test (value TEXT)")
             archive = root / "backup.tar.gz"
             create_backup(archive, f"sqlite:///{database}", evidence)
@@ -133,18 +144,18 @@ class SatarkBackupTests(unittest.TestCase):
             real_target = root / "real-evidence"
             real_target.mkdir()
             evidence_link = root / "evidence-link"
-            evidence_link.symlink_to(real_target, target_is_directory=True)
+            self._symlink_or_skip(evidence_link, real_target, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, "symbolic link"):
                 restore_backup(archive, f"sqlite:///{root / 'target.db'}", evidence_link)
 
             database_link = root / "database-link.db"
-            database_link.symlink_to(database)
+            self._symlink_or_skip(database_link, database)
             with self.assertRaisesRegex(FileNotFoundError, "unsafe"):
                 create_backup(root / "linked-source-backup.tar.gz", f"sqlite:///{database_link}", evidence)
 
             evidence_source_link = root / "evidence-source-link"
-            evidence_source_link.symlink_to(evidence, target_is_directory=True)
-            with sqlite3.connect(root / "another.db") as connection:
+            self._symlink_or_skip(evidence_source_link, evidence, target_is_directory=True)
+            with closing(sqlite3.connect(root / "another.db")) as connection, connection:
                 connection.execute("CREATE TABLE test (value TEXT)")
             with self.assertRaisesRegex(ValueError, "symbolic link"):
                 create_backup(root / "linked-evidence-backup.tar.gz", f"sqlite:///{root / 'another.db'}", evidence_source_link)
@@ -155,7 +166,7 @@ class SatarkBackupTests(unittest.TestCase):
             database = root / "source.db"
             evidence = root / "source-evidence"
             evidence.mkdir()
-            with sqlite3.connect(database) as connection:
+            with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute("CREATE TABLE test (value TEXT)")
             archive = root / "backup.tar.gz"
             create_backup(archive, f"sqlite:///{database}", evidence)
