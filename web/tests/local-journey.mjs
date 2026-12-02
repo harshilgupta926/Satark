@@ -43,7 +43,7 @@ await page.getByRole('button', { name: /save case, evidence/i }).click();
 await page.getByText(/Saved case/).first().waitFor({ timeout: 20000 });
 await page.setInputFiles('#private-evidence-file', csv);
 await page.getByRole('button', { name: /attach file/i }).click();
-await page.getByText(/Private file uploaded/).waitFor();
+await page.getByText(/Original evidence saved in this browser only\. SHA-256:/).waitFor();
 const originalFileRow = page.locator('.case-note').filter({ hasText: 'events.csv' }).first();
 await originalFileRow.getByRole('button', { name: /verify sha-256/i }).click();
 await page.getByText(/Original file integrity matches: events\.csv/i).waitFor();

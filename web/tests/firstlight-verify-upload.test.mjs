@@ -30,6 +30,12 @@ test('browser-only evidence feedback does not claim server storage or verificati
   assert.match(download, /:\s*' after the server verified its stored SHA-256 digest\.'/);
 });
 
+test('browser-only acceptance journey expects the local evidence message', () => {
+  const journey = readFileSync(new URL('./local-journey.mjs', import.meta.url), 'utf8');
+  assert.match(journey, /getByText\(\/Original evidence saved in this browser only\\\. SHA-256:/);
+  assert.doesNotMatch(journey, /getByText\(\/Private file uploaded/);
+});
+
 test('audit-chain message uses the fields the API actually returns', () => {
   assert.match(panel, /result\.events_checked/);
   assert.match(panel, /result\.failed_event_id/);
