@@ -1150,3 +1150,241 @@ input[type=file]::file-selector-button:hover { background: rgba(81,220,255,.17);
   .subpage { animation: none !important; }
   .nav-links a, .btn, .mini-btn, .finding-card { transition: none !important; }
 }
+
+
+/* -------------------------------------------------------------------------
+   Product-wide polish: capability directory, learning, authentication,
+   saved cases and analysis results. Shared patterns keep route changes calm
+   and predictable while retaining SATARK's arcade signal palette.
+   ------------------------------------------------------------------------- */
+.subpage > .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin-bottom: 12px;
+  padding: 4px 9px;
+  border: 1px solid rgba(92,243,210,.2);
+  border-radius: 999px;
+  background: rgba(92,243,210,.055);
+  color: var(--arcade-aqua);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.subpage > h1 span {
+  background: linear-gradient(100deg, #b8d6e8, #78e6dc 72%, #d7ff70);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.subpage > .lead { margin-bottom: clamp(22px, 3vw, 32px); }
+
+.workspace-grid { gap: 14px; }
+.workspace-card {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(105,184,221,.2);
+  background:
+    radial-gradient(ellipse 18rem 12rem at 100% 0%, rgba(81,220,255,.065), transparent 74%),
+    linear-gradient(145deg, rgba(14,32,54,.97), rgba(6,17,31,.99));
+  box-shadow: 0 1px 0 rgba(255,255,255,.025) inset, 0 16px 42px -32px rgba(0,0,0,.92);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.workspace-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--arcade-cyan), var(--arcade-aqua), var(--arcade-lime));
+  opacity: .4;
+}
+.workspace-card:hover,
+a.workspace-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(81,220,255,.4);
+  background:
+    radial-gradient(ellipse 18rem 12rem at 100% 0%, rgba(92,243,210,.1), transparent 74%),
+    linear-gradient(145deg, rgba(17,39,64,.98), rgba(6,17,31,.99));
+  box-shadow: 0 18px 42px rgba(0,0,0,.24), 0 0 24px rgba(81,220,255,.07);
+}
+.workspace-card h2, .workspace-card h3 { color: #effaff; }
+.workspace-card p { color: #9fb7ca; }
+.workspace-card .btn { margin-top: auto; align-self: flex-start; }
+.status-line strong {
+  border-color: rgba(81,220,255,.22);
+  background: rgba(81,220,255,.07);
+  color: #c9f6ff;
+}
+.capability-grid .workspace-card { min-height: 214px; }
+
+.form-panel,
+.info-panel,
+.auth-card,
+.persistent-case-panel,
+.persistent-reports,
+.quiz-card {
+  border-color: rgba(105,184,221,.2);
+  background:
+    radial-gradient(ellipse 25rem 16rem at 100% 0%, rgba(81,220,255,.045), transparent 74%),
+    linear-gradient(145deg, rgba(13,31,52,.97), rgba(6,17,31,.99));
+  box-shadow: var(--arcade-glow);
+}
+.form-panel h2, .info-panel h2, .auth-card h2, .quiz-card h2 { color: #effaff; }
+.form-panel .field-note, .form-panel .muted { color: #9bb3c8; }
+.form-panel label, .auth-card label { display: block; margin: 13px 0 7px; }
+.form-panel textarea { width: 100%; }
+.form-bottom { color: #8fa9bf; }
+.form-actions { flex-wrap: wrap; }
+
+.analysis-result {
+  border: 1px solid rgba(81,220,255,.24);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 28rem 18rem at 100% 0%, rgba(167,139,250,.08), transparent 75%),
+    linear-gradient(145deg, rgba(13,31,52,.98), rgba(6,17,31,.99));
+  box-shadow: var(--arcade-glow);
+}
+.result-top { border-bottom-color: rgba(105,184,221,.15); }
+.risk-meter-panel {
+  border-color: rgba(105,184,221,.18);
+  border-radius: 12px;
+  background: rgba(4,14,27,.62);
+}
+.risk-meter-track { background: rgba(105,184,221,.16); }
+.evidence {
+  border-color: rgba(105,184,221,.17);
+  border-radius: 11px;
+  background: rgba(81,220,255,.035);
+}
+.analysis-empty-state {
+  border: 1px dashed rgba(105,184,221,.28);
+  border-radius: 14px;
+  background: rgba(81,220,255,.025);
+}
+
+.case-register { gap: 12px; }
+.case-register-card {
+  border: 1px solid rgba(105,184,221,.2);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(14,32,54,.96), rgba(6,17,31,.99));
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.case-register-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(81,220,255,.34);
+  box-shadow: var(--arcade-glow);
+}
+.case-register-top { color: #9db6ca; }
+.case-register-card h3 { color: #effaff; }
+.case-id, .case-id code { color: #8ea9bf; }
+.case-toolbar, .case-filters {
+  border-color: rgba(105,184,221,.16);
+}
+.case-metrics {
+  border-color: rgba(105,184,221,.18);
+  background: rgba(81,220,255,.035);
+}
+.workspace-choice {
+  border-color: rgba(105,184,221,.2);
+  background: rgba(5,16,30,.8);
+  color: #dceefa;
+}
+.workspace-choice:hover:not(:disabled) {
+  border-color: rgba(81,220,255,.4);
+  background: rgba(81,220,255,.07);
+}
+
+.auth-layout { align-items: stretch; }
+.auth-aside {
+  position: relative;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid rgba(81,220,255,.18);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 26rem 20rem at 0% 0%, rgba(81,220,255,.1), transparent 75%),
+    linear-gradient(145deg, rgba(13,31,52,.88), rgba(6,17,31,.96));
+}
+.auth-aside h1 { color: #f1faff; }
+.auth-aside h1 span { color: var(--arcade-aqua); }
+.auth-aside .lead { color: #a9bfd2; }
+.auth-aside .info-panel { border-color: rgba(105,184,221,.18); background: rgba(5,16,30,.62); }
+.auth-card { border-radius: 17px; }
+.auth-card .card-head { color: var(--arcade-aqua); border-bottom-color: rgba(105,184,221,.16); }
+.auth-card .pill { border-color: rgba(81,220,255,.24); background: rgba(81,220,255,.07); color: #c9f6ff; }
+.workspace-list { gap: 9px; }
+.workspace-choice[aria-pressed="true"] {
+  border-color: rgba(81,220,255,.52);
+  background: linear-gradient(110deg, rgba(81,220,255,.12), rgba(92,243,210,.06));
+  box-shadow: inset 2px 0 var(--arcade-cyan);
+}
+
+.academy-lessons { margin-top: 24px; }
+.academy-lessons > h2 { color: #effaff; font-size: clamp(21px, 2.5vw, 28px); }
+.lesson-grid { gap: 11px; }
+.lesson-card {
+  overflow: hidden;
+  border: 1px solid rgba(105,184,221,.19);
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(14,32,54,.96), rgba(6,17,31,.99));
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.lesson-card:hover, .lesson-card[open] {
+  border-color: rgba(81,220,255,.35);
+  box-shadow: 0 12px 28px rgba(0,0,0,.18), 0 0 18px rgba(81,220,255,.045);
+}
+.lesson-card summary { padding: 16px; }
+.lesson-index {
+  border: 1px solid rgba(81,220,255,.28);
+  border-radius: 9px;
+  background: rgba(81,220,255,.08);
+  color: var(--arcade-cyan);
+  font-family: var(--mono);
+}
+.lesson-head strong { color: #edfaff; }
+.lesson-head span { color: #91a9bf; }
+.lesson-steps { color: #b1c6d7; }
+.satark-rule {
+  border-color: rgba(92,243,210,.22);
+  border-left-color: var(--arcade-aqua);
+}
+.quiz-progress-track { background: rgba(105,184,221,.15); }
+.quiz-progress-track > span {
+  background: linear-gradient(90deg, var(--arcade-cyan), var(--arcade-aqua), var(--arcade-lime));
+  box-shadow: 0 0 14px rgba(81,220,255,.25);
+}
+.quiz-options button {
+  border-color: rgba(105,184,221,.2);
+  border-radius: 10px;
+  background: rgba(5,16,30,.78);
+  color: #d9eaf5;
+}
+.quiz-options button:hover:not(:disabled) {
+  border-color: rgba(81,220,255,.42);
+  background: rgba(81,220,255,.07);
+}
+.quiz-options button[aria-pressed="true"] {
+  border-color: rgba(81,220,255,.52);
+  background: linear-gradient(110deg, rgba(81,220,255,.13), rgba(92,243,210,.07));
+}
+.quiz-explanation {
+  border-color: rgba(92,243,210,.2);
+  border-radius: 11px;
+  background: rgba(92,243,210,.045);
+}
+
+@media (max-width: 860px) {
+  .auth-aside { padding: 20px; }
+  .capability-grid .workspace-card { min-height: 0; }
+}
+@media (max-width: 560px) {
+  .workspace-grid { grid-template-columns: 1fr; }
+  .form-panel, .info-panel, .auth-card, .quiz-card { padding: 18px; }
+  .case-register-card { padding: 16px; }
+  .case-toolbar { align-items: stretch; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-card, .case-register-card, .lesson-card { transition: none !important; }
+}
