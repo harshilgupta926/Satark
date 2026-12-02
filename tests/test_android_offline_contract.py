@@ -196,6 +196,14 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn('" NOT STARTED · LOCAL ONLY"', source)
         self.assertIn('"last_scan_not_started"', source)
 
+    def test_foreground_batch_scan_shows_per_file_progress_and_stops_between_files(self):
+        source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        self.assertIn('actionButton("Cancel after current file")', source)
+        self.assertIn('status.text = "SCANNING FILE " + (index + 1)', source)
+        self.assertIn('if (cancelScanRequested.get()) {', source)
+        self.assertIn('"NOT SCANNED · " + cancelledCount + " file(s) were cancelled before scanning started."', source)
+        self.assertIn('putInt("last_scan_cancelled", cancelledCount)', source)
+
     def test_ember_import_requires_pinned_dataset_and_source_archive_provenance(self):
         source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
         self.assertIn('manifest.optString("upstream_revision") != pinnedRevision', source)
