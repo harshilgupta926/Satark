@@ -59,8 +59,18 @@ try {
   await page.locator('#document-file').setInputFiles({ name: 'synthetic-scanned.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
   await page.getByRole('button', { name: /extract and inspect locally/i }).click();
   await page.getByRole('status').filter({ hasText: /no selectable text was extracted/i }).waitFor();
-  await page.getByRole('button', { name: /run local ocr \(english\)/i }).click();
-  await page.getByRole('status').filter({ hasText: /local english ocr completed/i }).waitFor({ timeout: 120_000 });
+  await page.getByRole('button', { name: /run local ocr \\(english\\)/i }).click();
+  const ocrSuccess = page.getByRole('status').filter({ hasText: /local english ocr completed/i });
+  const ocrFailure = page.getByRole('alert').filter({ hasText: /local ocr could not finish/i });
+  const ocrOutcome = await Promise.race([
+    ocrSuccess.waitFor({ state: 'visible', timeout: 120_000 }).then(() => 'success'),
+    ocrFailure.waitFor({ state: 'visible', timeout: 120_000 }).then(() => 'failure'),
+  ]);
+  assert.equal(
+    ocrOutcome,
+    'success',
+    `Local OCR must complete with bundled same-origin assets. Failure: ${await ocrFailure.innerText().catch(() => 'No OCR error was rendered.')}`,
+  );
 
   const preview = page.locator('.extracted-text-preview');
   await page.getByRole('button', { name: /show extracted text/i }).click();
