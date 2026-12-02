@@ -553,7 +553,7 @@ async function inspectViewport(viewport, label) {
       await page.getByRole('status').filter({ hasText: /local extraction complete/i }).waitFor();
       await page.getByText('Urgency or time pressure', { exact: true }).waitFor();
       await page.getByText('Credential or verification-code request', { exact: true }).waitFor();
-      assert.equal(await page.locator('.local-review-hash').innerText(), expectedPdfHash,
+      assert.equal(await page.locator('.local-review-hash code').innerText(), expectedPdfHash,
         'document review should preserve and fingerprint the exact original PDF bytes after worker parsing');
       assert.match(await page.locator('body').innerText(), /not uploaded|no file upload/i,
         'document review should explain its local-only processing boundary');
