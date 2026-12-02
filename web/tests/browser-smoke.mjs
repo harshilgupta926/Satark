@@ -99,6 +99,13 @@ async function inspectViewport(viewport, label) {
         },
       });
     }
+    if (window.location.pathname === '/reports') {
+      const removeItem = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function (key) {
+        if (key === 'satark:last-analysis:v1') throw new DOMException('storage blocked', 'SecurityError');
+        return removeItem.call(this, key);
+      };
+    }
   });
   for (const route of routes) {
     const response = await page.goto(baseURL + route.path, { waitUntil: 'networkidle' });
@@ -367,6 +374,11 @@ async function inspectViewport(viewport, label) {
       await page.getByRole('button', { name: /clear notes/i }).click();
       assert.equal(await notes.inputValue(), '');
       assert.equal(await exportButton.isDisabled(), false, 'analysis-only export should remain available after clearing notes');
+      await page.getByRole('button', { name: 'Remove session analysis' }).click();
+      await page.getByRole('alert').filter({ hasText: /storage blocked removal/i }).waitFor();
+      await page.getByText('Suspicious · Risk signal 72/100').waitFor();
+      assert.equal(await exportButton.isDisabled(), false,
+        'a failed storage removal must retain the analysis and keep its export available');
     }
     if (route.path === '/learn') {
       for (const name of ['q0', 'q1', 'q2']) await page.locator(`input[name="${name}"]`).nth(name === 'q0' ? 1 : name === 'q1' ? 2 : 1).check();
