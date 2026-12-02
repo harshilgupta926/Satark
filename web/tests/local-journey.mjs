@@ -1,7 +1,7 @@
 // Opt-in end-to-end journey against a web server with NO backend configured (browser-only mode).
 //   SATARK_WEB_URL=http://127.0.0.1:3000 node tests/local-journey.mjs
-// Signs up a throwaway account, imports a real CSV, saves a case, uploads and verifies an original file,
-// runs a durable investigation and verifies the audit chain. Fails on any unexpected HTTP >= 400.
+// Exercises the browser-only workspace: imports a real CSV, saves a case, uploads and verifies an original file,
+// runs a local investigation, exports/restores a backup, and verifies the audit chain. Fails on unexpected HTTP >= 400.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -103,6 +103,13 @@ await page.getByLabel('Choose a SATARK workspace backup').setInputFiles({
   buffer: Buffer.from(JSON.stringify(alteredWorkspaceBackup)),
 });
 await page.getByRole('alert').filter({ hasText: /backup file was modified after export/i }).waitFor();
+await page.getByText('Local journey case').first().waitFor();
+await page.getByLabel('Choose a SATARK workspace backup').setInputFiles({
+  name: 'workspace-backup.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify(workspaceBackup)),
+});
+await page.getByText(/Imported 1 case\(s\), 1 evidence item\(s\) and \d+ verified audit events/).waitFor();
 await page.getByText('Local journey case').first().waitFor();
 await page.goto(base + '/reports', { waitUntil: 'networkidle' });
 await page.screenshot({ path: path.join(artifactDir, 'local-reports.png'), fullPage: true });
