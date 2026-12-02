@@ -24,11 +24,11 @@ test('QR page uses bounded local decoding and never fetches decoded URLs', async
   assert.ok(source.includes('Select and copy the payload text above instead.'), 'clipboard failures must provide a usable fallback');
 });
 
-test('capability directory labels unported media tools honestly', async () => {
+test('capability directory labels local media tools and their limits honestly', async () => {
   const source = await readFile(new URL('../src/app/tools/page.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('QR-code investigation'));
   assert.ok(source.includes('PDF & text document review'));
   assert.ok(source.includes('Video frame sampling'));
-  assert.ok(source.includes('OCR for scanned PDFs'));
+  assert.ok(source.includes('Optional English OCR covers up to 10 low-text'));
   assert.ok(source.includes('does not analyze audio'));
 });

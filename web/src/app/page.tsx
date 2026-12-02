@@ -164,7 +164,7 @@ export default function Home() {
 
         <section className="sentinel-boundary" aria-label="Capability status">
           <div className="boundary-icon"><ShieldAlert size={18} aria-hidden="true" /></div>
-          <div><strong>Built for careful triage, not false certainty.</strong><p>OCR for scanned PDFs, audio analysis and deepfake detection are not supported. QR destinations and submitted URLs are never visited automatically, and persistent case history depends on a configured workspace database. A missing signal never proves that content is safe.</p></div>
+          <div><strong>Built for careful triage, not false certainty.</strong><p>Scanned PDFs have optional bounded English OCR; audio analysis and deepfake detection are not supported. QR destinations and submitted URLs are never visited automatically, and persistent case history depends on a configured workspace database. A missing signal never proves that content is safe.</p></div>
           <a href="/tools">Capability status <ArrowUpRight size={15} aria-hidden="true" /></a>
         </section>
 
