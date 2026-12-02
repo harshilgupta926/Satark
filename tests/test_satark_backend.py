@@ -3,7 +3,9 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import os
 from pathlib import Path
+import subprocess
 
 import pytest
 from argon2 import PasswordHasher
@@ -425,11 +427,30 @@ def test_evidence_objects_are_written_with_private_permissions(monkeypatch, tmp_
     tenant_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     case_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
     object_dir = backend.evidence_directory(tenant_id, case_id)
-    object_path = backend.write_private_evidence_object(object_dir, "evidence-1", b"private evidence")
-    assert object_path.read_bytes() == b"private evidence"
-    assert object_path.stat().st_mode & 0o777 == 0o600
-    assert object_dir.stat().st_mode & 0o777 == 0o700
-    assert root.stat().st_mode & 0o777 == 0o700
+    if os.name == "nt":
+        try:
+            object_path = backend.write_private_evidence_object(object_dir, "evidence-1", b"private evidence")
+        except OSError as exc:
+            # Sandboxed Windows temp volumes can retain inherited broad ACLs
+            # despite icacls reporting success. Such volumes must fail closed.
+            assert "ACL" in str(exc) or "permissions" in str(exc)
+            assert not (object_dir / "evidence-1").exists()
+            assert not (object_dir / "evidence-1.part").exists()
+        else:
+            assert object_path.read_bytes() == b"private evidence"
+            for private_path in (root, object_dir, object_path):
+                acl = subprocess.run(
+                    ["icacls", str(private_path)], check=True, capture_output=True, text=True, encoding="utf-8",
+                ).stdout
+                assert "S-1-1-0" not in acl, "Everyone must not have evidence access"
+                assert "Authenticated Users" not in acl
+                assert "BUILTIN\\Users" not in acl
+    else:
+        object_path = backend.write_private_evidence_object(object_dir, "evidence-1", b"private evidence")
+        assert object_path.read_bytes() == b"private evidence"
+        assert object_path.stat().st_mode & 0o777 == 0o600
+        assert object_dir.stat().st_mode & 0o777 == 0o700
+        assert root.stat().st_mode & 0o777 == 0o700
 
 
 def test_untrusted_evidence_download_is_attachment_with_nosniff(client):
