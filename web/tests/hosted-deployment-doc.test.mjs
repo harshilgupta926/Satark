@@ -5,6 +5,7 @@ import test from 'node:test';
 
 const root = new URL('../../', import.meta.url);
 const doc = readFileSync(new URL('docs/HOSTED_DEPLOYMENT.md', root), 'utf8');
+const liveJourney = readFileSync(new URL('web/tests/live-journey.mjs', root), 'utf8');
 
 test('every SATARK_/FIRSTLIGHT_ variable named in the hosted guide exists in the code', () => {
   const names = new Set([...doc.matchAll(/`((?:SATARK|FIRSTLIGHT)_[A-Z0-9_]+)`/g)].map((m) => m[1]));
@@ -19,4 +20,13 @@ test('the images the guide relies on install the S3 client', () => {
   for (const file of ['Dockerfile.firstlight-api', 'Dockerfile.firstlight-investigation-worker']) {
     assert.match(readFileSync(new URL(file, root), 'utf8'), /requirements-s3\.txt/, file);
   }
+});
+
+test('the hosted live journey creates portable screenshots and closes resources after failure', () => {
+  assert.match(liveJourney, /SATARK_WEB_ARTIFACTS \|\| 'artifacts\/live-journey'/);
+  assert.match(liveJourney, /await fs\.mkdir\(artifactDir, \{ recursive: true \}\)/);
+  assert.match(liveJourney, /path\.join\(artifactDir, 'cases\.png'\)/);
+  assert.match(liveJourney, /path\.join\(artifactDir, 'reports\.png'\)/);
+  assert.doesNotMatch(liveJourney, /\/tmp\/claude-0\/audit/);
+  assert.match(liveJourney, /finally\s*\{[\s\S]*?browser\.close\(\)[\s\S]*?fs\.rm\(dir/);
 });
