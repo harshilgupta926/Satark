@@ -299,6 +299,7 @@ export default function PdfReviewPage() {
             id="document-file"
             type="file"
             accept=".pdf,.txt,.md,.csv,.log,application/pdf,text/plain,text/markdown,text/csv"
+            disabled={busy}
             onChange={event => selectFile(event.target.files?.[0] ?? null)}
             aria-describedby="document-file-help"
           />

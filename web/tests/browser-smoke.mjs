@@ -77,13 +77,28 @@ async function inspectViewport(viewport, label) {
   // session fixture on that route so this browser smoke can exercise its UI;
   // server APIs still reject the non-provider token and no auth gate is bypassed.
   await page.addInitScript(() => {
-    if (window.location.pathname !== '/firstlight') return;
-    localStorage.setItem('satark:auth-session:v1', JSON.stringify({
-      access_token: 'browser-smoke-not-a-real-access-token',
-      refresh_token: 'browser-smoke-not-a-real-refresh-token',
-      expires_at: Date.now() + 60 * 60 * 1000,
-      user: { id: '11111111-1111-4111-8111-111111111111', email: 'browser-smoke@example.invalid' },
-    }));
+    if (window.location.pathname === '/firstlight') {
+      localStorage.setItem('satark:auth-session:v1', JSON.stringify({
+        access_token: 'browser-smoke-not-a-real-access-token',
+        refresh_token: 'browser-smoke-not-a-real-refresh-token',
+        expires_at: Date.now() + 60 * 60 * 1000,
+        user: { id: '11111111-1111-4111-8111-111111111111', email: 'browser-smoke@example.invalid' },
+      }));
+    }
+    if (window.location.pathname === '/qr') {
+      const state = { formats: null, sourceDimensions: null };
+      Object.defineProperty(window, '__satarkQrSmoke', { value: state });
+      Object.defineProperty(window, 'BarcodeDetector', {
+        configurable: true,
+        value: class {
+          constructor(options) { state.formats = options?.formats ?? null; }
+          async detect(source) {
+            state.sourceDimensions = [source.width, source.height];
+            return [{ rawValue: 'https://example.invalid/login' }];
+          }
+        },
+      });
+    }
   });
   for (const route of routes) {
     const response = await page.goto(baseURL + route.path, { waitUntil: 'networkidle' });
@@ -443,6 +458,24 @@ async function inspectViewport(viewport, label) {
         'document review should fingerprint the original PDF bytes');
       assert.match(await page.locator('body').innerText(), /not uploaded|no file upload/i,
         'document review should explain its local-only processing boundary');
+    }
+    if (route.path === '/qr') {
+      const qrSmokeImage = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAC0lEQVR4nGNgQAYAAA4AAamRc7EAAAAASUVORK5CYII=',
+        'base64',
+      );
+      await page.locator('#qr-image').setInputFiles({
+        name: 'synthetic-qr-smoke.png',
+        mimeType: 'image/png',
+        buffer: qrSmokeImage,
+      });
+      await page.getByRole('button', { name: /decode qr locally/i }).click();
+      await page.getByRole('status').filter({ hasText: /decoded locally with the browser decoder/i }).waitFor();
+      await page.getByText('https://example.invalid/login', { exact: true }).waitFor();
+      const detectorState = await page.evaluate(() => window.__satarkQrSmoke);
+      assert.deepEqual(detectorState.formats, ['qr_code']);
+      assert.deepEqual(detectorState.sourceDimensions, [2, 2]);
+      assert.equal(new URL(page.url()).pathname, '/qr', 'decoded URL must not navigate automatically');
     }
     if (route.path === '/media-review') {
       // MediaRecorder-generated WebM often lacks a finite Duration element in headless

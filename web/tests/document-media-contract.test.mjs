@@ -14,6 +14,7 @@ test('document review keeps parsing bounded and in-browser', async () => {
   assert.ok(!source.includes('fetch('), 'document content must not be sent over the network by this page');
   assert.ok(source.includes('OCR is not included'));
   assert.ok(source.includes('not evidence that the document is safe'));
+  assert.match(source, /id="document-file"[\s\S]*?disabled=\{busy\}/, 'file selection must not replace a document during extraction');
 });
 
 test('media review bounds browser-local sampling and makes no authenticity claim', async () => {
@@ -28,6 +29,8 @@ test('media review bounds browser-local sampling and makes no authenticity claim
   assert.ok(!source.includes('fetch('), 'video content must not be uploaded by this page');
   assert.ok(source.includes('not a deepfake'));
   assert.ok(source.includes('No file upload'));
+  assert.match(source, /id="media-file"[\s\S]*?disabled=\{busy\}/, 'file selection must not replace a video during sampling');
+  assert.ok(source.includes('video.currentSrc !== objectUrl'), 'late metadata/error events from a previous video must be ignored');
   assert.ok(source.includes("extractImageFeatureStats(orig, compressedContext.getImageData(0, 0, grid, grid).data, grid)"));
   assert.ok(!source.includes('elaMean: 3.0'), 'video model input must not use a hard-coded ELA value');
   assert.ok(!source.includes('elaHighRatio: 0.03'), 'video model input must use measured JPEG residuals');

@@ -278,7 +278,7 @@ export default function MediaReviewPage() {
   function handleMetadata(event: SyntheticEvent<HTMLVideoElement>) {
     const video = event.currentTarget;
     const selected = file;
-    if (!selected) return;
+    if (!selected || !objectUrl || video.currentSrc !== objectUrl) return;
     const durationSeconds = video.duration;
     const width = video.videoWidth;
     const height = video.videoHeight;
@@ -386,10 +386,11 @@ export default function MediaReviewPage() {
           <h2 id="media-input-heading">Choose a video</h2>
           <p className="muted">The supported browser decoder must be able to read the clip. This feature does not inspect audio, run deepfake detection, transcribe speech or parse all container metadata.</p>
           <label className="field-label" htmlFor="media-file">Video file</label>
-          <input id="media-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={event => chooseFile(event.target.files?.[0] ?? null)} />
+          <input id="media-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={busy} onChange={event => chooseFile(event.target.files?.[0] ?? null)} />
           {file && <div className="file-selection"><Video size={18} /><div><strong>{file.name}</strong><span>{(file.size / (1024 * 1024)).toFixed(2)} MiB · local preview</span></div><button type="button" className="btn btn-secondary" onClick={clear} disabled={busy}><RotateCcw size={14} /> Clear</button></div>}
           {objectUrl && <div className="local-video-preview"><video ref={videoRef} src={objectUrl} controls playsInline preload="metadata" onLoadedMetadata={handleMetadata} onError={event => {
             const video = event.currentTarget;
+            if (video.currentSrc !== objectUrl) return;
             const hasUsableMetadata = Number.isFinite(video.duration) && video.duration > 0 && video.videoWidth > 0 && video.videoHeight > 0;
             if (!hasUsableMetadata) setError('This browser cannot decode the selected video. Try a supported MP4 or WebM re-encoded with a browser-compatible codec.');
           }} aria-label="Locally loaded video preview" /></div>}

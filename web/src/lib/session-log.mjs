@@ -32,6 +32,15 @@ export function parseLog(serialized) {
   }
 }
 
+export function clearLog(storage) {
+  try {
+    storage.removeItem(SESSION_LOG_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function appendEntry(entries, { category, score, now = new Date() }) {
   const entry = normalizeEntry({ at: now.toISOString(), category, score });
   return entry ? [...entries, entry].slice(-MAX_ENTRIES) : entries;

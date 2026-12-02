@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_ENTRIES, appendEntry, parseLog, summarize, summaryText } from '../src/lib/session-log.mjs';
+import { MAX_ENTRIES, SESSION_LOG_KEY, appendEntry, clearLog, parseLog, summarize, summaryText } from '../src/lib/session-log.mjs';
 
 const at = new Date('2026-11-17T08:00:00Z');
 
@@ -43,6 +43,13 @@ test('parseLog tolerates corrupt or tampered storage', () => {
   for (const bad of [null, undefined, '', 'not json', '{}', '"x"', '5', 'null']) assert.deepEqual(parseLog(bad), [], String(bad));
   const mixed = JSON.stringify([{ at: at.toISOString(), category: 'Phishing', score: 50 }, { at: 'nope', score: 1 }, null, 7, { category: 'x' }]);
   assert.equal(parseLog(mixed).length, 1);
+});
+
+test('clearLog reports storage failures instead of claiming that session data was erased', () => {
+  const removed = [];
+  assert.equal(clearLog({ removeItem: key => removed.push(key) }), true);
+  assert.deepEqual(removed, [SESSION_LOG_KEY]);
+  assert.equal(clearLog({ removeItem() { throw new Error('storage denied'); } }), false);
 });
 
 test('the exported summary is plain text with a limitations note and no content', () => {
