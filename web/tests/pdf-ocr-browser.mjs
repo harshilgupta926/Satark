@@ -47,7 +47,12 @@ try {
   page.setDefaultTimeout(20_000);
   const errors = [];
   const offOrigin = [];
+  const failedRequests = [];
+  const consoleErrors = [];
+  const ocrProgressLog = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('requestfailed', request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText || 'unknown' }));
   page.on('request', request => { if (new URL(request.url()).origin !== baseURL) offOrigin.push(request.url()); });
   const response = await page.goto(`${baseURL}/pdf-review`, { waitUntil: 'networkidle' });
   assert.equal(response?.status(), 200);
@@ -63,9 +68,12 @@ try {
   const ocrSuccess = page.getByRole('status').filter({ hasText: /local english ocr completed/i });
   const ocrFailure = page.getByRole('alert').filter({ hasText: /local ocr could not finish/i });
   const ocrOutcome = await Promise.race([
-    ocrSuccess.waitFor({ state: 'visible', timeout: 120_000 }).then(() => 'success'),
-    ocrFailure.waitFor({ state: 'visible', timeout: 120_000 }).then(() => 'failure'),
-  ]);
+    ocrSuccess.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'success'),
+    ocrFailure.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'failure'),
+  ]).catch(async error => {
+    const progress = await page.locator('body').innerText();
+    throw new Error(`OCR did not reach a terminal state: ${error.message}. Visible progress: ${progress.slice(-1800)}. Failed requests: ${JSON.stringify(failedRequests)}. Console errors: ${JSON.stringify(consoleErrors)}. Page errors: ${JSON.stringify(errors)}`);
+  });
   assert.equal(
     ocrOutcome,
     'success',
