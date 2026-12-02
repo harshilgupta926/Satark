@@ -5623,6 +5623,21 @@ body {
   background-size: 36px 36px;
 }
 
+/* Keep instrumentation monospace while using the product sans for reading. */
+h1,
+h2,
+h3,
+h4,
+.hero h1,
+.subpage > h1 {
+  font-family: var(--font);
+  letter-spacing: -.035em;
+}
+
+body::after {
+  opacity: .035;
+}
+
 :root {
   --bg: #080b12;
   --surface: #0d1523;
