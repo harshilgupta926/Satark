@@ -1874,18 +1874,23 @@ def list_audit_events(tenant_id: str, case_id: str, user: User = Depends(current
 @router.get("/audit/verify")
 def verify_audit_chain(tenant_id: str, user: User = Depends(current_user), db: Session = Depends(db_session)):
     require_membership(db, user, tenant_id)
-    rows = db.scalars(select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.sequence.asc())).all()
+    rows = db.scalars(
+        select(AuditEvent).where(AuditEvent.tenant_id == tenant_id)
+        .order_by(AuditEvent.sequence.asc())
+    ).yield_per(500)
     previous = "0" * 64
+    events_checked = 0
     for row in rows:
+        events_checked += 1
         record = {"tenant_id": row.tenant_id, "actor_id": row.actor_id, "event_type": row.event_type,
                   "payload": row.payload, "previous_hash": row.previous_hash}
         canonical = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         actual = hashlib.sha256(canonical.encode()).hexdigest()
         if row.previous_hash != previous or not hmac.compare_digest(actual, row.event_hash):
-            return {"tenant_id": tenant_id, "chain_valid": False, "events_checked": len(rows),
+            return {"tenant_id": tenant_id, "chain_valid": False, "events_checked": events_checked,
                     "failed_event_id": row.id, "failure": "hash_or_link_mismatch"}
         previous = row.event_hash
-    return {"tenant_id": tenant_id, "chain_valid": True, "events_checked": len(rows),
+    return {"tenant_id": tenant_id, "chain_valid": True, "events_checked": events_checked,
             "head_sha256": previous, "verified_at": utcnow().isoformat()}
 
 

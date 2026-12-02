@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
 const baseURL = process.env.SATARK_WEB_URL || 'http://127.0.0.1:3000';
+const ffmpegPath = process.env.SATARK_FFMPEG_PATH || 'ffmpeg';
 const learningDataDir = process.env.SATARK_WEB_LEARNING_DATA || fileURLToPath(new URL('../src/data/learning/', import.meta.url));
 const artifactDir = process.env.SATARK_WEB_ARTIFACTS || 'artifacts/web';
 await fs.mkdir(artifactDir, { recursive: true });
@@ -577,7 +578,7 @@ async function inspectViewport(viewport, label) {
       // MediaRecorder-generated WebM often lacks a finite Duration element in headless
       // Chromium. Generate a deterministic, finalized fixture with FFmpeg instead.
       const fixturePath = path.join(artifactDir, `synthetic-media-${label}.webm`);
-      const generated = spawnSync('ffmpeg', [
+      const generated = spawnSync(ffmpegPath, [
         '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i',
         'color=c=0x132b3c:s=320x180:r=8', '-t', '2.2',
         '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8',
