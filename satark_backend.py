@@ -108,11 +108,14 @@ def write_private_evidence_object(object_dir: Path, evidence_id: str, raw: bytes
             os.fsync(handle.fileno())
         os.replace(temporary, object_path)
         os.chmod(object_path, 0o600)
-        directory_fd = os.open(str(object_dir), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        # Windows does not permit opening directories as file descriptors;
+        # file bytes are still fsynced above and os.replace remains atomic.
+        if os.name != "nt":
+            directory_fd = os.open(str(object_dir), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         return object_path
     except Exception:
         temporary.unlink(missing_ok=True)
@@ -1784,8 +1787,13 @@ def create_evidence_record(body: dict, user: User = Depends(current_user), db: S
     except ValueError:
         raise HTTPException(400, "observed_at must include an explicit timezone.")
     observed = observed.astimezone(timezone.utc)
-    metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    raw = json.dumps(metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    metadata = body.get("metadata", {})
+    if not isinstance(metadata, dict):
+        raise HTTPException(400, "Evidence metadata must be an object.")
+    try:
+        raw = json.dumps(metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError, RecursionError):
+        raise HTTPException(400, "Evidence metadata must contain valid JSON values.")
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(413, "Evidence metadata exceeds 4 MiB.")
     evidence_id = str(uuid.uuid4())
