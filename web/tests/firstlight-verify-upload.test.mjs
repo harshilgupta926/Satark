@@ -16,6 +16,20 @@ test('upload confirmation reads the digest from the evidence object the API retu
   assert.doesNotMatch(panel, /result\.integrity\.source_sha256/);
 });
 
+test('browser-only evidence feedback does not claim server storage or verification', () => {
+  const uploadStart = panel.indexOf('async function uploadOriginal');
+  const auditStart = panel.indexOf('async function verifyAuditChain', uploadStart);
+  const upload = panel.slice(uploadStart, auditStart);
+  assert.match(upload, /setMessage\(localMode\.active\s*\?\s*'Original evidence saved in this browser only\. SHA-256: '/);
+  assert.match(upload, /:\s*'Private file uploaded\. Server SHA-256: '/);
+
+  const downloadStart = panel.indexOf('async function downloadOriginal');
+  const verifyStart = panel.indexOf('async function verifyOriginal', downloadStart);
+  const download = panel.slice(downloadStart, verifyStart);
+  assert.match(download, /localMode\.active\s*\?\s*' after this browser verified its stored SHA-256 digest\.'/);
+  assert.match(download, /:\s*' after the server verified its stored SHA-256 digest\.'/);
+});
+
 test('audit-chain message uses the fields the API actually returns', () => {
   assert.match(panel, /result\.events_checked/);
   assert.match(panel, /result\.failed_event_id/);
