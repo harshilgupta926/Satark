@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -81,12 +82,13 @@ def build(input_dir: Path, csv_dir: Path, output_db: Path, *, split="train", fil
         stats = store.stats()
         if stats["total"] == 0 or stats["total"] != imported_rows:
             raise ValueError("Built starter database has inconsistent indicator counts.")
-        with sqlite3.connect(output_db) as db:
-            db.execute("PRAGMA journal_mode=DELETE")
-            integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-            if integrity != "ok":
-                raise ValueError("Generated SQLite starter database failed integrity_check.")
-            db.execute("VACUUM")
+        with closing(sqlite3.connect(output_db)) as db:
+            with db:
+                db.execute("PRAGMA journal_mode=DELETE")
+                integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+                if integrity != "ok":
+                    raise ValueError("Generated SQLite starter database failed integrity_check.")
+                db.execute("VACUUM")
 
         metadata = {
             "dataset": "EMBER2024",

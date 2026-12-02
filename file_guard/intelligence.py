@@ -2,6 +2,7 @@
 import csv
 import re
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 _SHA = re.compile(r"^[a-f0-9]{64}$")
@@ -11,7 +12,7 @@ class ThreatIntelligenceStore:
     def __init__(self, path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS hashes (
                 sha256 TEXT PRIMARY KEY,
                 label TEXT NOT NULL CHECK(label IN ('malicious','benign')),
@@ -29,11 +30,21 @@ class ThreatIntelligenceStore:
         db.row_factory = sqlite3.Row
         return db
 
+    @contextmanager
+    def _connection(self):
+        """Commit/rollback and always close SQLite handles (including on Windows)."""
+        db = self._connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
     def lookup(self, digest):
         digest = str(digest).lower()
         if not _SHA.fullmatch(digest):
             raise ValueError("Invalid SHA-256 digest.")
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT * FROM hashes WHERE sha256=?", (digest,)).fetchone()
         return dict(row) if row else None
 
@@ -45,7 +56,7 @@ class ThreatIntelligenceStore:
         if not {"sha256", "label"}.issubset(fields):
             raise ValueError("CSV must include sha256 and label.")
         inserted = skipped = rejected = 0
-        with self._connect() as db:
+        with self._connection() as db:
             for index, raw in enumerate(reader, 1):
                 if index > max_rows:
                     raise ValueError("Dataset exceeds the import row limit.")
@@ -78,11 +89,11 @@ class ThreatIntelligenceStore:
 
     def clear(self):
         """Remove imported indicators without touching scan history."""
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("DELETE FROM hashes")
 
     def stats(self):
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute("SELECT label,COUNT(*) n FROM hashes GROUP BY label").fetchall()
             type_rows = db.execute(
                 "SELECT file_type,COUNT(*) n FROM hashes GROUP BY file_type ORDER BY file_type"

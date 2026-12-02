@@ -102,8 +102,12 @@ class FolderScanWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 }
             }
 
-            if (!isStopped && (pending.isNotEmpty() || examinedFiles >= MAX_FILES ||
-                    visitedDirectories > MAX_DIRECTORIES)) {
+            // A stopped worker may have scanned only part of the tree. Do not
+            // publish those counters with a fresh timestamp as the latest scan.
+            if (isStopped) return Result.failure()
+
+            if (pending.isNotEmpty() || examinedFiles >= MAX_FILES ||
+                    visitedDirectories > MAX_DIRECTORIES) {
                 hitLimit = true
             }
 

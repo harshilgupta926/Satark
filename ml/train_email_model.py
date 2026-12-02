@@ -81,7 +81,9 @@ def main():
     model = {"name": "satark-email-v1", "kind": "binary-token-logistic-regression", "bias": round(float(clf.intercept_[0]), 6),
              "thresholds": {"elevated": round(thr_elev, 6), "high": round(thr_high, 6)}, "weights": weights, "max_chars": MAX_CHARS,
              "training": {"source": source_desc, "examples": len(rows), "seed": SEED,
-                          "split": "80/10/10 after near-duplicate removal", "file_sha256": hashlib.sha256(open(a.data, "rb").read()).hexdigest()},
+                          "split": ("80/10/10 by adjacent five-row blocks after prefix deduplication; not source/campaign isolated"
+                                    if is_modern else "80/10/10 by sender-domain groups after prefix deduplication"),
+                          "file_sha256": hashlib.sha256(open(a.data, "rb").read()).hexdigest()},
              "metrics": metrics}
     json.dump(model, open(a.out, "w"), separators=(",", ":"), sort_keys=True)
     print(json.dumps(metrics, indent=1)); print("features", len(weights))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train SATARK's image forensics / synthetic-image advisory model (pixel & ELA tokens -> L2 logistic regression).
 
-Data: Open-source Hemg/AI-vs-Real-images via HuggingFace Datasets Server API (sampled balanced subset).
+Data: Hemg/AI-vs-Real-images via HuggingFace Datasets Server API (sampled balanced subset; rights/provenance require review).
 Features are computed on a 128x128 RGB grid so the browser's HTML5 Canvas in /image-review can extract
 the exact same bucketed forensic tokens locally with zero network calls.
 """
@@ -260,7 +260,7 @@ def main():
         "thresholds": {"elevated": round(thr_elev, 6), "high": round(thr_high, 6)},
         "weights": weights,
         "training": {
-            "source": "Hemg/AI-vs-Real-images (HuggingFace open-source subset, ELA + Laplacian + flatness + dimensions)",
+            "source": "Hemg/AI-vs-Real-images (Hugging Face labels Fake/Real; dataset card/license unavailable at audit; ELA + Laplacian + flatness + dimensions)",
             "examples": n,
             "seed": SEED,
             "split": "random 80/10/10",
