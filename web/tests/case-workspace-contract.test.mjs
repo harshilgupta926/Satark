@@ -29,12 +29,23 @@ test('case field changes go through the authenticated case API and validate retu
   assert.match(backend, /At least one case field must be provided for update/);
 });
 
-test('case workspace includes useful filtering and read-only handling for viewer role', () => {
+test('case workspace includes useful filtering and role-aware edit controls', () => {
   assert.match(page, /id="case-search"/);
   assert.match(page, /id="case-status-filter"/);
   assert.match(page, /const readOnly = tenant\?\.role\.toLowerCase\(\) === 'viewer'/);
-  assert.match(page, /disabled=\{readOnly \|\| busyCase === item\.id\}/);
+  assert.match(page, /const canEditCases = \['owner', 'responder'\]/);
+  assert.match(page, /disabled=\{!canEditCases \|\| busyCase === item\.id\}/);
   assert.match(page, /No cases in this workspace yet/);
+});
+
+test('hosted cases support audited title edits without overstating analyst permissions', () => {
+  assert.match(page, /field: 'title' \| 'status' \| 'severity'/);
+  assert.match(page, /updateCaseField\(item, 'title', nextTitle\)/);
+  assert.match(page, /Analysts can create cases and add investigation notes/);
+  assert.match(backend, /if "title" in body:/);
+  assert.match(backend, /case\.updated/);
+  assert.match(firstlightCasePanel, /Only workspace owners and responders can change case status/);
+  assert.match(firstlightCasePanel, /disabled=\{busy \|\| !tenant \|\| !\['owner','responder'\]/);
 });
 
 test('case workspace is discoverable and included in browser acceptance', () => {

@@ -57,8 +57,8 @@ const routes = [
   { path: '/firstlight', heading: /FIRSTLIGHT/i },
   { path: '/reports', heading: /report/i },
   { path: '/pdf-review', heading: /review the document|document review/i },
-  { path: '/media-review', heading: /inspect the frames|media review/i },
   { path: '/cases', heading: /manage saved cases|case management/i },
+  { path: '/media-review', heading: /inspect the frames|media review/i },
   { path: '/learn', heading: /learn|safety|social-engineering|pause\. verify\. then act/i },
   { path: '/challenge', heading: /spot the scam|welcome back/i },
   { path: '/classroom', heading: /teach from a live session/i },
@@ -99,6 +99,9 @@ async function inspectViewport(viewport, label) {
         },
       });
     }
+    if (window.location.pathname === '/cases') {
+      localStorage.setItem('satark:active-tenant:v1', '22222222-2222-4222-8222-222222222222');
+    }
     if (window.location.pathname === '/reports') {
       const removeItem = Storage.prototype.removeItem;
       Storage.prototype.removeItem = function (key) {
@@ -108,6 +111,55 @@ async function inspectViewport(viewport, label) {
     }
   });
   for (const route of routes) {
+    let mockCaseRole = 'owner';
+    let mockCases = [{
+      id: '33333333-3333-4333-8333-333333333333',
+      tenant_id: '22222222-2222-4222-8222-222222222222',
+      title: 'Browser smoke case', status: 'open', severity: 'low', assigned_to: null,
+      created_by: '11111111-1111-4111-8111-111111111111',
+      created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', metadata: {},
+    }];
+    let nextMockCaseNumber = 0;
+    if (route.path === '/cases') {
+      // Keep this workflow in hosted mode; otherwise the health probe activates
+      // browser-only IndexedDB and correctly bypasses the mocked hosted API.
+      await page.route('**/api/health', route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ checks: { persistentStorage: { configured: true } } }),
+      }));
+      await page.route('**/api/auth/session', route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ user: { id: '11111111-1111-4111-8111-111111111111' }, expires_in: 259200 }),
+      }));
+      await page.route('**/api/workspaces', route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ workspaces: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Browser smoke workspace', role: mockCaseRole }] }),
+      }));
+      await page.route('**/api/cases*', async route => {
+        const request = route.request();
+        const method = request.method();
+        if (method === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cases: mockCases }) });
+        const payload = request.postDataJSON();
+        if (method === 'POST') {
+          const now = new Date().toISOString();
+          const created = {
+            id: `44444444-4444-4444-8444-${String(++nextMockCaseNumber).padStart(12, '0')}`,
+            tenant_id: payload.tenant_id, title: payload.title, status: 'open', severity: payload.severity,
+            assigned_to: null, created_by: '11111111-1111-4111-8111-111111111111',
+            created_at: now, updated_at: now, metadata: {},
+          };
+          mockCases = [created, ...mockCases];
+          return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ case: created }) });
+        }
+        if (method === 'PATCH') {
+          const index = mockCases.findIndex(item => item.id === (payload.id || payload.case_id));
+          if (index < 0) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Case not found.' }) });
+          mockCases[index] = { ...mockCases[index], ...payload, updated_at: new Date().toISOString() };
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ case: mockCases[index] }) });
+        }
+        return route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed.' }) });
+      });
+    }
     const response = await page.goto(baseURL + route.path, { waitUntil: 'networkidle' });
     assert.ok(response && response.status() < 400, `${label}: ${route.path} returned ${response?.status()}`);
     const responseHeaders = await response.allHeaders();
@@ -379,6 +431,38 @@ async function inspectViewport(viewport, label) {
       await page.getByText('Suspicious · Risk signal 72/100').waitFor();
       assert.equal(await exportButton.isDisabled(), false,
         'a failed storage removal must retain the analysis and keep its export available');
+    }
+    if (route.path === '/cases') {
+      await page.getByText('Browser smoke case', { exact: true }).waitFor();
+      await page.locator('#new-case-title').fill('Synthetic browser-created case');
+      await page.locator('#new-case-severity').selectOption('high');
+      await page.getByRole('button', { name: /create saved case/i }).click();
+      await page.getByText('Synthetic browser-created case', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Edit title for Synthetic browser-created case' }).click();
+      await page.locator('#case-title-44444444-4444-4444-8444-000000000001').fill('Updated incident title');
+      await page.getByRole('button', { name: 'Save title' }).click();
+      await page.getByText('Updated incident title', { exact: true }).waitFor();
+      await page.getByRole('combobox', { name: 'Status for Updated incident title' }).selectOption('archived');
+      await page.getByText('Case updated.', { exact: true }).waitFor();
+      await page.locator('#case-status-filter').selectOption('archived');
+      assert.equal(await page.locator('.case-register-card').count(), 1,
+        'archiving through the persisted status update should apply the status filter');
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText('Updated incident title', { exact: true }).waitFor();
+      await page.getByRole('combobox', { name: 'Status for Updated incident title' }).waitFor();
+      mockCaseRole = 'analyst';
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText(/Analysts can create cases and add investigation notes/i).waitFor();
+      assert.equal(await page.getByRole('button', { name: /edit title for/i }).count(), 0,
+        'analysts must not be offered owner/responder-only title edits');
+      assert.equal(await page.getByRole('combobox', { name: 'Status for Updated incident title' }).isDisabled(), true,
+        'analysts must not be offered owner/responder-only case field updates');
+      assert.equal(await page.locator('#new-case-title').isVisible(), true,
+        'analysts retain their authorized case-creation workflow');
+      await page.unroute('**/api/auth/session');
+      await page.unroute('**/api/workspaces');
+      await page.unroute('**/api/cases*');
+      await page.unroute('**/api/health');
     }
     if (route.path === '/learn') {
       for (const name of ['q0', 'q1', 'q2']) await page.locator(`input[name="${name}"]`).nth(name === 'q0' ? 1 : name === 'q1' ? 2 : 1).check();
