@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ml.train_message_model import feature_tokens  # noqa: E402  (shared tokenizer, mirrored in JS)
+from ml.training_validation import validate_binary_splits  # noqa: E402
 
 SEED = 20261127
 MAX_FEATURES = 8000
@@ -65,9 +66,10 @@ def main():
     part_of = {d: (0 if i % 10 < 8 else 1 if i % 10 == 8 else 2) for i, d in enumerate(doms)}
     parts = {k: [r for r in rows if part_of[r[2]] == i] for k, i in (("train", 0), ("val", 1), ("test", 2))}
     cv = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=5)
+    y = {k: np.array([l for _, l, _ in v]) for k, v in parts.items()}
+    validate_binary_splits(y)
     cv.fit([t for t, _, _ in parts["train"]])
     X = {k: cv.transform([t for t, _, _ in v]) for k, v in parts.items()}
-    y = {k: np.array([l for _, l, _ in v]) for k, v in parts.items()}
     clf = LogisticRegression(C=1.0, max_iter=800, solver="liblinear", class_weight="balanced").fit(X["train"], y["train"])
     vs = clf.decision_function(X["val"]); ham = np.sort(vs[y["val"] == 0])
     thr_high = float(ham[int(0.99 * len(ham))]); thr_elev = float(ham[int(0.95 * len(ham))])

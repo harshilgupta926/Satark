@@ -2,6 +2,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from scripts.evaluate_file_guard import evaluate_csv
@@ -56,7 +57,7 @@ class AuditChainTests(unittest.TestCase):
             path = Path(tmp) / "history.sqlite3"
             history = ScanHistory(path)
             history.add(scan_bytes(b"first", "first.bin"))
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 row = db.execute("SELECT id, report_json FROM scan_history LIMIT 1").fetchone()
                 report = json.loads(row[1])
                 report["assessment"]["verdict"] = "Safe"
@@ -70,7 +71,7 @@ class AuditChainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history.sqlite3"
             history = ScanHistory(path)
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute("""INSERT INTO scan_history
                     (scanned_at,filename,size_bytes,sha256,detected_type,verdict,risk_level,signals_json,report_json)
                     VALUES(?,?,?,?,?,?,?,?,?)""",
@@ -92,7 +93,7 @@ class AuditChainTests(unittest.TestCase):
             self.assertTrue(retained["valid"])
             self.assertEqual(retained["entries"], 2)
             self.assertEqual(retained["verified_reports"], 1)
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute("DELETE FROM scan_history")
             tampered = history.verify_audit_chain()
             self.assertFalse(tampered["valid"])
