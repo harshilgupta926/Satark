@@ -44,8 +44,39 @@ await page.getByText(/Saved case/).first().waitFor({ timeout: 20000 });
 await page.setInputFiles('#private-evidence-file', csv);
 await page.getByRole('button', { name: /attach file/i }).click();
 await page.getByText(/Private file uploaded/).waitFor();
-await page.getByRole('button', { name: /verify last uploaded/i }).click();
-await page.getByText(/Integrity match/).waitFor();
+const originalFileRow = page.locator('.case-note').filter({ hasText: 'events.csv' }).first();
+await originalFileRow.getByRole('button', { name: /verify sha-256/i }).click();
+await page.getByText(/Original file integrity matches: events\.csv/i).waitFor();
+const [originalDownload] = await Promise.all([
+  page.waitForEvent('download'),
+  originalFileRow.getByRole('button', { name: /download verified original/i }).click(),
+]);
+assert.deepEqual(await fs.readFile(await originalDownload.path()), await fs.readFile(csv), 'downloaded original must match the uploaded bytes');
+await page.getByRole('button', { name: /save case, evidence, findings/i }).click();
+await page.getByText(/reproducible report snapshot/i).waitFor({ timeout: 20000 });
+const reportsHref = await page.getByRole('link', { name: /review and export this case/i }).getAttribute('href');
+assert.match(reportsHref || '', /^\/reports\?case_id=/);
+const reportsPage = await page.context().newPage();
+await reportsPage.goto(base + reportsHref, { waitUntil: 'networkidle' });
+await reportsPage.locator('.report-history-row').first().waitFor({ timeout: 15000 });
+const firstlightReport = reportsPage.locator('.report-history-row').first();
+const [firstlightPdfDownload] = await Promise.all([
+  reportsPage.waitForEvent('download'),
+  firstlightReport.getByRole('button', { name: /verify & save pdf/i }).click(),
+]);
+const firstlightPdfBytes = await fs.readFile(await firstlightPdfDownload.path());
+assert.equal(firstlightPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+const firstlightPdf = await pdfjsLib.getDocument({ data: new Uint8Array(firstlightPdfBytes), disableWorker: true }).promise;
+const firstlightPdfText = [];
+for (let number = 1; number <= firstlightPdf.numPages; number += 1) {
+  const pdfPage = await firstlightPdf.getPage(number);
+  firstlightPdfText.push((await pdfPage.getTextContent()).items.map(item => ('str' in item ? item.str : '')).join(' '));
+}
+assert.match(firstlightPdfText.join('\n'), /Original files/);
+assert.match(firstlightPdfText.join('\n'), /events\.csv/);
+assert.match(firstlightPdfText.join('\n'), /SHA-256/);
+await reportsPage.close();
+await page.getByRole('button', { name: /verify audit chain/i }).waitFor();
 await page.getByRole('button', { name: /verify audit chain/i }).click();
 await page.getByText(/Audit chain valid · \d+ events checked/).waitFor();
 await page.getByRole('button', { name: /run full investigation/i }).click();

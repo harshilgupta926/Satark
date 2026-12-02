@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants, setActiveTenant, type SatarkSession, type SatarkTenant } from '../../lib/satark-auth';
 import { createReportPdf } from '../../lib/create-report-pdf';
+import { snapshotSections } from '../../lib/report-snapshot-sections.mjs';
 import { useLocalMode } from '../local-workspace-panel';
 
 type CaseRow = { id:string; title:string; status:string; severity:string; updated_at:string };
@@ -40,7 +41,11 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
     const selected=memberships.find(x=>x.id===id)||null;setTenant(selected);
     if(!selected)return;
     const items=await listCases(selected.id) as CaseRow[];setCases(items);
-    if(items.length){const active=items[0].id;setCaseId(active);await loadReports(selected.id,active,current.access_token);}
+    if(items.length){
+      const requested=new URLSearchParams(window.location.search).get('case_id');
+      const active=items.find(item=>item.id===requested)?.id||items[0].id;
+      setCaseId(active);await loadReports(selected.id,active,current.access_token);
+    }
   }
   useEffect(()=>{void initialize().catch(e=>setError(e instanceof Error?e.message:'Could not initialize report workspace.'));},[]);
 
@@ -82,8 +87,9 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
       if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Report could not be retrieved or its digest did not match.');
       if(data.integrity?.matched!==true || typeof data.integrity?.actual_sha256!=='string') throw new Error('The saved report integrity check did not pass; export was stopped.');
       if(format==='pdf') {
+        const snapshot = data.report?.snapshot ?? data.snapshot ?? data;
         await createReportPdf(item.title,[
-          {heading:'Verified report snapshot',body:JSON.stringify(data.report?.snapshot ?? data.snapshot ?? data,null,2)},
+          ...snapshotSections(snapshot),
           {heading:'Integrity',body:'Algorithm: SHA-256\nExpected: '+data.integrity.expected_sha256+'\nCalculated: '+data.integrity.actual_sha256+'\nMatched: true'},
         ],'satark-report-'+item.id);
         setNotice(localMode.active
