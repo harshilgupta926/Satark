@@ -43,6 +43,20 @@ function indexedDbStore(db: IDBDatabase): LocalStore {
     async getBlob(id) { const v = await run(db, 'blobs', 'readonly', s => s.get(id)); return v ? new Uint8Array(v as ArrayBuffer) : null; },
     async listBlobIds() { return (await run(db, 'blobs', 'readonly', s => s.getAllKeys())).map(String); },
     async clear() { await run(db, 'state', 'readwrite', s => s.clear()); await run(db, 'blobs', 'readwrite', s => s.clear()); },
+    async replace(state, blobs) {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(['state', 'blobs'], 'readwrite');
+        const stateStore = tx.objectStore('state');
+        const blobStore = tx.objectStore('blobs');
+        stateStore.clear();
+        blobStore.clear();
+        stateStore.put(state, 'main');
+        for (const [id, bytes] of blobs) blobStore.put(new Uint8Array(bytes), id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('Workspace restore failed.'));
+        tx.onabort = () => reject(tx.error ?? new Error('Workspace restore was interrupted.'));
+      });
+    },
   };
 }
 

@@ -157,6 +157,29 @@ test('export/import round-trips and rejects modified or broken backups', async (
   assert.equal(await untouched.load(), null);
 });
 
+test('workspace restore uses a single atomic replacement after complete validation', async () => {
+  const { store, tenant, caseId } = await bootstrap();
+  const form = new FormData();
+  form.set('tenant_id', tenant); form.set('case_id', caseId); form.set('observed_at', new Date().toISOString());
+  form.set('file', new File([new Uint8Array([1, 2, 3])], 'atomic.bin'));
+  await call(store, 'POST', '/api/evidence', { form });
+  const backup = JSON.parse(JSON.stringify(await exportWorkspace(store)));
+  const target = createMemoryStore();
+  await target.save({ marker: 'previous-state' });
+  await target.putBlob('previous-blob', new Uint8Array([9]));
+  let replacements = 0;
+  const replace = target.replace.bind(target);
+  target.replace = async (...args) => { replacements += 1; await replace(...args); };
+  await importWorkspace(target, backup);
+  assert.equal(replacements, 1);
+  assert.equal((await target.load()).tenant.id, tenant);
+  assert.deepEqual(await target.listBlobIds(), [backup.state.evidence[0].id]);
+  assert.equal(await target.getBlob('previous-blob'), null);
+
+  const unsafeAdapter = { ...target, replace: undefined };
+  await assert.rejects(importWorkspace(unsafeAdapter, backup), /cannot safely replace/);
+});
+
 test('unavailable features say so plainly instead of pretending', async () => {
   const store = createMemoryStore();
   const invite = await call(store, 'POST', '/api/workspaces/invitations', { body: {} });
