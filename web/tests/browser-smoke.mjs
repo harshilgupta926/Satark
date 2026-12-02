@@ -542,17 +542,19 @@ async function inspectViewport(viewport, label) {
       await page.getByText(/no analyses yet/i).waitFor();
     }
     if (route.path === '/pdf-review') {
+      const syntheticPdf = makeMinimalPdf('URGENT: Please click this link immediately to confirm your account password.');
+      const expectedPdfHash = createHash('sha256').update(syntheticPdf).digest('hex');
       await page.locator('#document-file').setInputFiles({
         name: 'synthetic-training-document.pdf',
         mimeType: 'application/pdf',
-        buffer: makeMinimalPdf('URGENT: Please click this link immediately to confirm your account password.'),
+        buffer: syntheticPdf,
       });
       await page.getByRole('button', { name: /extract and inspect locally/i }).click();
       await page.getByRole('status').filter({ hasText: /local extraction complete/i }).waitFor();
       await page.getByText('Urgency or time pressure', { exact: true }).waitFor();
       await page.getByText('Credential or verification-code request', { exact: true }).waitFor();
-      assert.match(await page.locator('.local-review-hash').innerText(), /[a-f0-9]{64}/i,
-        'document review should fingerprint the original PDF bytes');
+      assert.equal(await page.locator('.local-review-hash').innerText(), expectedPdfHash,
+        'document review should preserve and fingerprint the exact original PDF bytes after worker parsing');
       assert.match(await page.locator('body').innerText(), /not uploaded|no file upload/i,
         'document review should explain its local-only processing boundary');
     }

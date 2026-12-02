@@ -127,6 +127,9 @@ export default function PdfReviewPage() {
     let disposePdf: (() => Promise<void>) | null = null;
     try {
       const buffer = await file.arrayBuffer();
+      // Hash the source bytes before PDF.js transfers its data buffer to the
+      // worker. That transfer can detach the ArrayBuffer in some browsers.
+      const digest = await sha256(buffer);
       let text = '';
       let pages: number | null = null;
       let truncated = false;
@@ -139,6 +142,10 @@ export default function PdfReviewPage() {
         const bytes = new Uint8Array(buffer);
         const header = new TextDecoder('ascii').decode(bytes.subarray(0, Math.min(bytes.length, 1024)));
         if (!header.includes('%PDF-')) throw new Error('The file does not have a valid PDF signature. Renaming another file to .pdf is not sufficient.');
+
+        // Extract raw-byte statistics before PDF.js can transfer/detach `bytes`.
+        const { extractPdfStats, scorePdf } = await import('../../lib/learned-models.mjs');
+        const pdfStats = extractPdfStats(bytes);
 
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
@@ -155,8 +162,7 @@ export default function PdfReviewPage() {
         pages = pdf.numPages;
         if (pages > MAX_PAGES) throw new Error('This PDF contains more than 50 pages. Split it into smaller files and inspect only the relevant pages.');
 
-        const { extractPdfStats, scorePdf } = await import('../../lib/learned-models.mjs');
-        const pdfStats = extractPdfStats(bytes, pages);
+        pdfStats.pages = pages;
         pdfModel = scorePdf(pdfStats);
         if (pdfStats.js > 0 || pdfStats.javascript > 0) structuralFlags.push('Embedded JavaScript (/JS)');
         if (pdfStats.openaction > 0) structuralFlags.push('Automatic OpenAction trigger');
@@ -199,7 +205,6 @@ export default function PdfReviewPage() {
         }
       }
 
-      const digest = await sha256(buffer);
       const textModel = text.trim() ? (await import('../../lib/learned-models.mjs')).scoreMessage(text) : null;
       const extracted: Extraction = {
         name: file.name,
