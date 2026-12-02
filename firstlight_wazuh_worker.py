@@ -313,23 +313,52 @@ class WazuhSatarkWorker:
         fetched_count = 0
         persisted_count = 0
         try:
-            while True:
-                self._validate_target()
-                page = self.wazuh.fetch_alerts(
-                    limit=self.page_size, since=since, until=until, offset=offset, include_source_snapshot=True,
-                )
-                self._validate_target()
-                fetched_count += len(page)
-                for event in page:
-                    if self._save_event(event):
-                        persisted_count += 1
-                if len(page) < self.page_size:
-                    break
-                offset += len(page)
-                if offset + self.page_size > 10_000:
-                    raise WazuhConnectorError(
-                        "The time window contains at least 10,000 alerts; reduce the polling interval or backfill window"
+            if callable(getattr(self.wazuh, "open_point_in_time", None)) and callable(getattr(self.wazuh, "fetch_alert_page", None)):
+                pit_id = self.wazuh.open_point_in_time()
+                search_after = None
+                try:
+                    while True:
+                        self._validate_target()
+                        page, next_cursor, pit_id = self.wazuh.fetch_alert_page(
+                            pit_id=pit_id, limit=self.page_size, since=since, until=until,
+                            search_after=search_after, include_source_snapshot=True,
+                        )
+                        self._validate_target()
+                        fetched_count += len(page)
+                        for event in page:
+                            if self._save_event(event):
+                                persisted_count += 1
+                        if len(page) < self.page_size:
+                            break
+                        if fetched_count >= 10_000:
+                            raise WazuhConnectorError(
+                                "The time window contains at least 10,000 alerts; reduce the polling interval or backfill window"
+                            )
+                        if next_cursor is None:
+                            raise WazuhConnectorError("Wazuh PIT page is missing its continuation cursor")
+                        search_after = next_cursor
+                finally:
+                    self.wazuh.close_point_in_time(pit_id)
+            else:
+                # Keep compatibility with injected/test connectors that expose
+                # only the bounded offset interface.
+                while True:
+                    self._validate_target()
+                    page = self.wazuh.fetch_alerts(
+                        limit=self.page_size, since=since, until=until, offset=offset, include_source_snapshot=True,
                     )
+                    self._validate_target()
+                    fetched_count += len(page)
+                    for event in page:
+                        if self._save_event(event):
+                            persisted_count += 1
+                    if len(page) < self.page_size:
+                        break
+                    offset += len(page)
+                    if offset + self.page_size > 10_000:
+                        raise WazuhConnectorError(
+                            "The time window contains at least 10,000 alerts; reduce the polling interval or backfill window"
+                        )
             self._validate_target()
             self._save_checkpoint(until_dt, fetched_count)
             return {"status": "ok", "fetched": fetched_count, "persisted": persisted_count, "cursor": until}
