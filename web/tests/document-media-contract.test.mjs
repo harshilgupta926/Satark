@@ -12,9 +12,17 @@ test('document review keeps parsing bounded and in-browser', async () => {
   assert.ok(source.includes("pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs'"));
   assert.ok(source.includes("crypto.subtle.digest('SHA-256'"));
   assert.ok(!source.includes('fetch('), 'document content must not be sent over the network by this page');
-  assert.ok(source.includes('OCR is not included'));
+  assert.ok(source.includes('Optional English OCR is available for up to 10 scanned pages.'));
+  assert.ok(source.includes('const MAX_OCR_PAGES = 10'));
+  assert.ok(source.includes('const MAX_OCR_PIXELS_PER_PAGE = 2_500_000'));
+  assert.ok(source.includes("await import('tesseract.js')"));
+  assert.ok(source.includes("workerPath: '/satark-ocr/worker.min.js'"));
+  assert.ok(source.includes("langPath: '/satark-ocr/lang/4.0.0_best_int'"));
+  assert.ok(source.includes('workerBlobURL: false'));
+  assert.ok(source.includes('activeOcrWorker.current?.terminate()'));
+  assert.ok(source.includes('recognition can be inaccurate'));
   assert.ok(source.includes('not evidence that the document is safe'));
-  assert.match(source, /id="document-file"[\s\S]*?disabled=\{busy\}/, 'file selection must not replace a document during extraction');
+  assert.match(source, /id="document-file"[\s\S]*?disabled=\{busy \|\| ocrBusy\}/, 'file selection must not replace a document during extraction or OCR');
 });
 
 test('PDF browser acceptance compares the exact digest value rather than its label', async () => {
@@ -63,6 +71,6 @@ test('capability directory links the implemented local document and media workfl
   const source = await readFile(new URL('../src/app/tools/page.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes("href: '/pdf-review'"));
   assert.ok(source.includes("href: '/media-review'"));
-  assert.ok(source.includes('OCR for scanned PDFs'));
+  assert.ok(source.includes('English OCR covers up to 10 low-text pages per run'));
   assert.ok(source.includes('does not analyze audio'));
 });

@@ -27,3 +27,8 @@ SQLAlchemy and others), all permissive or compatible with AGPL-3.0. The report P
 MIT and the Roboto font under SIL OFL 1.1; the Roboto notice and full font licence are in
 `web/public/licenses/OFL-Roboto.txt`. SATARK's icons are drawn in-house
 (`web/src/components/icons.tsx`).
+
+PDF OCR uses Tesseract.js and its WebAssembly core (Apache-2.0) with English trained data from
+`tesseract-ocr/tessdata_fast` (Apache-2.0). OCR is an optional, browser-local aid; the recognition can be wrong and
+must be checked against the source PDF. The pinned runtime and model assets are copied from package dependencies to
+same-origin static paths at build time; neither the source PDF nor page images are sent to an OCR provider.

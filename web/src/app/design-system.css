@@ -3467,6 +3467,37 @@ label+input[type=file]+* {
   margin-bottom: 20px;
 }
 
+.ocr-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.ocr-progress p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.ocr-progress progress {
+  width: 100%;
+  min-height: 8px;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .ocr-progress { grid-template-columns: 1fr; }
+  .ocr-progress p { grid-column: 1; }
+  .ocr-progress .btn { width: 100%; }
+}
+
 .local-review-points {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
