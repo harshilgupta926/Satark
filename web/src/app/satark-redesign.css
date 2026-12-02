@@ -133,7 +133,7 @@ pre { background: #f5f7fb; border: 1px solid var(--border); border-radius: 12px;
 
 .site-footer { margin-top: 40px; background: #fff; border-top: 1px solid #e5e9f0; }
 .site-footer-inner { padding-top: 42px; }
-.footer-blurb,.footer-legal { color: #758196; }
+.footer-blurb,.footer-legal { color: #64748b; }
 .footer-col h2 { color: #26334b; }
 .footer-col a { color: #657187; }
 .footer-col a:hover,.site-footer a:hover { color: #465ff5; }
