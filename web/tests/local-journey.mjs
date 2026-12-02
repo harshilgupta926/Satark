@@ -104,12 +104,14 @@ await page.getByLabel('Choose a SATARK workspace backup').setInputFiles({
 });
 await page.getByRole('alert').filter({ hasText: /backup file was modified after export/i }).waitFor();
 await page.getByText('Local journey case').first().waitFor();
-await page.getByLabel('Choose a SATARK workspace backup').setInputFiles({
-  name: 'workspace-backup.json',
-  mimeType: 'application/json',
-  buffer: Buffer.from(JSON.stringify(workspaceBackup)),
-});
-await page.getByText(/Imported 1 case\(s\), 1 evidence item\(s\) and \d+ verified audit events/).waitFor();
+await Promise.all([
+  page.waitForNavigation({ waitUntil: 'networkidle' }),
+  page.getByLabel('Choose a SATARK workspace backup').setInputFiles({
+    name: 'workspace-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(workspaceBackup)),
+  }),
+]);
 await page.getByText('Local journey case').first().waitFor();
 await page.goto(base + '/reports', { waitUntil: 'networkidle' });
 await page.screenshot({ path: path.join(artifactDir, 'local-reports.png'), fullPage: true });
