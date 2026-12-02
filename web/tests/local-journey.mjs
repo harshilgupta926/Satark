@@ -25,7 +25,8 @@ const browser = await chromium.launch({
     ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
     : {}),
 });
-const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+const page = await context.newPage();
 const failures = [];
 page.on('pageerror', error => failures.push('pageerror: ' + error.message));
 page.on('response', response => {
@@ -56,7 +57,7 @@ await page.getByRole('button', { name: /save case, evidence, findings/i }).click
 await page.getByText(/reproducible report snapshot/i).waitFor({ timeout: 20000 });
 const reportsHref = await page.getByRole('link', { name: /review and export this case/i }).getAttribute('href');
 assert.match(reportsHref || '', /^\/reports\?case_id=/);
-const reportsPage = await page.context().newPage();
+const reportsPage = await context.newPage();
 await reportsPage.goto(base + reportsHref, { waitUntil: 'networkidle' });
 await reportsPage.locator('.report-history-row').first().waitFor({ timeout: 15000 });
 const firstlightReport = reportsPage.locator('.report-history-row').first();
