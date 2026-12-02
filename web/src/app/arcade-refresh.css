@@ -1388,3 +1388,50 @@ a.workspace-card:hover {
 @media (prefers-reduced-motion: reduce) {
   .workspace-card, .case-register-card, .lesson-card { transition: none !important; }
 }
+
+
+.firstlight-quick-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(105,184,221,.15);
+}
+.firstlight-quick-start > span:not(.quick-start-label) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #9fb7ca;
+  font-size: 11.5px;
+}
+.quick-start-label {
+  color: var(--arcade-aqua);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .14em;
+}
+.firstlight-quick-start b {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border: 1px solid rgba(81,220,255,.28);
+  border-radius: 7px;
+  background: rgba(81,220,255,.075);
+  color: var(--arcade-cyan);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+.incident-nav button:focus-visible,
+.nav-links a:focus-visible,
+.getting-started-step:focus-visible,
+.workspace-card a:focus-visible {
+  outline: 2px solid var(--arcade-cyan);
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .firstlight-quick-start { align-items: flex-start; flex-direction: column; }
+  .firstlight-quick-start > span:not(.quick-start-label) { font-size: 12px; }
+}
