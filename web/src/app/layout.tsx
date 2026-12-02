@@ -4,6 +4,7 @@ import { GeistMono } from 'geist/font/mono';
 import './globals.css';
 import './design-system.css';
 import './arcade-refresh.css';
+import './satark-redesign.css';
 import RouteExperience from './route-experience';
 import SiteFooter from './site-footer';
 import { LocalModeNotice } from './local-workspace-panel';
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   description: 'Investigate suspicious digital content with evidence-backed security checks.',
 };
 
-export const viewport: Viewport = { themeColor: '#080b12', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#f4f6fa', colorScheme: 'light' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
