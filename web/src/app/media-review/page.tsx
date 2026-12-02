@@ -108,8 +108,9 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
   });
 
   // Compute per-frame forensic features on a 128x128 grid for satark-image-v1
-  let forensicBand = 'low';
+  let forensicBand = 'unavailable';
   try {
+    const { extractImageFeatureStats } = await import('../../lib/image-forensics.mjs');
     const grid = 128;
     const fc = document.createElement('canvas');
     fc.width = grid;
@@ -119,45 +120,37 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
       fctx.drawImage(canvas, 0, 0, grid, grid);
       const orig = fctx.getImageData(0, 0, grid, grid).data;
       const lum = new Float32Array(grid * grid);
-      let satSum = 0;
       for (let i = 0; i < grid * grid; i++) {
         const idx = i * 4;
         const r1 = orig[idx], g1 = orig[idx + 1], b1 = orig[idx + 2];
         lum[i] = 0.299 * r1 + 0.587 * g1 + 0.114 * b1;
-        const cmax = Math.max(r1, g1, b1), cmin = Math.min(r1, g1, b1);
-        satSum += cmax > 0 ? (cmax - cmin) / cmax : 0;
       }
-      let lapSum = 0, lapSq = 0, lapN = 0, flatCount = 0;
-      for (let y = 1; y < grid - 1; y++) {
-        for (let x = 1; x < grid - 1; x++) {
-          const i = y * grid + x;
-          const v = Math.abs(4 * lum[i] - lum[i - grid] - lum[i + grid] - lum[i - 1] - lum[i + 1]);
-          lapSum += v; lapSq += v * v; lapN++;
-        }
+      const recompressedBlob = await new Promise<Blob>((resolve, reject) => {
+        fc.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not recompress the video frame for advisory features.')), 'image/jpeg', 0.9);
+      });
+      const recompressedBitmap = await createImageBitmap(recompressedBlob);
+      let features;
+      try {
+        const compressedCanvas = document.createElement('canvas');
+        compressedCanvas.width = grid;
+        compressedCanvas.height = grid;
+        const compressedContext = compressedCanvas.getContext('2d');
+        if (!compressedContext) throw new Error('Could not read recompressed frame features.');
+        compressedContext.drawImage(recompressedBitmap, 0, 0, grid, grid);
+        features = extractImageFeatureStats(orig, compressedContext.getImageData(0, 0, grid, grid).data, grid);
+      } finally {
+        recompressedBitmap.close();
       }
-      for (let y = 0; y < grid; y++) {
-        for (let x = 0; x < grid - 1; x++) {
-          if (Math.abs(lum[y * grid + x + 1] - lum[y * grid + x]) < 2.0) flatCount++;
-        }
-      }
-      const lapMean = lapSum / Math.max(1, lapN);
-      const lapStd = Math.sqrt(Math.max(0, lapSq / Math.max(1, lapN) - lapMean * lapMean));
-      const { scoreImage } = await import('../../lib/learned-models.mjs');
-      const scored = scoreImage({
+      if (!features) throw new Error('Frame features were invalid.');
+      const { imageFrameAdvisory } = await import('../../lib/image-frame-advisory.mjs');
+      forensicBand = await imageFrameAdvisory({
         width: video.videoWidth || width,
         height: video.videoHeight || height,
-        elaMean: 3.0,
-        elaStd: 3.5,
-        elaHighRatio: 0.03,
-        lapMean,
-        lapStd,
-        flatRatio: flatCount / (grid * (grid - 1)),
-        satMean: satSum / (grid * grid),
+        ...features,
       });
-      if (scored) forensicBand = scored.band;
     }
   } catch {
-    forensicBand = 'low';
+    forensicBand = 'unavailable';
   }
 
   const preview = await new Promise<string>((resolve, reject) => {
@@ -203,6 +196,7 @@ function exportSummary(review: MediaReview) {
       '  Preview dimensions: ' + frame.width + ' × ' + frame.height,
       '  Sampled preview SHA-256: ' + frame.sha256,
       '  Mean preview luminance (0–255): ' + frame.meanLuminance,
+      '  Image-model frame advisory: ' + frame.forensicBand.toUpperCase(),
     ].join('\n')),
     '',
     'Limitations',
@@ -284,7 +278,7 @@ export default function MediaReviewPage() {
   function handleMetadata(event: SyntheticEvent<HTMLVideoElement>) {
     const video = event.currentTarget;
     const selected = file;
-    if (!selected) return;
+    if (!selected || !objectUrl || video.currentSrc !== objectUrl) return;
     const durationSeconds = video.duration;
     const width = video.videoWidth;
     const height = video.videoHeight;
@@ -392,10 +386,11 @@ export default function MediaReviewPage() {
           <h2 id="media-input-heading">Choose a video</h2>
           <p className="muted">The supported browser decoder must be able to read the clip. This feature does not inspect audio, run deepfake detection, transcribe speech or parse all container metadata.</p>
           <label className="field-label" htmlFor="media-file">Video file</label>
-          <input id="media-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={event => chooseFile(event.target.files?.[0] ?? null)} />
+          <input id="media-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={busy} onChange={event => chooseFile(event.target.files?.[0] ?? null)} />
           {file && <div className="file-selection"><Video size={18} /><div><strong>{file.name}</strong><span>{(file.size / (1024 * 1024)).toFixed(2)} MiB · local preview</span></div><button type="button" className="btn btn-secondary" onClick={clear} disabled={busy}><RotateCcw size={14} /> Clear</button></div>}
           {objectUrl && <div className="local-video-preview"><video ref={videoRef} src={objectUrl} controls playsInline preload="metadata" onLoadedMetadata={handleMetadata} onError={event => {
             const video = event.currentTarget;
+            if (video.currentSrc !== objectUrl) return;
             const hasUsableMetadata = Number.isFinite(video.duration) && video.duration > 0 && video.videoWidth > 0 && video.videoHeight > 0;
             if (!hasUsableMetadata) setError('This browser cannot decode the selected video. Try a supported MP4 or WebM re-encoded with a browser-compatible codec.');
           }} aria-label="Locally loaded video preview" /></div>}

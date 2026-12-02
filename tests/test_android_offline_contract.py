@@ -138,6 +138,17 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn('audit?.optString("entry_sha256")', activity)
         self.assertIn("not a digital signature or remote proof of authenticity", activity)
 
+    def test_android_history_exposes_search_and_exact_verdict_filter(self):
+        activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        bridge = (ANDROID / "app/src/main/python/android_bridge.py").read_text(encoding="utf-8")
+        history = (ROOT / "file_guard/history.py").read_text(encoding="utf-8")
+        self.assertIn('Search and filter scan history', activity)
+        self.assertIn('Filename, SHA-256, or file type', activity)
+        self.assertIn('callAttr("scan_history", filesDir.absolutePath, search, verdict)', activity)
+        self.assertIn('def scan_history(app_data_dir, search="", verdict="")', bridge)
+        self.assertIn('allowed_verdicts = {', history)
+        self.assertIn('LIKE ? ESCAPE', history)
+
     def test_folder_scan_persists_and_surfaces_partial_scan_status(self):
         worker = (ANDROID / "app/src/main/java/com/satark/mobile/FolderScanWorker.kt").read_text(encoding="utf-8")
         activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
@@ -147,6 +158,12 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn("LIMIT REACHED — RUN AGAIN TO CONTINUE", activity)
         self.assertIn("SCANNED · ", activity)
         self.assertIn("SKIPPED · ", activity)
+
+    def test_stopped_folder_scan_does_not_publish_partial_results_as_complete(self):
+        worker = (ANDROID / "app/src/main/java/com/satark/mobile/FolderScanWorker.kt").read_text(encoding="utf-8")
+        stopped_guard = worker.index("if (isStopped) return Result.failure()")
+        persisted_timestamp = worker.index('putLong("last_folder_scan_ms"')
+        self.assertLess(stopped_guard, persisted_timestamp)
 
     def test_abandoned_scan_temp_files_are_cleaned_on_app_and_worker_start(self):
         source = (ANDROID / "app/src/main/java/com/satark/mobile/ScanTempFiles.kt").read_text(encoding="utf-8")
@@ -178,6 +195,14 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn("val notStarted = (uniqueUris.size - acceptedUris.size)", source)
         self.assertIn('" NOT STARTED · LOCAL ONLY"', source)
         self.assertIn('"last_scan_not_started"', source)
+
+    def test_foreground_batch_scan_shows_per_file_progress_and_stops_between_files(self):
+        source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        self.assertIn('actionButton("Cancel after current file")', source)
+        self.assertIn('status.text = "SCANNING FILE " + (index + 1)', source)
+        self.assertIn('if (cancelScanRequested.get()) {', source)
+        self.assertIn('"NOT SCANNED · " + cancelledCount + " file(s) were cancelled before scanning started."', source)
+        self.assertIn('putInt("last_scan_cancelled", cancelledCount)', source)
 
     def test_ember_import_requires_pinned_dataset_and_source_archive_provenance(self):
         source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")

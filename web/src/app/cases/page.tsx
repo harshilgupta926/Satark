@@ -35,6 +35,8 @@ export default function CasesPage() {
   const [tenant, setTenant] = useState<SatarkTenant | null>(null);
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [title, setTitle] = useState('');
+  const [editingCaseId, setEditingCaseId] = useState('');
+  const [caseTitleDraft, setCaseTitleDraft] = useState('');
   const [severity, setSeverity] = useState<CaseRow['severity']>('unknown');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | CaseRow['status']>('all');
@@ -130,10 +132,10 @@ export default function CasesPage() {
 
   async function updateCaseField(
     item: CaseRow,
-    field: 'status' | 'severity',
-    value: CaseRow['status'] | CaseRow['severity'],
-  ) {
-    if (!tenant || !session) return;
+    field: 'title' | 'status' | 'severity',
+    value: string,
+  ): Promise<boolean> {
+    if (!tenant || !session) return false;
     setBusyCase(item.id);
     setError('');
     setNotice('');
@@ -154,11 +156,25 @@ export default function CasesPage() {
       }
       setCases(currentCases => currentCases.map(row => row.id === updated.id ? updated : row));
       setNotice('Case updated.');
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The case could not be updated.');
       try { await loadCaseList(tenant.id); } catch { /* Preserve the original error; retry remains available. */ }
+      return false;
     } finally {
       setBusyCase('');
+    }
+  }
+
+  async function saveCaseTitle(item: CaseRow) {
+    const nextTitle = caseTitleDraft.trim();
+    if (!nextTitle || nextTitle.length > 240) {
+      setError('Case titles must contain 1–240 characters.');
+      return;
+    }
+    if (await updateCaseField(item, 'title', nextTitle)) {
+      setEditingCaseId('');
+      setCaseTitleDraft('');
     }
   }
 
@@ -176,6 +192,7 @@ export default function CasesPage() {
   }), [cases]);
 
   const readOnly = tenant?.role.toLowerCase() === 'viewer';
+  const canEditCases = ['owner', 'responder'].includes(tenant?.role.toLowerCase() || '');
 
   return (
     <main className="shell">
@@ -253,6 +270,7 @@ export default function CasesPage() {
               </section>
             )}
             {readOnly && <p className="notice-panel">Your workspace role is read-only. You can review cases here; a workspace owner or administrator must make changes.</p>}
+            {tenant?.role.toLowerCase() === 'analyst' && <p className="notice-panel">Analysts can create cases and add investigation notes. A workspace owner or responder must change case titles, severity, or status.</p>}
 
             <section className="form-panel" aria-labelledby="saved-cases-heading">
               <div className="panel-heading">
@@ -274,16 +292,26 @@ export default function CasesPage() {
                       <span className="eyebrow">CASE / {(index + 1).toString().padStart(2, '0')}</span>
                       <span className={'pill case-status-' + item.status}>{item.status.toUpperCase()}</span>
                     </div>
-                    <h3>{item.title}</h3>
+                    {editingCaseId === item.id ? <div className="case-title-editor">
+                      <label className="field-label" htmlFor={'case-title-' + item.id}>Case title</label>
+                      <input id={'case-title-' + item.id} value={caseTitleDraft} maxLength={240} onChange={event => setCaseTitleDraft(event.target.value)} disabled={!canEditCases || busyCase === item.id} />
+                      <div className="actions">
+                        <button className="btn btn-primary" type="button" disabled={!canEditCases || busyCase === item.id || !caseTitleDraft.trim()} onClick={() => void saveCaseTitle(item)}>{busyCase === item.id ? 'Saving…' : 'Save title'}</button>
+                        <button className="btn btn-secondary" type="button" disabled={busyCase === item.id} onClick={() => { setEditingCaseId(''); setCaseTitleDraft(''); }}>Cancel</button>
+                      </div>
+                    </div> : <div className="case-title-row">
+                      <h3>{item.title}</h3>
+                      {canEditCases && <button className="mini-btn" type="button" disabled={busyCase === item.id} onClick={() => { setEditingCaseId(item.id); setCaseTitleDraft(item.title); }} aria-label={'Edit title for ' + item.title}>Edit title</button>}
+                    </div>}
                     <p className="case-id">ID: <code>{item.id}</code></p>
                     <p className="hint">Created {formatDate(item.created_at)} · Updated {formatDate(item.updated_at)}</p>
                     <div className="case-field-grid">
                       <div><label className="field-label" htmlFor={'case-status-' + item.id}>Status</label>
-                        <select id={'case-status-' + item.id} aria-label={'Status for ' + item.title} value={item.status} disabled={readOnly || busyCase === item.id} onChange={event => void updateCaseField(item, 'status', event.target.value as CaseRow['status'])}>
+                        <select id={'case-status-' + item.id} aria-label={'Status for ' + item.title} value={item.status} disabled={!canEditCases || busyCase === item.id} onChange={event => void updateCaseField(item, 'status', event.target.value)}>
                           {STATUSES.map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
                         </select></div>
                       <div><label className="field-label" htmlFor={'case-severity-' + item.id}>Severity</label>
-                        <select id={'case-severity-' + item.id} aria-label={'Severity for ' + item.title} value={item.severity} disabled={readOnly || busyCase === item.id} onChange={event => void updateCaseField(item, 'severity', event.target.value as CaseRow['severity'])}>
+                        <select id={'case-severity-' + item.id} aria-label={'Severity for ' + item.title} value={item.severity} disabled={!canEditCases || busyCase === item.id} onChange={event => void updateCaseField(item, 'severity', event.target.value)}>
                           {SEVERITIES.map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
                         </select></div>
                     </div>

@@ -24,3 +24,11 @@ test('untrusted backend origins cannot be added to the browser CSP', () => {
     assert.doesNotMatch(csp, /attacker\.example|firstlight-api|supabase/i);
   }
 });
+
+test('Next development refresh works while production CSP remains eval-free', () => {
+  const development = cspFor({ NODE_ENV: 'development' });
+  const production = cspFor({ NODE_ENV: 'production' });
+  assert.match(development, /script-src[^;]*'unsafe-eval'/);
+  assert.match(development, /connect-src[^;]*\bws:/);
+  assert.doesNotMatch(production, /unsafe-eval|\bws:/);
+});

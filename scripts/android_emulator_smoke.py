@@ -12,6 +12,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 
 PACKAGE = "com.satark.mobile"
@@ -27,6 +28,30 @@ def dump_hierarchy(path: Path) -> str:
     run("adb", "shell", "uiautomator", "dump", "/sdcard/satark-window.xml", timeout=60)
     run("adb", "pull", "/sdcard/satark-window.xml", str(path), timeout=60)
     return path.read_text(encoding="utf-8")
+
+
+def visible_node_bounds(xml_text: str, label: str) -> tuple[int, int] | None:
+    """Find a visible exact text/content-description node for robust UI taps."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return None
+    for node in root.iter("node"):
+        if node.attrib.get("text") != label and node.attrib.get("content-desc") != label:
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+        if match:
+            left, top, right, bottom = map(int, match.groups())
+            return (left + right) // 2, (top + bottom) // 2
+    return None
+
+
+def tap_visible_text(xml_path: Path, label: str) -> bool:
+    bounds = visible_node_bounds(xml_path.read_text(encoding="utf-8"), label)
+    if bounds is None:
+        return False
+    run("adb", "shell", "input", "tap", str(bounds[0]), str(bounds[1]), timeout=20)
+    return True
 
 
 def activity_snapshot() -> str:
@@ -178,12 +203,71 @@ def main() -> int:
         failure_diagnostics(start_output, args.artifact_dir)
         raise SystemExit("SATARK UI is missing expected labels or accessible controls: " + ", ".join(missing))
 
+    # Exercise the real history filter dialog and empty-result state on the
+    # disposable emulator. Python bridge tests separately cover populated,
+    # literal-safe search and exact verdict filtering against SQLite.
+    history_opened = False
+    for _ in range(8):
+        if tap_visible_text(xml_path, "Search and filter scan history"):
+            history_opened = True
+            break
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.82)),
+            str(x), str(int(height * 0.35)), "350")
+        time.sleep(0.5)
+        dump_hierarchy(xml_path)
+    if not history_opened:
+        failure_diagnostics(start_output, args.artifact_dir)
+        raise SystemExit("SATARK scan-history filter action was not reachable on the emulator")
+
+    dialog_deadline = time.monotonic() + 20
+    dialog_xml = ""
+    while time.monotonic() < dialog_deadline:
+        time.sleep(0.4)
+        dialog_xml = dump_hierarchy(xml_path)
+        if all(label in dialog_xml for label in (
+            "Search scan history", "Filename, SHA-256, or file type", "Filter scan history by verdict"
+        )):
+            break
+    if not all(label in dialog_xml for label in (
+        "Search scan history", "Filename, SHA-256, or file type", "Filter scan history by verdict"
+    )):
+        failure_diagnostics(start_output, args.artifact_dir)
+        raise SystemExit("SATARK history search/verdict controls did not appear in the emulator dialog")
+    if not tap_visible_text(xml_path, "Filter scan history by verdict"):
+        failure_diagnostics(start_output, args.artifact_dir)
+        raise SystemExit("SATARK history verdict selector was not clickable on the emulator")
+    verdict_deadline = time.monotonic() + 10
+    verdict_xml = ""
+    while time.monotonic() < verdict_deadline:
+        time.sleep(0.3)
+        verdict_xml = dump_hierarchy(xml_path)
+        if 'text="Suspicious"' in verdict_xml:
+            break
+    if not tap_visible_text(xml_path, "Suspicious"):
+        failure_diagnostics(start_output, args.artifact_dir)
+        raise SystemExit("SATARK history verdict selector did not expose the Suspicious filter")
+    if not tap_visible_text(xml_path, "Search"):
+        failure_diagnostics(start_output, args.artifact_dir)
+        raise SystemExit("SATARK history filter dialog did not expose its Search action")
+    result_deadline = time.monotonic() + 30
+    result_xml = ""
+    while time.monotonic() < result_deadline:
+        time.sleep(0.5)
+        result_xml = dump_hierarchy(xml_path)
+        if "No local scan history matches: Suspicious" in result_xml:
+            break
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.82)),
+            str(x), str(int(height * 0.35)), "350")
+    if "No local scan history matches: Suspicious" not in result_xml:
+        failure_diagnostics(start_output, args.artifact_dir)
+        raise SystemExit("SATARK history verdict filter did not return the expected empty-state result")
+
     logs = run("adb", "logcat", "-d", "-t", "4000", timeout=60)
     fatal = ("FATAL EXCEPTION", "com.chaquo.python.PyException")
     if any(marker in logs for marker in fatal):
         (args.artifact_dir / "satark-emulator-logcat.txt").write_text(logs, encoding="utf-8")
         raise SystemExit("SATARK crashed during emulator launch; inspect satark-emulator-logcat.txt")
-    print("SATARK emulator smoke passed: foreground MainActivity, file/folder actions and crash markers verified")
+    print("SATARK emulator smoke passed: app launch, file/folder actions, scan-history filters and empty state verified")
     return 0
 
 

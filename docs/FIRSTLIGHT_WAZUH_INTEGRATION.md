@@ -29,7 +29,7 @@ The worker uses the self-hosted SATARK database configuration:
 
 Optional controls include `FIRSTLIGHT_WAZUH_INDEX_PATTERN`, `FIRSTLIGHT_WAZUH_TIMEOUT_SECONDS`, `FIRSTLIGHT_WAZUH_PAGE_SIZE`, `FIRSTLIGHT_WAZUH_OVERLAP_SECONDS` and `FIRSTLIGHT_WAZUH_POLL_SECONDS`.
 
-Use HTTPS with certificate verification. Do not set the lab-only HTTP override outside a disposable isolated environment. The Indexer account should be read-only and scoped to the required alert indices/agents.
+Use HTTPS with certificate verification. Do not set the lab-only HTTP override outside a disposable isolated environment. The Indexer account should be read-only and scoped to the required alert indices/agents. The worker uses an OpenSearch Point in Time (PIT) plus `search_after` for a stable read snapshot; the Indexer must support PIT (OpenSearch 2.4 or later) and grant PIT create/delete plus search permissions on the configured alert indices. The worker fails closed if PIT creation is partial, a page times out, or any shard reports failure. Confirm the bundled Wazuh Indexer version and its least-privilege role in the authorized lab before enabling polling.
 
 ## Local Compose
 
@@ -68,7 +68,7 @@ In the Indexer, query `wazuh-alerts-*` for the exact disposable agent ID and rec
 
 ## Integrity and recovery
 
-- The worker uses a bounded query window and overlap to catch delayed alerts.
+- The worker uses a bounded query window, overlap to catch delayed alerts, and a PIT snapshot with `search_after` so timestamp ties and changes during pagination cannot reorder or skip documents inside one poll.
 - It preserves the normalized source snapshot and its SHA-256 under the private evidence root.
 - Duplicate source documents are idempotent.
 - The checkpoint advances only after all records in the window are durably written; a failed poll does not advance it.

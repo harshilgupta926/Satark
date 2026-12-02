@@ -134,6 +134,96 @@ def test_fetch_alerts_sends_bounded_query_and_basic_auth(monkeypatch):
     assert seen["payload"]["sort"][0]["@timestamp"]["order"] == "desc"
 
 
+def test_point_in_time_pages_use_search_after_and_close_snapshot(monkeypatch):
+    requests = []
+    responses = [
+        {"pit_id": "pit-start", "_shards": {"total": 1, "successful": 1, "failed": 0}},
+        {"pit_id": "pit-renewed", "timed_out": False, "_shards": {"total": 1, "successful": 1, "failed": 0},
+         "hits": {"hits": [{**hit(), "sort": ["2026-10-20T08:00:00.000Z", 17]}]}},
+        {"succeeded": True},
+    ]
+
+    class Response(BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    def fake_urlopen(request, timeout, ca_bundle=None):
+        requests.append(request)
+        return Response(json.dumps(responses.pop(0)).encode())
+
+    monkeypatch.setattr(wazuh, "_open_url", fake_urlopen)
+    client = wazuh.WazuhIndexerClient(config())
+    pit_id = client.open_point_in_time()
+    assert pit_id == "pit-start"
+    assert requests[0].full_url.endswith("/wazuh-alerts-*/_search/point_in_time?keep_alive=5m")
+
+    events, cursor, renewed_pit = client.fetch_alert_page(
+        pit_id=pit_id, limit=10, since="2026-10-20T00:00:00Z",
+        until="2026-10-20T23:59:00Z", include_source_snapshot=True,
+    )
+    assert len(events) == 1
+    assert "source_snapshot_json" in events[0]
+    assert cursor == ["2026-10-20T08:00:00.000Z", 17]
+    assert renewed_pit == "pit-renewed"
+    query = json.loads(requests[1].data)
+    assert requests[1].full_url == "https://wazuh-indexer.internal:9200/_search"
+    assert query["pit"] == {"id": "pit-start", "keep_alive": "5m"}
+    assert "from" not in query
+    assert query["sort"][0]["@timestamp"]["order"] == "asc"
+
+    client.close_point_in_time(renewed_pit)
+    assert requests[2].get_method() == "DELETE"
+    assert requests[2].full_url.endswith("/_search/point_in_time")
+    assert json.loads(requests[2].data) == {"pit_id": "pit-renewed"}
+
+
+def test_point_in_time_rejects_invalid_cursor_before_network_access(monkeypatch):
+    monkeypatch.setattr(wazuh, "_open_url", lambda *args, **kwargs: pytest.fail("invalid cursor must not reach the indexer"))
+    client = wazuh.WazuhIndexerClient(config())
+    with pytest.raises(ValueError, match="valid JSON sort values"):
+        client.fetch_alert_page(pit_id="pit", search_after=["2026-10-20T08:00:00Z", float("nan")])
+    with pytest.raises(ValueError, match="keep_alive"):
+        client.open_point_in_time(keep_alive="1h")
+
+
+@pytest.mark.parametrize("response", [
+    {"pit_id": "partial-pit", "_shards": {"total": 2, "successful": 1, "failed": 1}},
+    {"pit_id": "missing-shards"},
+])
+def test_point_in_time_rejects_partial_indexer_snapshot(response, monkeypatch):
+    class FakeResponse(BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    responses = [response, {"succeeded": True}]
+    monkeypatch.setattr(wazuh, "_open_url", lambda *args, **kwargs: FakeResponse(json.dumps(responses.pop(0)).encode()))
+    client = wazuh.WazuhIndexerClient(config())
+    with pytest.raises(wazuh.WazuhConnectorError, match="complete point-in-time"):
+        client.open_point_in_time()
+
+
+def test_point_in_time_rejects_timed_out_search_page(monkeypatch):
+    class FakeResponse(BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    monkeypatch.setattr(wazuh, "_open_url", lambda *args, **kwargs: FakeResponse(json.dumps({
+        "timed_out": True, "_shards": {"total": 1, "successful": 1, "failed": 0},
+        "hits": {"hits": []},
+    }).encode()))
+    with pytest.raises(wazuh.WazuhConnectorError, match="incomplete or timed-out"):
+        wazuh.WazuhIndexerClient(config()).fetch_alert_page(pit_id="pit")
+
+
 @pytest.mark.parametrize("limit", [0, -1, 501, True])
 def test_fetch_alerts_rejects_unbounded_page_sizes(limit):
     with pytest.raises(ValueError, match="limit"):

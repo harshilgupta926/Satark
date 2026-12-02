@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MODELS, scoreHost, scoreImage, scoreMessage, scorePdf } from '../src/lib/learned-models.mjs';
+import { MODELS, imageTokens, scoreHost, scoreImage, scoreMessage, scorePdf } from '../src/lib/learned-models.mjs';
 import { analyzeLocally } from '../src/lib/local-analysis.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/model-parity.json', import.meta.url), 'utf8'));
@@ -26,6 +26,22 @@ test('JS message scores match the Python reference, including unicode and empty 
   }
 });
 
+test('email model metadata discloses the modern source split limitation', () => {
+  assert.equal(
+    MODELS.email.training.split,
+    '80/10/10 by adjacent five-row blocks after prefix deduplication; not source/campaign isolated',
+  );
+});
+
+test('image model artifact copy stays synchronized and discloses its evaluation limit', () => {
+  const sourceArtifact = JSON.parse(readFileSync(new URL('../../ml/models/image-v1.json', import.meta.url), 'utf8'));
+  const webArtifact = JSON.parse(readFileSync(new URL('../src/lib/models/image-v1.json', import.meta.url), 'utf8'));
+  assert.deepEqual(webArtifact, sourceArtifact);
+  assert.equal(sourceArtifact.training.examples, 300);
+  assert.equal(sourceArtifact.metrics.test_examples, 30);
+  assert.match(sourceArtifact.training.source, /dataset card\/license unavailable at audit/);
+});
+
 test('JS PDF and image scores match the Python reference', () => {
   for (const item of fixture.pdfs) {
     const got = scorePdf(item.stats);
@@ -39,6 +55,16 @@ test('JS PDF and image scores match the Python reference', () => {
     assert.ok(Math.abs(got.score - item.score) < 1e-9, `image: ${got.score} vs ${item.score}`);
     assert.equal(got.band, item.band);
   }
+});
+
+test('image model abstains on missing, non-finite, or out-of-range measurements', () => {
+  const valid = { width: 128, height: 128, elaMean: 3, elaStd: 4, elaHighRatio: 0.03, lapMean: 10, lapStd: 12, flatRatio: 0.4, satMean: 0.5 };
+  assert.equal(scoreImage({}), null);
+  assert.equal(scoreImage({ ...valid, lapMean: Number.NaN }), null);
+  assert.equal(scoreImage({ ...valid, elaHighRatio: 1.1 }), null);
+  assert.equal(scoreImage({ ...valid, width: 0 }), null);
+  assert.equal(scoreImage({ ...valid, width: 10_000, height: 10_000 }), null);
+  assert.deepEqual(imageTokens({ ...valid, satMean: -0.1 }), new Set());
 });
 
 test('shipped model files record their training data and held-out metrics', () => {

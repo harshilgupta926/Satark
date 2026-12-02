@@ -111,6 +111,43 @@ def test_worker_persists_private_source_snapshot_evidence_and_checkpoint(databas
     db.close()
 
 
+def test_worker_pages_wazuh_snapshot_with_search_after_and_closes_latest_pit(database):
+    timestamp = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+
+    class PitWazuh(FakeWazuh):
+        def __init__(self, events):
+            super().__init__(events)
+            self.opened = 0
+            self.closed = []
+
+        def open_point_in_time(self):
+            self.opened += 1
+            return "pit-1"
+
+        def fetch_alert_page(self, *, pit_id, limit, since, until, search_after, include_source_snapshot):
+            start = search_after[1] if search_after is not None else 0
+            page = self.events[start:start + limit]
+            next_cursor = [timestamp, start + len(page)] if page else None
+            return page, next_cursor, f"pit-{start + 2}"
+
+        def close_point_in_time(self, pit_id):
+            self.closed.append(pit_id)
+
+    wazuh = PitWazuh([event("pit-one", timestamp), event("pit-two", timestamp)])
+    result = seed_worker(wazuh, page_size=1, overlap_seconds=60).run_once()
+    assert result["fetched"] == 2
+    assert result["persisted"] == 2
+    assert wazuh.opened == 1
+    assert wazuh.closed == ["pit-4"]
+    db = backend.SessionLocal()
+    try:
+        assert len(db.scalars(select(backend.Evidence).where(
+            backend.Evidence.tenant_id == TENANT, backend.Evidence.case_id == CASE,
+        )).all()) == 2
+    finally:
+        db.close()
+
+
 def test_worker_is_idempotent_when_overlapping_wazuh_window_replays_events(database):
     timestamp = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
     wazuh = FakeWazuh([event("replay", timestamp)])

@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
 const baseURL = process.env.SATARK_WEB_URL || 'http://127.0.0.1:3000';
+const ffmpegPath = process.env.SATARK_FFMPEG_PATH || 'ffmpeg';
 const learningDataDir = process.env.SATARK_WEB_LEARNING_DATA || fileURLToPath(new URL('../src/data/learning/', import.meta.url));
 const artifactDir = process.env.SATARK_WEB_ARTIFACTS || 'artifacts/web';
 await fs.mkdir(artifactDir, { recursive: true });
@@ -57,8 +58,8 @@ const routes = [
   { path: '/firstlight', heading: /FIRSTLIGHT/i },
   { path: '/reports', heading: /report/i },
   { path: '/pdf-review', heading: /review the document|document review/i },
-  { path: '/media-review', heading: /inspect the frames|media review/i },
   { path: '/cases', heading: /manage saved cases|case management/i },
+  { path: '/media-review', heading: /inspect the frames|media review/i },
   { path: '/learn', heading: /learn|safety|social-engineering|pause\. verify\. then act/i },
   { path: '/challenge', heading: /spot the scam|welcome back/i },
   { path: '/classroom', heading: /teach from a live session/i },
@@ -77,15 +78,89 @@ async function inspectViewport(viewport, label) {
   // session fixture on that route so this browser smoke can exercise its UI;
   // server APIs still reject the non-provider token and no auth gate is bypassed.
   await page.addInitScript(() => {
-    if (window.location.pathname !== '/firstlight') return;
-    localStorage.setItem('satark:auth-session:v1', JSON.stringify({
-      access_token: 'browser-smoke-not-a-real-access-token',
-      refresh_token: 'browser-smoke-not-a-real-refresh-token',
-      expires_at: Date.now() + 60 * 60 * 1000,
-      user: { id: '11111111-1111-4111-8111-111111111111', email: 'browser-smoke@example.invalid' },
-    }));
+    if (window.location.pathname === '/firstlight') {
+      localStorage.setItem('satark:auth-session:v1', JSON.stringify({
+        access_token: 'browser-smoke-not-a-real-access-token',
+        refresh_token: 'browser-smoke-not-a-real-refresh-token',
+        expires_at: Date.now() + 60 * 60 * 1000,
+        user: { id: '11111111-1111-4111-8111-111111111111', email: 'browser-smoke@example.invalid' },
+      }));
+    }
+    if (window.location.pathname === '/qr') {
+      const state = { formats: null, sourceDimensions: null };
+      Object.defineProperty(window, '__satarkQrSmoke', { value: state });
+      Object.defineProperty(window, 'BarcodeDetector', {
+        configurable: true,
+        value: class {
+          constructor(options) { state.formats = options?.formats ?? null; }
+          async detect(source) {
+            state.sourceDimensions = [source.width, source.height];
+            return [{ rawValue: 'https://example.invalid/login' }];
+          }
+        },
+      });
+    }
+    if (window.location.pathname === '/cases') {
+      localStorage.setItem('satark:active-tenant:v1', '22222222-2222-4222-8222-222222222222');
+    }
+    if (window.location.pathname === '/reports') {
+      const removeItem = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function (key) {
+        if (key === 'satark:last-analysis:v1') throw new DOMException('storage blocked', 'SecurityError');
+        return removeItem.call(this, key);
+      };
+    }
   });
   for (const route of routes) {
+    let mockCaseRole = 'owner';
+    let mockCases = [{
+      id: '33333333-3333-4333-8333-333333333333',
+      tenant_id: '22222222-2222-4222-8222-222222222222',
+      title: 'Browser smoke case', status: 'open', severity: 'low', assigned_to: null,
+      created_by: '11111111-1111-4111-8111-111111111111',
+      created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', metadata: {},
+    }];
+    let nextMockCaseNumber = 0;
+    if (route.path === '/cases') {
+      // Keep this workflow in hosted mode; otherwise the health probe activates
+      // browser-only IndexedDB and correctly bypasses the mocked hosted API.
+      await page.route('**/api/health', route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ checks: { persistentStorage: { configured: true } } }),
+      }));
+      await page.route('**/api/auth/session', route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ user: { id: '11111111-1111-4111-8111-111111111111' }, expires_in: 259200 }),
+      }));
+      await page.route('**/api/workspaces', route => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ workspaces: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Browser smoke workspace', role: mockCaseRole }] }),
+      }));
+      await page.route('**/api/cases*', async route => {
+        const request = route.request();
+        const method = request.method();
+        if (method === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cases: mockCases }) });
+        const payload = request.postDataJSON();
+        if (method === 'POST') {
+          const now = new Date().toISOString();
+          const created = {
+            id: `44444444-4444-4444-8444-${String(++nextMockCaseNumber).padStart(12, '0')}`,
+            tenant_id: payload.tenant_id, title: payload.title, status: 'open', severity: payload.severity,
+            assigned_to: null, created_by: '11111111-1111-4111-8111-111111111111',
+            created_at: now, updated_at: now, metadata: {},
+          };
+          mockCases = [created, ...mockCases];
+          return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ case: created }) });
+        }
+        if (method === 'PATCH') {
+          const index = mockCases.findIndex(item => item.id === (payload.id || payload.case_id));
+          if (index < 0) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Case not found.' }) });
+          mockCases[index] = { ...mockCases[index], ...payload, updated_at: new Date().toISOString() };
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ case: mockCases[index] }) });
+        }
+        return route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed.' }) });
+      });
+    }
     const response = await page.goto(baseURL + route.path, { waitUntil: 'networkidle' });
     assert.ok(response && response.status() < 400, `${label}: ${route.path} returned ${response?.status()}`);
     const responseHeaders = await response.allHeaders();
@@ -352,6 +427,43 @@ async function inspectViewport(viewport, label) {
       await page.getByRole('button', { name: /clear notes/i }).click();
       assert.equal(await notes.inputValue(), '');
       assert.equal(await exportButton.isDisabled(), false, 'analysis-only export should remain available after clearing notes');
+      await page.getByRole('button', { name: 'Remove session analysis' }).click();
+      await page.getByRole('alert').filter({ hasText: /storage blocked removal/i }).waitFor();
+      await page.getByText('Suspicious · Risk signal 72/100').waitFor();
+      assert.equal(await exportButton.isDisabled(), false,
+        'a failed storage removal must retain the analysis and keep its export available');
+    }
+    if (route.path === '/cases') {
+      await page.getByText('Browser smoke case', { exact: true }).waitFor();
+      await page.locator('#new-case-title').fill('Synthetic browser-created case');
+      await page.locator('#new-case-severity').selectOption('high');
+      await page.getByRole('button', { name: /create saved case/i }).click();
+      await page.getByText('Synthetic browser-created case', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Edit title for Synthetic browser-created case' }).click();
+      await page.locator('#case-title-44444444-4444-4444-8444-000000000001').fill('Updated incident title');
+      await page.getByRole('button', { name: 'Save title' }).click();
+      await page.getByText('Updated incident title', { exact: true }).waitFor();
+      await page.getByRole('combobox', { name: 'Status for Updated incident title' }).selectOption('archived');
+      await page.getByText('Case updated.', { exact: true }).waitFor();
+      await page.locator('#case-status-filter').selectOption('archived');
+      assert.equal(await page.locator('.case-register-card').count(), 1,
+        'archiving through the persisted status update should apply the status filter');
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText('Updated incident title', { exact: true }).waitFor();
+      await page.getByRole('combobox', { name: 'Status for Updated incident title' }).waitFor();
+      mockCaseRole = 'analyst';
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText(/Analysts can create cases and add investigation notes/i).waitFor();
+      assert.equal(await page.getByRole('button', { name: /edit title for/i }).count(), 0,
+        'analysts must not be offered owner/responder-only title edits');
+      assert.equal(await page.getByRole('combobox', { name: 'Status for Updated incident title' }).isDisabled(), true,
+        'analysts must not be offered owner/responder-only case field updates');
+      assert.equal(await page.locator('#new-case-title').isVisible(), true,
+        'analysts retain their authorized case-creation workflow');
+      await page.unroute('**/api/auth/session');
+      await page.unroute('**/api/workspaces');
+      await page.unroute('**/api/cases*');
+      await page.unroute('**/api/health');
     }
     if (route.path === '/learn') {
       for (const name of ['q0', 'q1', 'q2']) await page.locator(`input[name="${name}"]`).nth(name === 'q0' ? 1 : name === 'q1' ? 2 : 1).check();
@@ -430,25 +542,45 @@ async function inspectViewport(viewport, label) {
       await page.getByText(/no analyses yet/i).waitFor();
     }
     if (route.path === '/pdf-review') {
+      const syntheticPdf = makeMinimalPdf('URGENT: Please click this link immediately to confirm your account password.');
+      const expectedPdfHash = createHash('sha256').update(syntheticPdf).digest('hex');
       await page.locator('#document-file').setInputFiles({
         name: 'synthetic-training-document.pdf',
         mimeType: 'application/pdf',
-        buffer: makeMinimalPdf('URGENT: Please click this link immediately to confirm your account password.'),
+        buffer: syntheticPdf,
       });
       await page.getByRole('button', { name: /extract and inspect locally/i }).click();
       await page.getByRole('status').filter({ hasText: /local extraction complete/i }).waitFor();
       await page.getByText('Urgency or time pressure', { exact: true }).waitFor();
       await page.getByText('Credential or verification-code request', { exact: true }).waitFor();
-      assert.match(await page.locator('.local-review-hash').innerText(), /[a-f0-9]{64}/i,
-        'document review should fingerprint the original PDF bytes');
+      assert.equal(await page.locator('.local-review-hash code').innerText(), expectedPdfHash,
+        'document review should preserve and fingerprint the exact original PDF bytes after worker parsing');
       assert.match(await page.locator('body').innerText(), /not uploaded|no file upload/i,
         'document review should explain its local-only processing boundary');
+    }
+    if (route.path === '/qr') {
+      const qrSmokeImage = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAC0lEQVR4nGNgQAYAAA4AAamRc7EAAAAASUVORK5CYII=',
+        'base64',
+      );
+      await page.locator('#qr-image').setInputFiles({
+        name: 'synthetic-qr-smoke.png',
+        mimeType: 'image/png',
+        buffer: qrSmokeImage,
+      });
+      await page.getByRole('button', { name: /decode qr locally/i }).click();
+      await page.getByRole('status').filter({ hasText: /decoded locally with the browser decoder/i }).waitFor();
+      await page.getByText('https://example.invalid/login', { exact: true }).waitFor();
+      const detectorState = await page.evaluate(() => window.__satarkQrSmoke);
+      assert.deepEqual(detectorState.formats, ['qr_code']);
+      assert.deepEqual(detectorState.sourceDimensions, [2, 2]);
+      assert.equal(new URL(page.url()).pathname, '/qr', 'decoded URL must not navigate automatically');
     }
     if (route.path === '/media-review') {
       // MediaRecorder-generated WebM often lacks a finite Duration element in headless
       // Chromium. Generate a deterministic, finalized fixture with FFmpeg instead.
       const fixturePath = path.join(artifactDir, `synthetic-media-${label}.webm`);
-      const generated = spawnSync('ffmpeg', [
+      const generated = spawnSync(ffmpegPath, [
         '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i',
         'color=c=0x132b3c:s=320x180:r=8', '-t', '2.2',
         '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8',
