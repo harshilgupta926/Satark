@@ -125,10 +125,29 @@ class ScanHistory:
                 (SELECT id FROM scan_history ORDER BY id DESC LIMIT ?)""", (self.max_records,))
         return report
 
-    def list_recent(self, limit=100):
+    def list_recent(self, limit=100, *, search="", verdict=""):
+        """Return bounded history, optionally filtered by filename/hash/type and verdict."""
         limit = max(1, min(int(limit), 500))
+        search = str(search or "").strip()[:256].lower()
+        verdict = str(verdict or "").strip()
+        allowed_verdicts = {
+            "Known threat", "Signature match", "Suspicious", "Needs review",
+            "No known threat detected",
+        }
+        if verdict and verdict not in allowed_verdicts:
+            raise ValueError("Unsupported scan verdict filter.")
+        # Treat user input literally so '%' and '_' cannot broaden a search.
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped_search}%"
         with self._connection() as db:
-            rows = db.execute("SELECT * FROM scan_history ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            rows = db.execute("""SELECT * FROM scan_history
+                WHERE (? = '' OR lower(filename) LIKE ? ESCAPE '\\'
+                    OR lower(sha256) LIKE ? ESCAPE '\\'
+                    OR lower(detected_type) LIKE ? ESCAPE '\\')
+                    AND (? = '' OR verdict = ?)
+                ORDER BY id DESC LIMIT ?""",
+                (search, pattern, pattern, pattern, verdict, verdict, limit),
+            ).fetchall()
         items = []
         for row in rows:
             item = dict(row)

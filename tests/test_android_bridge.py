@@ -61,6 +61,11 @@ class AndroidBridgeTests(unittest.TestCase):
             self.assertEqual(history[0]["sha256"], digest)
             self.assertNotIn("content", history[0])
             self.assertTrue(verify_evidence_report(history[0]["report"]))
+            self.assertEqual(json.loads(android_bridge.scan_history(tmp, search="sample"))[0]["sha256"], digest)
+            self.assertEqual(len(json.loads(android_bridge.scan_history(tmp, verdict="Known threat"))), 1)
+            self.assertEqual(json.loads(android_bridge.scan_history(tmp, verdict="Suspicious")), [])
+            with self.assertRaises(ValueError):
+                android_bridge.scan_history(tmp, verdict="Known safe")
 
             stats = json.loads(android_bridge.scan_stats(tmp))
             self.assertEqual(stats["malicious"], 1)

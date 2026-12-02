@@ -39,9 +39,11 @@ def import_csv_snapshot(data, source_name, app_data_dir, expected_sha256=None):
     return json.dumps({"import": outcome, "stats": store.stats(),
                        "checksum_verified": bool(expected), "sha256": actual}, ensure_ascii=True)
 
-def scan_history(app_data_dir):
+def scan_history(app_data_dir, search="", verdict=""):
     root = _paths(app_data_dir)
-    return json.dumps(ScanHistory(root / "file_guard_history.sqlite3").list_recent(100), ensure_ascii=True)
+    return json.dumps(ScanHistory(root / "file_guard_history.sqlite3").list_recent(
+        100, search=search, verdict=verdict
+    ), ensure_ascii=True)
 
 def verify_scan_audit(app_data_dir):
     root = _paths(app_data_dir)

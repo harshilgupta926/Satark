@@ -138,6 +138,17 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn('audit?.optString("entry_sha256")', activity)
         self.assertIn("not a digital signature or remote proof of authenticity", activity)
 
+    def test_android_history_exposes_search_and_exact_verdict_filter(self):
+        activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        bridge = (ANDROID / "app/src/main/python/android_bridge.py").read_text(encoding="utf-8")
+        history = (ROOT / "file_guard/history.py").read_text(encoding="utf-8")
+        self.assertIn('Search and filter scan history', activity)
+        self.assertIn('Filename, SHA-256, or file type', activity)
+        self.assertIn('callAttr("scan_history", filesDir.absolutePath, search, verdict)', activity)
+        self.assertIn('def scan_history(app_data_dir, search="", verdict="")', bridge)
+        self.assertIn('allowed_verdicts = {', history)
+        self.assertIn('LIKE ? ESCAPE', history)
+
     def test_folder_scan_persists_and_surfaces_partial_scan_status(self):
         worker = (ANDROID / "app/src/main/java/com/satark/mobile/FolderScanWorker.kt").read_text(encoding="utf-8")
         activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
