@@ -34,6 +34,9 @@ test('browser-only acceptance journey expects the local evidence message', () =>
   const journey = readFileSync(new URL('./local-journey.mjs', import.meta.url), 'utf8');
   assert.match(journey, /getByText\(\/Original evidence saved in this browser only\\\. SHA-256:/);
   assert.doesNotMatch(journey, /getByText\(\/Private file uploaded/);
+  assert.match(journey, /browser\.newContext\(\{\s*viewport:/);
+  assert.match(journey, /const reportsPage = await context\.newPage\(\)/);
+  assert.doesNotMatch(journey, /page\.context\(\)\.newPage\(\)/);
 });
 
 test('audit-chain message uses the fields the API actually returns', () => {
