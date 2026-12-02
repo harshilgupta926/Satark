@@ -12,6 +12,10 @@ Run:  python ml/train_url_model.py --phish PATH --benign PATH [--out ml/models/u
 from __future__ import annotations
 import argparse, hashlib, json, math, random, re
 from urllib.parse import urlsplit
+if __package__:
+    from .training_validation import validate_binary_splits
+else:
+    from training_validation import validate_binary_splits
 
 NGRAM = (3, 5)
 MAX_FEATURES = 20000
@@ -126,6 +130,7 @@ def main():
     rng.shuffle(uniq)
     bucket_of = {g: (0 if i % 10 < 8 else 1 if i % 10 == 8 else 2) for i, g in enumerate(uniq)}
     part = np.array([bucket_of[g] for g in groups])
+    validate_binary_splits({str(i): y[part == i] for i in (0, 1, 2)})
     docs = [doc(h) for h in hosts]
 
     cv = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=5)

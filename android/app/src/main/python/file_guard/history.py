@@ -5,6 +5,7 @@ It is not signed, remotely anchored, or immutable against an attacker who can
 rewrite the complete app-private database.
 """
 from datetime import datetime, timezone
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ class ScanHistory:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.max_records = max_records
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS scan_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 scanned_at TEXT NOT NULL,
@@ -57,11 +58,21 @@ class ScanHistory:
         db.row_factory = sqlite3.Row
         return db
 
+    @contextmanager
+    def _connection(self):
+        """Commit/rollback and always close SQLite handles (including on Windows)."""
+        db = self._connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
     def add(self, result, *, snapshot=None):
         record = result.to_dict() if hasattr(result, "to_dict") else dict(result)
         scanned_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         report = build_evidence_report(record, scanned_at=scanned_at, snapshot=snapshot)
-        with self._connect() as db:
+        with self._connection() as db:
             cursor = db.execute("""INSERT INTO scan_history
                 (scanned_at,filename,size_bytes,sha256,detected_type,verdict,risk_level,signals_json,report_json)
                 VALUES(?,?,?,?,?,?,?,?,?)""", (
@@ -114,10 +125,29 @@ class ScanHistory:
                 (SELECT id FROM scan_history ORDER BY id DESC LIMIT ?)""", (self.max_records,))
         return report
 
-    def list_recent(self, limit=100):
+    def list_recent(self, limit=100, *, search="", verdict=""):
+        """Return bounded history, optionally filtered by filename/hash/type and verdict."""
         limit = max(1, min(int(limit), 500))
-        with self._connect() as db:
-            rows = db.execute("SELECT * FROM scan_history ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        search = str(search or "").strip()[:256].lower()
+        verdict = str(verdict or "").strip()
+        allowed_verdicts = {
+            "Known threat", "Signature match", "Suspicious", "Needs review",
+            "No known threat detected",
+        }
+        if verdict and verdict not in allowed_verdicts:
+            raise ValueError("Unsupported scan verdict filter.")
+        # Treat user input literally so '%' and '_' cannot broaden a search.
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped_search}%"
+        with self._connection() as db:
+            rows = db.execute("""SELECT * FROM scan_history
+                WHERE (? = '' OR lower(filename) LIKE ? ESCAPE '\\'
+                    OR lower(sha256) LIKE ? ESCAPE '\\'
+                    OR lower(detected_type) LIKE ? ESCAPE '\\')
+                    AND (? = '' OR verdict = ?)
+                ORDER BY id DESC LIMIT ?""",
+                (search, pattern, pattern, pattern, verdict, verdict, limit),
+            ).fetchall()
         items = []
         for row in rows:
             item = dict(row)
@@ -127,7 +157,7 @@ class ScanHistory:
         return items
 
     def verify_audit_chain(self):
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute("""SELECT a.*, h.report_json
                 FROM scan_audit AS a
                 LEFT JOIN scan_history AS h ON h.id=a.history_id
@@ -200,6 +230,6 @@ class ScanHistory:
         }
 
     def clear(self):
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("DELETE FROM scan_history")
             db.execute("DELETE FROM scan_audit")

@@ -69,6 +69,13 @@ export function createMemoryStore() {
     async getBlob(id) { return blobs.has(id) ? blobs.get(id).slice() : null; },
     async listBlobIds() { return [...blobs.keys()]; },
     async clear() { state = null; blobs.clear(); },
+    async replace(nextState, nextBlobs) {
+      const nextStateCopy = structuredClone(nextState);
+      const nextBlobsCopy = new Map([...nextBlobs].map(([id, bytes]) => [id, new Uint8Array(bytes).slice()]));
+      state = nextStateCopy;
+      blobs.clear();
+      for (const [id, bytes] of nextBlobsCopy) blobs.set(id, bytes);
+    },
   };
 }
 
@@ -522,12 +529,16 @@ export async function importWorkspace(store, backup) {
   if (!isObject(state.user) || !isObject(state.tenant) || typeof state.tenant.id !== 'string') throw new Error('The backup is missing its workspace identity.');
   const chain = await verifyAuditChain(state);
   if (!chain.chain_valid) throw new Error('The backup\'s audit chain does not verify. Nothing was imported.');
+  const blobs = new Map();
   for (const row of state.evidence) if (row.blob) {
     const encoded = backup.blobs?.[row.id];
-    if (typeof encoded !== 'string' || await sha256Hex(fromBase64(encoded)) !== row.source_sha256) throw new Error('Evidence file ' + row.id + ' does not match its recorded SHA-256. Nothing was imported.');
+    if (typeof encoded !== 'string') throw new Error('Evidence file ' + row.id + ' does not match its recorded SHA-256. Nothing was imported.');
+    let bytes;
+    try { bytes = fromBase64(encoded); } catch { throw new Error('Evidence file ' + row.id + ' is not valid base64. Nothing was imported.'); }
+    if (await sha256Hex(bytes) !== row.source_sha256) throw new Error('Evidence file ' + row.id + ' does not match its recorded SHA-256. Nothing was imported.');
+    blobs.set(row.id, bytes);
   }
-  await store.clear();
-  for (const row of state.evidence) if (row.blob) await store.putBlob(row.id, fromBase64(backup.blobs[row.id]));
-  await store.save(state);
+  if (typeof store.replace !== 'function') throw new Error('This storage adapter cannot safely replace a workspace. Nothing was imported.');
+  await store.replace(state, blobs);
   return { cases: state.cases.length, evidence: state.evidence.length, reports: state.reports.length, audit_events: state.audit.length };
 }

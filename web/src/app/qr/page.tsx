@@ -168,7 +168,7 @@ export default function QrPage() {
           <h2 id="upload-heading">Choose a QR-code image</h2>
           <p>JPEG, PNG or WebP · maximum 10 MiB · maximum 12 million pixels. Native decoding uses a bundled local fallback on unsupported browsers.</p>
           <label className="field-label" htmlFor="qr-image">QR image</label>
-          <input id="qr-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError(''); setAnalysisError(''); setNotice(''); setPayloads([]); setAnalyses({}); }} />
+          <input id="qr-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError(''); setAnalysisError(''); setNotice(''); setPayloads([]); setAnalyses({}); }} />
           {file && <p className="muted">{file.name} · {(file.size / 1024).toFixed(1)} KiB</p>}
           <div className="actions">
             <button className="btn btn-primary" type="button" disabled={busy || !file} onClick={decode}>{busy ? 'Decoding…' : 'Decode QR locally'}</button>

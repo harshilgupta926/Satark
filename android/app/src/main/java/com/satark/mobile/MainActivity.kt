@@ -12,7 +12,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.widget.Button
+import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.Spinner
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -34,6 +36,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -42,6 +45,9 @@ class MainActivity : Activity() {
     private lateinit var results: TextView
     private lateinit var datasetSource: EditText
     private lateinit var datasetStatus: TextView
+    private lateinit var cancelBatchButton: Button
+    private val scanInProgress = AtomicBoolean(false)
+    private val cancelScanRequested = AtomicBoolean(false)
     private var pendingExportJson: String? = null
     private var starterSnapshotError: String? = null
     private val maxBytes = 64L * 1024L * 1024L
@@ -147,6 +153,9 @@ class MainActivity : Activity() {
                 else prefs.getInt("last_scan_files", 0)
             val lastSkipped = if (folderWasLatest) prefs.getInt("last_folder_scan_skipped", 0)
                 else prefs.getInt("last_scan_failed", 0)
+            val lastNotStarted = if (folderWasLatest) 0 else {
+                prefs.getInt("last_scan_not_started", 0) + prefs.getInt("last_scan_cancelled", 0)
+            }
             val lastAlerts = if (folderWasLatest) prefs.getInt("last_folder_scan_alerts", 0) else 0
             val limitNote = if (folderWasLatest && prefs.getBoolean("last_folder_scan_limit_reached", false)) {
                 " · LIMIT REACHED — RUN AGAIN TO CONTINUE"
@@ -154,7 +163,7 @@ class MainActivity : Activity() {
             status.text = "LAST LOCAL SCAN · " +
                 java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastScanAt)) +
                 " · " + lastCount + " SCANNED · " + lastSkipped + " SKIPPED · " +
-                lastAlerts + " ALERTS" + limitNote
+                lastNotStarted + " NOT STARTED · " + lastAlerts + " ALERTS" + limitNote
         } else if (!prefs.getString(KEY_TREE_URI, null).isNullOrBlank()) {
             status.text = "FOLDER ACCESS GRANTED · READY TO SCAN"
         }
@@ -165,6 +174,10 @@ class MainActivity : Activity() {
         scanPanel.addView(sectionTitle("Quick scan"))
         scanPanel.addView(text("Inspect one or more files shared from WhatsApp, Telegram, your browser or file manager.", 13f, 0xFFB8C2D8.toInt(), false))
         scanPanel.addView(primaryActionButton("Choose files to scan") { chooseFile() })
+        cancelBatchButton = actionButton("Cancel after current file") { requestScanCancellation() }.apply {
+            visibility = android.view.View.GONE
+        }
+        scanPanel.addView(cancelBatchButton)
         content.addView(scanPanel, panelParams())
 
         val folderPanel = panel()
@@ -203,7 +216,7 @@ class MainActivity : Activity() {
         val historyPanel = panel()
         historyPanel.addView(sectionTitle("Scan history"))
         historyPanel.addView(text("Review previous local scans and their saved evidence reports.", 13f, 0xFFB8C2D8.toInt(), false))
-        historyPanel.addView(primaryActionButton("View scan history and evidence") { showHistory() })
+        historyPanel.addView(primaryActionButton("Search and filter scan history") { chooseHistoryFilters() })
         historyPanel.addView(actionButton("Export latest evidence report") { exportLatestEvidenceReport() })
         historyPanel.addView(actionButton("Verify local evidence chain") { verifyAuditChain() })
         historyPanel.addView(actionButton("Clear local scan history") { clearHistory() })
@@ -505,11 +518,50 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showHistory() {
+    private fun chooseHistoryFilters() {
+        val choices = listOf(
+            "All verdicts", "Known threat", "Signature match", "Suspicious",
+            "Needs review", "No known threat detected"
+        )
+        val search = EditText(this).apply {
+            hint = "Filename, SHA-256, or file type"
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.LengthFilter(256))
+            setTextColor(0xFFF3F5FF.toInt())
+            setHintTextColor(0xFF8D9AB2.toInt())
+        }
+        val verdict = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, choices).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            contentDescription = "Filter scan history by verdict"
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(text("Search the newest 100 matching local records by filename, SHA-256, or detected type.",
+                13f, 0xFFB8C2D8.toInt(), false))
+            addView(search)
+            addView(text("Verdict filter", 13f, 0xFFB8C2D8.toInt(), true))
+            addView(verdict)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Search scan history")
+            .setView(fields)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Clear filters") { _, _ -> showHistory() }
+            .setPositiveButton("Search") { _, _ ->
+                val selected = verdict.selectedItem?.toString().orEmpty()
+                showHistory(search.text.toString(), selected.takeUnless { it == choices.first() }.orEmpty())
+            }
+            .show()
+    }
+
+    private fun showHistory(search: String = "", verdict: String = "") {
         executor.execute {
             try {
                 val json = bridge()
-                    .callAttr("scan_history", filesDir.absolutePath).toString()
+                    .callAttr("scan_history", filesDir.absolutePath, search, verdict).toString()
                 val array = org.json.JSONArray(json)
                 val lines = (0 until array.length()).map { index ->
                     val item = array.getJSONObject(index)
@@ -531,8 +583,16 @@ class MainActivity : Activity() {
                         "\nAgent trace:\n" + trace
                 }
                 mainHandler.post {
-                    results.text = if (lines.isEmpty()) "No local scan history yet." else lines.joinToString("\n\n──────────────\n\n")
-                    status.text = "LOCAL HISTORY · " + lines.size + " RECORD(S) · EVIDENCE REPORTS SAVED"
+                    val filter = listOf(search.takeIf { it.isNotBlank() }, verdict.takeIf { it.isNotBlank() })
+                        .filterNotNull().joinToString(" · ")
+                    results.text = when {
+                        lines.isNotEmpty() -> lines.joinToString("\n\n──────────────\n\n") +
+                            "\n\nShowing the newest " + lines.size + " matching record(s), up to 100."
+                        filter.isNotBlank() -> "No local scan history matches: " + filter
+                        else -> "No local scan history yet."
+                    }
+                    status.text = "LOCAL HISTORY · " + lines.size + " MATCHING RECORD(S)" +
+                        if (filter.isBlank()) " · EVIDENCE REPORTS SAVED" else " · FILTER: " + filter
                 }
             } catch (error: Exception) {
                 mainHandler.post { status.text = "HISTORY UNAVAILABLE · " + error.javaClass.simpleName }
@@ -921,17 +981,34 @@ class MainActivity : Activity() {
     }
 
     private fun scanUris(uris: List<Uri>) {
+        if (!scanInProgress.compareAndSet(false, true)) {
+            status.text = "A FILE SCAN IS ALREADY RUNNING · WAIT OR CANCEL THE CURRENT BATCH"
+            return
+        }
+        cancelScanRequested.set(false)
         val uniqueUris = uris.distinct()
         val acceptedUris = uniqueUris.take(MAX_SHARED_FILES)
         val notStarted = (uniqueUris.size - acceptedUris.size).coerceAtLeast(0)
         status.text = "SCANNING " + acceptedUris.size + " OF " + uniqueUris.size + " FILE(S) LOCALLY…"
+        cancelBatchButton.isEnabled = true
+        cancelBatchButton.visibility = android.view.View.VISIBLE
         executor.execute {
             val output = mutableListOf<String>()
             var scannedCount = 0
             var failedCount = 0
-            acceptedUris.forEach { uri ->
+            var cancelledCount = 0
+            acceptedUris.forEachIndexed { index, uri ->
+                if (cancelScanRequested.get()) {
+                    cancelledCount += 1
+                    return@forEachIndexed
+                }
                 try {
                     val name = displayName(uri)
+                    mainHandler.post {
+                        if (!cancelScanRequested.get()) {
+                            status.text = "SCANNING FILE " + (index + 1) + " / " + acceptedUris.size + " · " + name
+                        }
+                    }
                     val temp = copyUriToTemp(uri)
                     val json = try {
                         bridge()
@@ -975,18 +1052,32 @@ class MainActivity : Activity() {
                     MAX_SHARED_FILES + ". Share the remaining files in another batch."
                 )
             }
+            if (cancelledCount > 0) {
+                output.add("NOT SCANNED · " + cancelledCount + " file(s) were cancelled before scanning started.")
+            }
             prefs.edit()
                 .putLong("last_scan_ms", System.currentTimeMillis())
                 .putInt("last_scan_files", scannedCount)
                 .putInt("last_scan_failed", failedCount)
                 .putInt("last_scan_not_started", notStarted)
+                .putInt("last_scan_cancelled", cancelledCount)
                 .apply()
             mainHandler.post {
                 results.text = output.joinToString("\n\n──────────────\n\n")
-                status.text = "SCAN FINISHED · " + scannedCount + " SCANNED · " +
-                    failedCount + " FAILED · " + notStarted + " NOT STARTED · LOCAL ONLY"
+                status.text = (if (cancelledCount > 0) "SCAN CANCELLED AFTER CURRENT FILE · " else "SCAN FINISHED · ") +
+                    scannedCount + " SCANNED · " + failedCount + " FAILED · " +
+                    (notStarted + cancelledCount) + " NOT STARTED · LOCAL ONLY"
+                scanInProgress.set(false)
+                cancelBatchButton.visibility = android.view.View.GONE
             }
         }
+    }
+
+    private fun requestScanCancellation() {
+        if (!scanInProgress.get()) return
+        cancelScanRequested.set(true)
+        cancelBatchButton.isEnabled = false
+        status.text = "CANCELLATION REQUESTED · FINISHING THE CURRENT FILE SAFELY…"
     }
 
     private fun sha256Hex(data: ByteArray): String =
@@ -1112,6 +1203,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        cancelScanRequested.set(true)
         executor.shutdown()
         super.onDestroy()
     }

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import SiteHeader from '../site-header';
 import LearnTabs from '../learn-tabs';
-import { HIGH_PRIORITY_THRESHOLD, SESSION_LOG_KEY, parseLog, summarize, summaryText } from '../../lib/session-log.mjs';
+import { clearLog, HIGH_PRIORITY_THRESHOLD, SESSION_LOG_KEY, parseLog, summarize, summaryText } from '../../lib/session-log.mjs';
 import type { SessionEntry } from '../../lib/session-log.mjs';
 
 export default function ClassroomPage() {
@@ -29,7 +29,12 @@ export default function ClassroomPage() {
   };
 
   const clearSession = () => {
-    try { window.sessionStorage.removeItem(SESSION_LOG_KEY); } catch { /* storage may be blocked */ }
+    let cleared = false;
+    try { cleared = clearLog(window.sessionStorage); } catch { /* storage may be blocked */ }
+    if (!cleared) {
+      setExportNote('Could not clear the stored session because browser storage is blocked. No session data was removed.');
+      return;
+    }
     setEntries([]); setExportNote('Session summary cleared.');
   };
 

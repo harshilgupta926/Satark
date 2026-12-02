@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
+import os
 from pathlib import Path
+import subprocess
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.pool import StaticPool
 
 import satark_backend as backend
@@ -85,10 +89,85 @@ def test_workspace_case_and_tenant_isolation(client):
     assert denied_create.status_code == 403
 
 
-def test_notes_findings_and_reports_are_workspace_scoped(client):
+def test_analyst_can_create_but_cannot_edit_case_fields(client, monkeypatch):
+    # Keep the authorization test focused and fast; password-hash strength has
+    # separate production configuration and must not dominate this API test.
+    monkeypatch.setattr(backend, "PASSWORDS", PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1))
+    register(client, "case-owner@example.test")
+    workspace = client.post("/api/workspaces", json={"name": "Case permissions"}, headers=origin())
+    assert workspace.status_code == 201
+    tenant_id = workspace.json()["id"]
+    created = client.post("/api/cases", json={
+        "tenant_id": tenant_id, "title": "Original incident", "severity": "low",
+    }, headers=origin())
+    assert created.status_code == 201
+    case_id = created.json()["case"]["id"]
+
+    client.post("/api/auth/logout", headers=origin())
+    analyst_id = register(client, "case-analyst@example.test")
+    db = backend.SessionLocal()
+    try:
+        db.add(backend.Membership(tenant_id=tenant_id, user_id=analyst_id, role="analyst"))
+        db.commit()
+    finally:
+        db.close()
+
+    listed = client.get("/api/cases", params={"tenant_id": tenant_id})
+    assert listed.status_code == 200
+    assert [row["id"] for row in listed.json()["cases"]] == [case_id]
+    denied_title = client.patch("/api/cases", json={
+        "id": case_id, "tenant_id": tenant_id, "title": "Unauthorized title change",
+    }, headers=origin())
+    denied_status = client.patch("/api/cases", json={
+        "id": case_id, "tenant_id": tenant_id, "status": "archived",
+    }, headers=origin())
+    assert denied_title.status_code == 403
+    assert denied_status.status_code == 403
+    allowed_create = client.post("/api/cases", json={
+        "tenant_id": tenant_id, "title": "Analyst-created follow-up", "severity": "unknown",
+    }, headers=origin())
+    assert allowed_create.status_code == 201
+
+    client.post("/api/auth/logout", headers=origin())
+    owner_login = client.post("/api/auth/login", json={
+        "email": "case-owner@example.test", "password": "Correct-Horse-Battery-42",
+    }, headers=origin())
+    assert owner_login.status_code == 200
+    refreshed = client.get("/api/cases", params={"tenant_id": tenant_id})
+    assert refreshed.status_code == 200
+    original = next(row for row in refreshed.json()["cases"] if row["id"] == case_id)
+    assert original["title"] == "Original incident"
+    assert original["status"] == "open"
+
+
+def test_notes_findings_and_reports_are_workspace_scoped(client, monkeypatch, tmp_path):
     register(client, "responder@example.test")
+    monkeypatch.setenv("SATARK_EVIDENCE_DIR", str(tmp_path / "evidence"))
     tenant_id = client.post("/api/workspaces", json={"name": "IR Team"}, headers=origin()).json()["id"]
     case = client.post("/api/cases", json={"tenant_id": tenant_id, "title": "Phishing"}, headers=origin()).json()["case"]
+    evidence_record = {
+        "tenant_id": tenant_id, "case_id": case["id"], "source_label": "Imported event",
+        "event_kind": "mail_gateway", "observed_at": "2026-11-11T00:00:00Z",
+        "summary": "Synthetic imported event", "metadata": {"event_id": "evt-1", "score": 0.25},
+    }
+    imported = client.post("/api/evidence/records", json=evidence_record, headers=origin())
+    assert imported.status_code == 201, imported.text
+    listed_evidence = client.get("/api/evidence/records", params={
+        "tenant_id": tenant_id, "case_id": case["id"],
+    })
+    assert listed_evidence.status_code == 200
+    assert listed_evidence.json()["evidence"][0]["metadata"] == evidence_record["metadata"]
+    rejected = client.post("/api/evidence/records", json={
+        **evidence_record, "metadata": ["this would previously be silently discarded"],
+    }, headers=origin())
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"] == "Evidence metadata must be an object."
+    rejected_non_finite = client.post("/api/evidence/records", data=json.dumps({
+        **evidence_record, "metadata": {"score": float("nan")},
+    }, allow_nan=True), headers={**origin(), "Content-Type": "application/json"})
+    assert rejected_non_finite.status_code == 400
+    assert rejected_non_finite.json()["detail"] == "Evidence metadata must contain valid JSON values."
+
     note = client.post("/api/cases/notes", json={"tenant_id": tenant_id, "case_id": case["id"], "body": "Preserve original message"}, headers=origin())
     assert note.status_code == 201
     findings = client.post("/api/findings", json={
@@ -112,6 +191,25 @@ def test_notes_findings_and_reports_are_workspace_scoped(client):
     audit_check = client.get("/api/audit/verify", params={"tenant_id": tenant_id})
     assert audit_check.status_code == 200
     assert audit_check.json()["chain_valid"] is True
+    assert audit_check.json()["events_checked"] > 0
+
+    db = backend.SessionLocal()
+    try:
+        first_event = db.scalars(
+            select(backend.AuditEvent).where(backend.AuditEvent.tenant_id == tenant_id)
+            .order_by(backend.AuditEvent.sequence.asc())
+        ).first()
+        assert first_event is not None
+        first_event_id = first_event.id
+        first_event.payload = {**first_event.payload, "tampered": True}
+        db.commit()
+    finally:
+        db.close()
+    tampered_check = client.get("/api/audit/verify", params={"tenant_id": tenant_id})
+    assert tampered_check.status_code == 200
+    assert tampered_check.json()["chain_valid"] is False
+    assert tampered_check.json()["events_checked"] == 1
+    assert tampered_check.json()["failed_event_id"] == first_event_id
 
 
 def test_cookie_mutation_rejects_cross_origin(client):
@@ -329,11 +427,30 @@ def test_evidence_objects_are_written_with_private_permissions(monkeypatch, tmp_
     tenant_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     case_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
     object_dir = backend.evidence_directory(tenant_id, case_id)
-    object_path = backend.write_private_evidence_object(object_dir, "evidence-1", b"private evidence")
-    assert object_path.read_bytes() == b"private evidence"
-    assert object_path.stat().st_mode & 0o777 == 0o600
-    assert object_dir.stat().st_mode & 0o777 == 0o700
-    assert root.stat().st_mode & 0o777 == 0o700
+    if os.name == "nt":
+        try:
+            object_path = backend.write_private_evidence_object(object_dir, "evidence-1", b"private evidence")
+        except OSError as exc:
+            # Sandboxed Windows temp volumes can retain inherited broad ACLs
+            # despite icacls reporting success. Such volumes must fail closed.
+            assert "ACL" in str(exc) or "permissions" in str(exc)
+            assert not (object_dir / "evidence-1").exists()
+            assert not (object_dir / "evidence-1.part").exists()
+        else:
+            assert object_path.read_bytes() == b"private evidence"
+            for private_path in (root, object_dir, object_path):
+                acl = subprocess.run(
+                    ["icacls", str(private_path)], check=True, capture_output=True, text=True, encoding="utf-8",
+                ).stdout
+                assert "S-1-1-0" not in acl, "Everyone must not have evidence access"
+                assert "Authenticated Users" not in acl
+                assert "BUILTIN\\Users" not in acl
+    else:
+        object_path = backend.write_private_evidence_object(object_dir, "evidence-1", b"private evidence")
+        assert object_path.read_bytes() == b"private evidence"
+        assert object_path.stat().st_mode & 0o777 == 0o600
+        assert object_dir.stat().st_mode & 0o777 == 0o700
+        assert root.stat().st_mode & 0o777 == 0o700
 
 
 def test_untrusted_evidence_download_is_attachment_with_nosniff(client):

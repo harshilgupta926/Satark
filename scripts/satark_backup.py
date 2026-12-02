@@ -10,6 +10,7 @@ snapshot before changing evidence mutation semantics. Restic encrypts off-host.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 from contextlib import contextmanager
 import hashlib
 import hmac
@@ -119,9 +120,11 @@ def _copy_database(database_url: str, destination: Path) -> str:
     url = make_url(database_url)
     if url.drivername.startswith("sqlite"):
         source = _sqlite_path(url)
-        with sqlite3.connect(f"file:{source}?mode=ro", uri=True) as src:
-            with sqlite3.connect(destination) as dst:
-                src.backup(dst)
+        with closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True)) as src:
+            with src:
+                with closing(sqlite3.connect(destination)) as dst:
+                    with dst:
+                        src.backup(dst)
         return "sqlite"
     if url.drivername.startswith("postgresql"):
         _require_postgres_bypass_rls(database_url, "backup")
@@ -172,12 +175,14 @@ def _copy_response_ledger(source_path: Path, destination: Path) -> bool:
     source = raw_path.resolve()
     if not source.is_file():
         raise ValueError("FIRSTLIGHT response ledger must be a regular file.")
-    with sqlite3.connect(f"file:{source}?mode=ro", uri=True) as src:
-        with sqlite3.connect(destination) as dst:
-            src.backup(dst)
-            result = dst.execute("PRAGMA integrity_check").fetchone()
-            if not result or result[0] != "ok":
-                raise ValueError("FIRSTLIGHT response ledger failed SQLite integrity_check.")
+    with closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True)) as src:
+        with src:
+            with closing(sqlite3.connect(destination)) as dst:
+                with dst:
+                    src.backup(dst)
+                    result = dst.execute("PRAGMA integrity_check").fetchone()
+                    if not result or result[0] != "ok":
+                        raise ValueError("FIRSTLIGHT response ledger failed SQLite integrity_check.")
     return True
 
 
@@ -453,10 +458,11 @@ def restore_backup(
             response_target = response_target.expanduser().resolve()
             response_target.parent.mkdir(parents=True, exist_ok=True)
             staged_ledger = work / "firstlight-response.sqlite3"
-            with sqlite3.connect(f"file:{staged_ledger}?mode=ro", uri=True) as ledger_db:
-                integrity = ledger_db.execute("PRAGMA integrity_check").fetchone()
-                if not integrity or integrity[0] != "ok":
-                    raise ValueError("Restored FIRSTLIGHT response ledger failed integrity_check.")
+            with closing(sqlite3.connect(f"file:{staged_ledger}?mode=ro", uri=True)) as ledger_db:
+                with ledger_db:
+                    integrity = ledger_db.execute("PRAGMA integrity_check").fetchone()
+                    if not integrity or integrity[0] != "ok":
+                        raise ValueError("Restored FIRSTLIGHT response ledger failed integrity_check.")
             os.chmod(staged_ledger, 0o600)
             os.replace(staged_ledger, response_target)
             os.chmod(response_target, 0o600)

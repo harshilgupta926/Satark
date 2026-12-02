@@ -7,6 +7,10 @@ bank-impersonation or QR phishing. The model is therefore advisory and labelled 
 """
 from __future__ import annotations
 import argparse, hashlib, json, random, re
+if __package__:
+    from .training_validation import validate_binary_splits
+else:
+    from training_validation import validate_binary_splits
 
 SEED = 20261127
 MAX_FEATURES = 6000
@@ -67,9 +71,10 @@ def main():
     n = len(rows); tr, va = int(.8 * n), int(.9 * n)
     parts = {"train": rows[:tr], "val": rows[tr:va], "test": rows[va:]}
     cv = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=2)
+    y = {k: np.array([l for _, l in v]) for k, v in parts.items()}
+    validate_binary_splits(y)
     cv.fit([m for m, _ in parts["train"]])
     X = {k: cv.transform([m for m, _ in v]) for k, v in parts.items()}
-    y = {k: np.array([l for _, l in v]) for k, v in parts.items()}
     clf = LogisticRegression(C=2.0, max_iter=600, solver="liblinear", class_weight="balanced").fit(X["train"], y["train"])
     vs = clf.decision_function(X["val"]); ham = np.sort(vs[y["val"] == 0])
     thr_high = float(ham[int(0.99 * len(ham))]); thr_elev = float(ham[int(0.95 * len(ham))])

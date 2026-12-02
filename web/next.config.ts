@@ -2,9 +2,14 @@ import type { NextConfig } from 'next';
 import { buildSecurityHeaders } from './src/lib/security-headers.mjs';
 
 const securityHeaders = buildSecurityHeaders(process.env);
+const isolatedDistDir = process.env.SATARK_NEXT_DIST_DIR;
+if (isolatedDistDir && !/^\.next-[a-z0-9_-]{1,48}$/i.test(isolatedDistDir)) {
+  throw new Error('SATARK_NEXT_DIST_DIR must be a local .next-* directory name.');
+}
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  ...(isolatedDistDir ? { distDir: isolatedDistDir } : {}),
   async headers() {
     return [
       {

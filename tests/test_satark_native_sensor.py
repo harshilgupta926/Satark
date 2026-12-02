@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,14 @@ from satark_native_sensor import (
 
 
 class NativeSensorTests(unittest.TestCase):
+    def _symlink_or_skip(self, link: Path, target: Path):
+        try:
+            link.symlink_to(target)
+        except OSError as exc:
+            if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows symlink privilege is unavailable in this environment")
+            raise
+
     def test_auth_classification_is_bounded_to_security_relevant_patterns(self):
         self.assertEqual(classify_auth_line("Failed password for invalid user guest"), "auth_failed")
         self.assertEqual(classify_auth_line("Accepted publickey for ops"), "auth_success")
@@ -32,7 +41,7 @@ class NativeSensorTests(unittest.TestCase):
             self.assertEqual([e["event_type"] for e in events], ["auth_failed", "auth_success"])
             self.assertTrue(all(e["evidence_class"] == "observed_local_source" for e in events))
             link = root / "link"
-            link.symlink_to(log)
+            self._symlink_or_skip(link, log)
             with self.assertRaises(ValueError):
                 parse_auth_log(link)
 
@@ -68,13 +77,13 @@ class NativeSensorTests(unittest.TestCase):
             target = root / "target.jsonl"
             append_hash_chain(target, [{"event_type": "auth_failed"}])
             link = root / "events.jsonl"
-            link.symlink_to(target)
+            self._symlink_or_skip(link, target)
             self.assertEqual(verify_hash_chain(link), (False, 0))
 
     def test_verify_refuses_broken_symlink(self):
         with tempfile.TemporaryDirectory() as td:
             link = Path(td) / "events.jsonl"
-            link.symlink_to(Path(td) / "missing.jsonl")
+            self._symlink_or_skip(link, Path(td) / "missing.jsonl")
             self.assertEqual(verify_hash_chain(link), (False, 0))
 
     def test_append_refuses_symlinked_journal(self):
@@ -83,7 +92,7 @@ class NativeSensorTests(unittest.TestCase):
             target = root / "target.jsonl"
             target.write_text("keep me")
             link = root / "events.jsonl"
-            link.symlink_to(target)
+            self._symlink_or_skip(link, target)
             with self.assertRaises(ValueError):
                 append_hash_chain(link, [{"event_type": "auth_failed"}])
             self.assertEqual(target.read_text(), "keep me")
@@ -101,7 +110,7 @@ class NativeSensorTests(unittest.TestCase):
             target = root / "target.json"
             target.write_text('{"safe": true}')
             link = root / "state.json"
-            link.symlink_to(target)
+            self._symlink_or_skip(link, target)
             with self.assertRaises(ValueError):
                 load_json(link)
 
@@ -111,7 +120,7 @@ class NativeSensorTests(unittest.TestCase):
             target = root / "target.json"
             target.write_text('{"owner": "other"}')
             state = root / "state.json"
-            state.symlink_to(target)
+            self._symlink_or_skip(state, target)
             write_json_atomic(state, {"owner": "satark"})
             self.assertFalse(state.is_symlink())
             self.assertEqual(json.loads(state.read_text()), {"owner": "satark"})
@@ -123,7 +132,7 @@ class NativeSensorTests(unittest.TestCase):
             target = root / "real.conf"
             target.write_text("real")
             link = root / "link.conf"
-            link.symlink_to(target)
+            self._symlink_or_skip(link, target)
             manifest = scan_files([root])
             self.assertIn(str(target), manifest)
             self.assertNotIn(str(link), manifest)
@@ -161,7 +170,7 @@ class NativeSensorTests(unittest.TestCase):
             target = root / "target.json"
             target.write_text('{"owner": "other"}')
             state = root / "state.json"
-            state.symlink_to(target)
+            self._symlink_or_skip(state, target)
             journal = root / "events.jsonl"
 
             result = main(["file-scan", "--paths", str(observed), "--state", str(state), "--journal", str(journal)])

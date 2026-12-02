@@ -5,13 +5,16 @@ PostgreSQL is the production database; SQLite is supported for local use/tests.
 from __future__ import annotations
 
 import base64
+import csv
 import hashlib
 import hmac
 import json
 import os
 import re
 import secrets
+import shutil
 import struct
+import subprocess
 import time
 import uuid
 import smtplib
@@ -88,13 +91,60 @@ def safe_evidence_content_type(value: str | None) -> str:
     return declared if declared in EVIDENCE_CONTENT_TYPES else "application/octet-stream"
 
 
+def _evidence_service_identity() -> tuple[str, str]:
+    try:
+        identity = subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
+        ).stdout.strip()
+        fields = next(csv.reader([identity]))
+        account, current_sid = fields[0].strip(), fields[-1].strip()
+    except (OSError, subprocess.SubprocessError, IndexError, csv.Error):
+        raise OSError("Could not identify the Windows evidence service account") from None
+    sid = os.getenv("SATARK_EVIDENCE_WINDOWS_SID", "").strip()
+    sid = sid or current_sid
+    if not re.fullmatch(r"S-1-(?:\d+-){1,14}\d+", sid):
+        raise OSError("SATARK_EVIDENCE_WINDOWS_SID must be a Windows SID")
+    return sid, account
+
+
+def _restrict_evidence_permissions(path: Path, *, directory: bool) -> None:
+    """Apply private POSIX modes or a protected Windows DACL; fail closed."""
+    if os.name != "nt":
+        os.chmod(path, 0o700 if directory else 0o600)
+        return
+    icacls = shutil.which("icacls")
+    if not icacls:
+        raise OSError("Windows evidence ACL tooling is unavailable")
+    sid, account = _evidence_service_identity()
+    inheritance = "(OI)(CI)F" if directory else "F"
+    try:
+        subprocess.run(
+            [icacls, str(path), "/inheritance:r", "/grant:r",
+             f"*S-1-5-18:{inheritance}", f"*S-1-5-32-544:{inheritance}", f"*{sid}:{inheritance}"],
+            check=True, capture_output=True, timeout=10,
+        )
+        acl = subprocess.run([icacls, str(path)], check=True, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise OSError("Could not apply a private Windows ACL to evidence storage") from None
+    acl_body = acl.split(str(path), 1)[-1]
+    principals = {
+        match.group(1).strip().lower()
+        for match in re.finditer(r"(?:^|\s{2,})([^:\r\n]+):(?=\()", acl_body)
+    }
+    allowed = {sid.lower(), account.lower(), "nt authority\\system", "builtin\\administrators", "owner rights"}
+    if not principals or not principals.issubset(allowed) or not principals.intersection({sid.lower(), account.lower(), "owner rights"}):
+        raise OSError("Evidence storage has a Windows ACL that is broader than the service account")
+
+
 def write_private_evidence_object(object_dir: Path, evidence_id: str, raw: bytes) -> Path:
     """Atomically persist evidence with private directory and file permissions."""
     root = Path(os.getenv("SATARK_EVIDENCE_DIR", "./data/evidence")).resolve()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(root, 0o700)
+    _restrict_evidence_permissions(root, directory=True)
     object_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(object_dir, 0o700)
+    _restrict_evidence_permissions(object_dir, directory=True)
     object_path = object_dir / evidence_id
     temporary = object_dir / (evidence_id + ".part")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
@@ -107,12 +157,15 @@ def write_private_evidence_object(object_dir: Path, evidence_id: str, raw: bytes
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, object_path)
-        os.chmod(object_path, 0o600)
-        directory_fd = os.open(str(object_dir), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        _restrict_evidence_permissions(object_path, directory=False)
+        # Windows does not permit opening directories as file descriptors;
+        # file bytes are still fsynced above and os.replace remains atomic.
+        if os.name != "nt":
+            directory_fd = os.open(str(object_dir), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         return object_path
     except Exception:
         temporary.unlink(missing_ok=True)
@@ -1784,8 +1837,13 @@ def create_evidence_record(body: dict, user: User = Depends(current_user), db: S
     except ValueError:
         raise HTTPException(400, "observed_at must include an explicit timezone.")
     observed = observed.astimezone(timezone.utc)
-    metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    raw = json.dumps(metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    metadata = body.get("metadata", {})
+    if not isinstance(metadata, dict):
+        raise HTTPException(400, "Evidence metadata must be an object.")
+    try:
+        raw = json.dumps(metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError, RecursionError):
+        raise HTTPException(400, "Evidence metadata must contain valid JSON values.")
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(413, "Evidence metadata exceeds 4 MiB.")
     evidence_id = str(uuid.uuid4())
@@ -1874,18 +1932,23 @@ def list_audit_events(tenant_id: str, case_id: str, user: User = Depends(current
 @router.get("/audit/verify")
 def verify_audit_chain(tenant_id: str, user: User = Depends(current_user), db: Session = Depends(db_session)):
     require_membership(db, user, tenant_id)
-    rows = db.scalars(select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.sequence.asc())).all()
+    rows = db.scalars(
+        select(AuditEvent).where(AuditEvent.tenant_id == tenant_id)
+        .order_by(AuditEvent.sequence.asc())
+    ).yield_per(500)
     previous = "0" * 64
+    events_checked = 0
     for row in rows:
+        events_checked += 1
         record = {"tenant_id": row.tenant_id, "actor_id": row.actor_id, "event_type": row.event_type,
                   "payload": row.payload, "previous_hash": row.previous_hash}
         canonical = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         actual = hashlib.sha256(canonical.encode()).hexdigest()
         if row.previous_hash != previous or not hmac.compare_digest(actual, row.event_hash):
-            return {"tenant_id": tenant_id, "chain_valid": False, "events_checked": len(rows),
+            return {"tenant_id": tenant_id, "chain_valid": False, "events_checked": events_checked,
                     "failed_event_id": row.id, "failure": "hash_or_link_mismatch"}
         previous = row.event_hash
-    return {"tenant_id": tenant_id, "chain_valid": True, "events_checked": len(rows),
+    return {"tenant_id": tenant_id, "chain_valid": True, "events_checked": events_checked,
             "head_sha256": previous, "verified_at": utcnow().isoformat()}
 
 

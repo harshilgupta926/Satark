@@ -1,7 +1,7 @@
 'use client';
 
 import SiteHeader from '../site-header';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FileSearch, Fingerprint, LockKeyhole, Download, RotateCcw, AlertTriangle, CheckCircle2, FileText } from '../../components/icons';
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
@@ -9,6 +9,8 @@ const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_PAGES = 50;
 const MAX_TEXT_CHARS = 300_000;
 const PREVIEW_CHARS = 16_000;
+const MAX_OCR_PAGES = 10;
+const MAX_OCR_PIXELS_PER_PAGE = 2_500_000;
 
 type LocalSignal = { label: string; detail: string };
 type ModelSignal = { model: string; band: string; score: number };
@@ -25,6 +27,9 @@ type Extraction = {
   pdfModel: ModelSignal | null;
   textModel: ModelSignal | null;
   structuralFlags: string[];
+  ocrAttempted: boolean;
+  ocrPages: number;
+  ocrPartial: boolean;
 };
 
 const indicators: Array<{ label: string; detail: string; pattern: RegExp }> = [
@@ -68,6 +73,13 @@ export default function PdfReviewPage() {
   const [result, setResult] = useState<Extraction | null>(null);
   const [search, setSearch] = useState('');
   const [showText, setShowText] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<number | null>(null);
+  const [ocrProgressLabel, setOcrProgressLabel] = useState('');
+  const ocrCancelled = useRef(false);
+  const activeOcrWorker = useRef<{ terminate: () => Promise<unknown> } | null>(null);
+  const activeOcrPdf = useRef<{ destroy: () => Promise<void> } | null>(null);
+  const activeOcrRender = useRef<{ cancel: () => void } | null>(null);
 
   const signals = useMemo(() => result ? classify(result.text) : [], [result]);
   const matchingCount = useMemo(() => {
@@ -127,6 +139,9 @@ export default function PdfReviewPage() {
     let disposePdf: (() => Promise<void>) | null = null;
     try {
       const buffer = await file.arrayBuffer();
+      // Hash the source bytes before PDF.js transfers its data buffer to the
+      // worker. That transfer can detach the ArrayBuffer in some browsers.
+      const digest = await sha256(buffer);
       let text = '';
       let pages: number | null = null;
       let truncated = false;
@@ -139,6 +154,10 @@ export default function PdfReviewPage() {
         const bytes = new Uint8Array(buffer);
         const header = new TextDecoder('ascii').decode(bytes.subarray(0, Math.min(bytes.length, 1024)));
         if (!header.includes('%PDF-')) throw new Error('The file does not have a valid PDF signature. Renaming another file to .pdf is not sufficient.');
+
+        // Extract raw-byte statistics before PDF.js can transfer/detach `bytes`.
+        const { extractPdfStats, scorePdf } = await import('../../lib/learned-models.mjs');
+        const pdfStats = extractPdfStats(bytes);
 
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
@@ -155,8 +174,7 @@ export default function PdfReviewPage() {
         pages = pdf.numPages;
         if (pages > MAX_PAGES) throw new Error('This PDF contains more than 50 pages. Split it into smaller files and inspect only the relevant pages.');
 
-        const { extractPdfStats, scorePdf } = await import('../../lib/learned-models.mjs');
-        const pdfStats = extractPdfStats(bytes, pages);
+        pdfStats.pages = pages;
         pdfModel = scorePdf(pdfStats);
         if (pdfStats.js > 0 || pdfStats.javascript > 0) structuralFlags.push('Embedded JavaScript (/JS)');
         if (pdfStats.openaction > 0) structuralFlags.push('Automatic OpenAction trigger');
@@ -199,7 +217,6 @@ export default function PdfReviewPage() {
         }
       }
 
-      const digest = await sha256(buffer);
       const textModel = text.trim() ? (await import('../../lib/learned-models.mjs')).scoreMessage(text) : null;
       const extracted: Extraction = {
         name: file.name,
@@ -214,11 +231,14 @@ export default function PdfReviewPage() {
         pdfModel,
         textModel,
         structuralFlags,
+        ocrAttempted: false,
+        ocrPages: 0,
+        ocrPartial: false,
       };
       setResult(extracted);
       if (!text.trim()) {
         setNotice(isPdf
-          ? 'PDF opened locally, but no selectable text was extracted. It may be scanned, image-only, encrypted or use an unsupported font/layout. OCR is not included.'
+          ? 'PDF opened locally, but no selectable text was extracted. It may be scanned, image-only, encrypted or use an unsupported font/layout. You can request bounded English OCR below.'
           : 'No readable text was found in this file.');
       } else {
         setNotice('Local extraction complete. The file and extracted text were not uploaded or sent to a third-party service.');
@@ -240,6 +260,133 @@ export default function PdfReviewPage() {
     }
   }
 
+  async function runOcr() {
+    if (!file || !result || result.kind !== 'PDF' || ocrBusy) return;
+    if (file.size === 0 || file.size > MAX_PDF_BYTES) {
+      setError('The selected PDF is empty or exceeds the 15 MiB inspection limit.');
+      return;
+    }
+    ocrCancelled.current = false;
+    setOcrBusy(true);
+    setOcrProgress(0);
+    setOcrProgressLabel('Preparing local OCR…');
+    setError('');
+    setNotice('');
+    let worker: { recognize: (image: HTMLCanvasElement, options?: { rotateAuto?: boolean }) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> } | null = null;
+    let loadingTask: { promise: Promise<{ numPages: number; getPage: (pageNumber: number) => Promise<any> }>; destroy: () => Promise<void> } | null = null;
+    try {
+      const pdfjs = await import('pdfjs-dist');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
+      const pdfOptions = { data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableXfa: false, useWorkerFetch: false, useWasm: false };
+      loadingTask = pdfjs.getDocument(pdfOptions);
+      activeOcrPdf.current = loadingTask;
+      const pdf = await loadingTask.promise;
+      if (pdf.numPages > MAX_PAGES) throw new Error('This PDF contains more than 50 pages. Split it into smaller files before running OCR.');
+
+      const candidates: number[] = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        if (ocrCancelled.current) break;
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const selectable = content.items.map((item: { str?: unknown }) => typeof item.str === 'string' ? item.str : '').join(' ').trim();
+        if (selectable.length < 20) candidates.push(pageNumber);
+        page.cleanup();
+      }
+      if (ocrCancelled.current) {
+        setNotice('OCR cancelled. The original extraction result is unchanged.');
+        return;
+      }
+      if (candidates.length === 0) {
+        setResult(current => current ? { ...current, ocrAttempted: true, ocrPages: 0, ocrPartial: false } : current);
+        setNotice('No pages without selectable text were found. OCR was not needed.');
+        return;
+      }
+
+      const pages = candidates.slice(0, MAX_OCR_PAGES);
+      setOcrProgressLabel('Loading the on-device English OCR engine…');
+      const { createWorker } = await import('tesseract.js');
+      worker = await createWorker('eng', 1, {
+        workerPath: '/satark-ocr/worker.min.js',
+        corePath: '/satark-ocr/core',
+        langPath: '/satark-ocr/lang/4.0.0_best_int',
+        gzip: true,
+        workerBlobURL: false,
+        logger: message => {
+          if (typeof message.progress === 'number' && Number.isFinite(message.progress)) setOcrProgress(Math.max(0, Math.min(100, Math.round(message.progress * 100))));
+          if (message.status) setOcrProgressLabel('OCR engine: ' + message.status.replace(/\b\w/g, letter => letter.toUpperCase()));
+        },
+      });
+      activeOcrWorker.current = worker;
+      const recognizedPages: string[] = [];
+      for (let index = 0; index < pages.length; index += 1) {
+        if (ocrCancelled.current) break;
+        const pageNumber = pages[index];
+        setOcrProgressLabel(`Recognizing page ${index + 1} of ${pages.length}…`);
+        const page = await pdf.getPage(pageNumber);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(1.5, Math.sqrt(MAX_OCR_PIXELS_PER_PAGE / Math.max(1, baseViewport.width * baseViewport.height)));
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.ceil(viewport.width));
+        canvas.height = Math.max(1, Math.ceil(viewport.height));
+        const context = canvas.getContext('2d', { alpha: false });
+        if (!context) throw new Error('This browser could not create a bounded canvas for OCR.');
+        const renderTask = page.render({ canvasContext: context, viewport });
+        activeOcrRender.current = renderTask;
+        await renderTask.promise;
+        activeOcrRender.current = null;
+        if (ocrCancelled.current) { canvas.width = 0; canvas.height = 0; break; }
+        const recognition = await worker.recognize(canvas, { rotateAuto: true });
+        const text = extractPlainText(recognition.data.text);
+        if (text) recognizedPages.push(`[OCR page ${pageNumber}]\n${text}`);
+        canvas.width = 0;
+        canvas.height = 0;
+        page.cleanup();
+        setOcrProgress(Math.round(((index + 1) / pages.length) * 100));
+      }
+
+      if (ocrCancelled.current) {
+        setNotice('OCR cancelled. The original extraction result is unchanged.');
+        return;
+      }
+      const ocrText = recognizedPages.join('\n\n');
+      const combined = [result.text, ocrText].filter(Boolean).join('\n\n').slice(0, MAX_TEXT_CHARS);
+      const capped = candidates.length > pages.length || result.text.length + ocrText.length > MAX_TEXT_CHARS;
+      const { scoreMessage } = await import('../../lib/learned-models.mjs');
+      setResult(current => current ? {
+        ...current,
+        text: combined,
+        extractedCharacters: combined.length,
+        truncated: current.truncated || capped,
+        textModel: combined.trim() ? scoreMessage(combined) : null,
+        ocrAttempted: true,
+        ocrPages: pages.length,
+        ocrPartial: capped,
+      } : current);
+      setNotice(`Local English OCR completed on ${pages.length} page${pages.length === 1 ? '' : 's'}.${capped ? ' The OCR/page limit was reached; some pages may not be represented.' : ''} Recognition can be wrong—check important text against the original. The document was not uploaded.`);
+    } catch (cause) {
+      if (ocrCancelled.current) setNotice('OCR cancelled. The original extraction result is unchanged.');
+      else setError(cause instanceof Error ? `Local OCR could not finish: ${cause.message}. The original extraction result is still available.` : 'Local OCR could not finish. The original extraction result is still available.');
+    } finally {
+      activeOcrRender.current = null;
+      activeOcrWorker.current = null;
+      activeOcrPdf.current = null;
+      if (worker) await worker.terminate().catch(() => undefined);
+      if (loadingTask) await loadingTask.destroy().catch(() => undefined);
+      setOcrBusy(false);
+      setOcrProgress(null);
+      setOcrProgressLabel('');
+    }
+  }
+
+  function cancelOcr() {
+    ocrCancelled.current = true;
+    activeOcrRender.current?.cancel();
+    void activeOcrWorker.current?.terminate().catch(() => undefined);
+    void activeOcrPdf.current?.destroy().catch(() => undefined);
+    setOcrProgressLabel('Cancelling local OCR…');
+  }
+
   function exportSummary() {
     if (!result) return;
     const text = [
@@ -253,6 +400,8 @@ export default function PdfReviewPage() {
       `Pages: ${result.pages ?? 'Not applicable'}`,
       `Extracted characters: ${result.extractedCharacters}`,
       `Extraction truncated: ${result.truncated ? 'Yes' : 'No'}`,
+      `OCR used: ${result.ocrAttempted && result.ocrPages > 0 ? 'English Tesseract OCR on ' + result.ocrPages + ' page(s)' : 'No'}`,
+      `OCR/page selection capped: ${result.ocrPartial ? 'Yes' : 'No'}`,
       `Inspected at: ${result.extractedAt}`,
       '',
       'Local heuristic signals',
@@ -261,7 +410,7 @@ export default function PdfReviewPage() {
       'Limitations',
       '- Analysis is a set of local text-pattern indicators, not a trained threat detector or a verdict.',
       '- Text extraction does not render all layout, images, attachments, annotations or active content.',
-      '- Scanned/image-only PDFs are not OCR-processed by this workflow.',
+      '- OCR is optional English-only recognition on up to 10 pages with little selectable text; recognition may be wrong and must be checked against the original.',
       '- The original document and its extracted contents are not included in this summary export.',
     ].join('\n');
     saveTextFile('satark-document-review-summary.txt', text);
@@ -293,25 +442,31 @@ export default function PdfReviewPage() {
         <section className="form-panel" aria-labelledby="document-input-heading">
           <div className="panel-kicker">Supported input</div>
           <h2 id="document-input-heading">Choose a document</h2>
-          <p className="muted">PDF up to 15 MiB and 50 pages; TXT, Markdown, CSV or LOG up to 2 MiB. Office files, archives, embedded attachments and OCR for scanned PDFs are not supported in this workflow.</p>
+          <p className="muted">PDF up to 15 MiB and 50 pages; TXT, Markdown, CSV or LOG up to 2 MiB. Office files, archives and embedded attachments are not opened. Optional English OCR is available for up to 10 scanned pages.</p>
           <label className="field-label" htmlFor="document-file">Document file</label>
           <input
             id="document-file"
             type="file"
             accept=".pdf,.txt,.md,.csv,.log,application/pdf,text/plain,text/markdown,text/csv"
+            disabled={busy || ocrBusy}
             onChange={event => selectFile(event.target.files?.[0] ?? null)}
             aria-describedby="document-file-help"
           />
           <p className="hint" id="document-file-help">Never open or execute a document to inspect it with SATARK. This tool extracts supported text; it does not execute document scripts or automatically open embedded links.</p>
-          {file && <div className="file-selection"><FileText size={18} /><div><strong>{file.name}</strong><span>{(file.size / 1024).toFixed(1)} KiB · {file.type || 'type not supplied by browser'}</span></div><button type="button" className="btn btn-secondary" onClick={() => selectFile(null)} disabled={busy}><RotateCcw size={14} /> Clear</button></div>}
+          {file && <div className="file-selection"><FileText size={18} /><div><strong>{file.name}</strong><span>{(file.size / 1024).toFixed(1)} KiB · {file.type || 'type not supplied by browser'}</span></div><button type="button" className="btn btn-secondary" onClick={() => selectFile(null)} disabled={busy || ocrBusy}><RotateCcw size={14} /> Clear</button></div>}
           {error && <p className="error-message" role="alert">{error}</p>}
           {notice && <p className="success-message" role="status">{notice}</p>}
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={() => void extract()} disabled={!file || busy}>
+            <button type="button" className="btn btn-primary" onClick={() => void extract()} disabled={!file || busy || ocrBusy}>
               <FileSearch size={16} /> {busy ? 'Extracting locally…' : 'Extract and inspect locally'}
             </button>
-            <span className="hint">No third-party AI or reputation service is called by this page.</span>
+            <span className="hint">OCR uses bundled same-origin assets. The PDF, rendered pages and extracted text remain in this browser.</span>
           </div>
+          {ocrBusy && <div className="ocr-progress" role="status" aria-live="polite">
+            <p>{ocrProgressLabel || 'Running local OCR…'}{ocrProgress !== null ? ` ${ocrProgress}%` : ''}</p>
+            <progress aria-label="Local OCR progress" max={100} value={ocrProgress ?? 0} />
+            <button type="button" className="btn btn-secondary" onClick={cancelOcr}>Cancel OCR</button>
+          </div>}
         </section>
 
         {result && (
@@ -338,7 +493,7 @@ export default function PdfReviewPage() {
                       <span className="signal-mark"><AlertTriangle size={15} /></span>
                       <div>
                         <strong>Trained PDF structure model (satark-pdf-v1): {result.pdfModel.band.toUpperCase()}</strong>
-                        <p>Advisory score from PDF object/script/action structure trained on CIC-Evasive-PDFMal2022. {result.structuralFlags.length ? 'Observed markers: ' + result.structuralFlags.join(', ') + '.' : 'No high-risk active PDF markers observed.'}</p>
+                        <p>Advisory score from PDF object/script/action structure trained on CIC-Evasive-PDFMal2022. {result.structuralFlags.length ? 'Observed raw-byte markers: ' + result.structuralFlags.join(', ') + '.' : 'No recognized markers found in the bounded raw-byte scan; compressed or encoded content can be missed.'}</p>
                       </div>
                     </article>
                   )}
@@ -354,6 +509,11 @@ export default function PdfReviewPage() {
                 </div>
               )}
               {result.truncated && <p className="notice-panel">The extraction was capped at 300,000 characters to keep processing bounded. Review the source document directly for omitted content.</p>}
+              {result.kind === 'PDF' && !result.ocrAttempted && <div className="notice-panel">
+                <strong>Scanned pages?</strong> <span>Optionally run local English OCR on pages with little selectable text. It is capped at {MAX_OCR_PAGES} pages and recognition can be inaccurate.</span>
+                <div className="actions" style={{ marginTop: '12px' }}><button type="button" className="btn btn-secondary" onClick={() => void runOcr()} disabled={ocrBusy}><FileSearch size={15} /> Run local OCR (English)</button></div>
+              </div>}
+              {result.ocrAttempted && result.ocrPages > 0 && <p className="notice-panel">English OCR was applied to {result.ocrPages} page{result.ocrPages === 1 ? '' : 's'}. OCR is an interpretation and can misread text; compare important content with the original. {result.ocrPartial ? 'The page or text cap was reached.' : ''}</p>}
               {result.text.trim() && (
                 <>
                   <div className="panel-heading document-findings-heading">
@@ -366,8 +526,8 @@ export default function PdfReviewPage() {
                 </>
               )}
               <div className="actions">
-                <button type="button" className="btn btn-primary" onClick={exportSummary}><Download size={15} /> Export summary (TXT)</button>
-                <button type="button" className="btn btn-secondary" onClick={() => { setResult(null); setNotice(''); setError(''); }}><RotateCcw size={15} /> Clear results</button>
+                <button type="button" className="btn btn-primary" onClick={exportSummary} disabled={ocrBusy}><Download size={15} /> Export summary (TXT)</button>
+                <button type="button" className="btn btn-secondary" onClick={() => { setResult(null); setNotice(''); setError(''); }} disabled={ocrBusy}><RotateCcw size={15} /> Clear results</button>
               </div>
             </section>
             {result.text.trim() && (
@@ -390,7 +550,7 @@ export default function PdfReviewPage() {
 
         <section className="sentinel-boundary" aria-label="Document review limitations">
           <div className="boundary-icon"><AlertTriangle size={19} /></div>
-          <div><strong>What this can—and cannot—establish.</strong><p>This workflow extracts selectable text and checks a small set of transparent patterns. It does not inspect macros or attachments, perform OCR, validate document signatures, check URLs against reputation feeds, detect deepfakes, or certify authenticity. A missing indicator never proves safety.</p></div>
+          <div><strong>What this can—and cannot—establish.</strong><p>This workflow extracts selectable text and optionally runs English OCR on a bounded number of scanned pages, then checks a small set of transparent patterns. OCR can be wrong. It does not inspect macros or attachments, validate document signatures, check URLs against reputation feeds, detect deepfakes, or certify authenticity. A missing indicator never proves safety.</p></div>
           <a href="/tools#pdf">Capability status <span aria-hidden="true">↗</span></a>
         </section>
       </div>

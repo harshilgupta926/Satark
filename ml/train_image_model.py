@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Train SATARK's image forensics / synthetic-image advisory model (pixel & ELA tokens -> L2 logistic regression).
 
-Data: Open-source Hemg/AI-vs-Real-images via HuggingFace Datasets Server API (sampled balanced subset).
+Data: Hemg/AI-vs-Real-images via HuggingFace Datasets Server API (sampled balanced subset; rights/provenance require review).
 Features are computed on a 128x128 RGB grid so the browser's HTML5 Canvas in /image-review can extract
 the exact same bucketed forensic tokens locally with zero network calls.
 """
 from __future__ import annotations
 import argparse, csv, hashlib, io, json, random
 from pathlib import Path
+if __package__:
+    from .training_validation import validate_binary_splits
+else:
+    from training_validation import validate_binary_splits
 
 
 SEED = 20261127
@@ -214,10 +218,12 @@ def main():
     tr, va = int(0.8 * n), int(0.9 * n)
     parts = {"train": rows[:tr], "val": rows[tr:va], "test": rows[va:]}
 
+    y = {k: np.array([l for _, l in v]) for k, v in parts.items()}
+    validate_binary_splits(y)
+
     cv = CountVectorizer(analyzer=lambda s: s.split(), binary=True, min_df=2)
     cv.fit([t for t, _ in parts["train"]])
     X = {k: cv.transform([t for t, _ in v]) for k, v in parts.items()}
-    y = {k: np.array([l for _, l in v]) for k, v in parts.items()}
 
     clf = LogisticRegression(C=1.0, max_iter=800, solver="liblinear", class_weight="balanced").fit(X["train"], y["train"])
     vs = clf.decision_function(X["val"])
@@ -260,7 +266,7 @@ def main():
         "thresholds": {"elevated": round(thr_elev, 6), "high": round(thr_high, 6)},
         "weights": weights,
         "training": {
-            "source": "Hemg/AI-vs-Real-images (HuggingFace open-source subset, ELA + Laplacian + flatness + dimensions)",
+            "source": "Hemg/AI-vs-Real-images (Hugging Face labels Fake/Real; dataset card/license unavailable at audit; ELA + Laplacian + flatness + dimensions)",
             "examples": n,
             "seed": SEED,
             "split": "random 80/10/10",

@@ -12,7 +12,6 @@ import {
   Fingerprint, ListFilter, Radar, Clock3, SearchCheck, UserCheck, Image as ImageIcon, Film, FolderKanban, ChevronRight, Terminal,
 } from '../components/icons';
 
-// The order reflects the shared FIRSTLIGHT engine's deterministic investigation stages.
 const stages = [
   { icon: Fingerprint, name: 'Evidence integrity', text: 'Checks every SHA-256 seal' },
   { icon: ListFilter, name: 'Evidence triage', text: 'Sorts what to look at first' },
@@ -81,7 +80,7 @@ export default function Home() {
           <div className="dot-pattern" aria-hidden="true" />
           <div className="sentinel-hero-copy">
             <a className="shiny-pill sentinel-kicker" href="/firstlight"><b>FIRSTLIGHT</b><span className="shiny-text">Evidence-led incident workspace</span><ChevronRight size={14} aria-hidden="true" /></a>
-            <h1 id="hero-title">Spot the signal. Preserve the evidence. Own the response.</h1>
+            <h1 id="hero-title">Pause the panic.<span className="dawn-text">Find the signal.</span></h1>
             <p className="sentinel-lede">Investigate suspicious messages, links and files with explainable checks. When an incident goes deeper, FIRSTLIGHT helps reconstruct the timeline, verify evidence and coordinate a human-approved response. Wazuh is the open-source endpoint response path; live actions stay disabled until an authorized lab is configured.</p>
             <div className="sentinel-hero-actions">
               <a className="sentinel-primary" href="/investigate"><ScanSearch size={16} aria-hidden="true" /> Start an investigation</a>
@@ -94,6 +93,18 @@ export default function Home() {
             <p className="field-note sentinel-privacy-note">Local deterministic checks by default. No third-party AI key is required. SATARK File Guard works offline; FIRSTLIGHT investigations and endpoint response run on your self-hosted Wazuh stack.</p>
           </div>
           <IntegrityLedger />
+        </section>
+
+        <section className="getting-started" aria-labelledby="getting-started-title">
+          <div className="getting-started-head">
+            <div><div className="sentinel-overline">NEW TO SATARK? · START HERE</div><h2 id="getting-started-title">Your first security check, in three steps.</h2></div>
+            <p>No setup required for local checks. Pick a starting point and SATARK will guide you through the result.</p>
+          </div>
+          <div className="getting-started-grid">
+            <a className="getting-started-step" href="/investigate"><b>01</b><strong>Check a message or link</strong><span>Paste suspicious text or a URL. Review the signals before you decide what to do.</span><em>Start a quick check →</em></a>
+            <a className="getting-started-step" href="/pdf-review"><b>02</b><strong>Inspect a file</strong><span>Review a PDF, image or QR code without opening unknown destinations.</span><em>Choose a file tool →</em></a>
+            <a className="getting-started-step" href="/firstlight"><b>03</b><strong>Investigate an incident</strong><span>Open FIRSTLIGHT to organize evidence, findings and a verified timeline.</span><em>Open FIRSTLIGHT →</em></a>
+          </div>
         </section>
 
         <section className="home-section" aria-labelledby="pipeline-title">
@@ -164,7 +175,7 @@ export default function Home() {
 
         <section className="sentinel-boundary" aria-label="Capability status">
           <div className="boundary-icon"><ShieldAlert size={18} aria-hidden="true" /></div>
-          <div><strong>Built for careful triage, not false certainty.</strong><p>OCR for scanned PDFs, audio analysis and deepfake detection are not supported. QR destinations and submitted URLs are never visited automatically, and persistent case history depends on a configured workspace database. A missing signal never proves that content is safe.</p></div>
+          <div><strong>Built for careful triage, not false certainty.</strong><p>Scanned PDFs have optional bounded English OCR; audio analysis and deepfake detection are not supported. QR destinations and submitted URLs are never visited automatically, and persistent case history depends on a configured workspace database. A missing signal never proves that content is safe.</p></div>
           <a href="/tools">Capability status <ArrowUpRight size={15} aria-hidden="true" /></a>
         </section>
 

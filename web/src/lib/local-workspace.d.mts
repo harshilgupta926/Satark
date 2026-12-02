@@ -6,6 +6,7 @@ export interface LocalStore {
   getBlob(id: string): Promise<Uint8Array | null>;
   listBlobIds(): Promise<string[]>;
   clear(): Promise<void>;
+  replace(state: any, blobs: Map<string, Uint8Array>): Promise<void>;
 }
 export interface LocalRequest { method: string; path: string; query?: URLSearchParams; body?: any; form?: FormData }
 export interface LocalResponse { status: number; json?: any; bytes?: Uint8Array; filename?: string; contentType?: string }
