@@ -167,15 +167,19 @@ export function scorePdf(stats) {
 
 export function imageTokens(stats) {
   const out = new Set();
-  const width = Number(stats.width || 0);
-  const height = Number(stats.height || 0);
-  out.add('@ela_m' + bucket(Number(stats.elaMean || 0), [2.0, 4.5, 8.0, 14.0]));
-  out.add('@ela_s' + bucket(Number(stats.elaStd || 0), [2.5, 5.0, 9.0, 15.0]));
-  out.add('@ela_h' + bucket(Number(stats.elaHighRatio || 0), [0.01, 0.05, 0.15, 0.35]));
-  out.add('@lap_m' + bucket(Number(stats.lapMean || 0), [6.0, 14.0, 26.0, 45.0]));
-  out.add('@lap_s' + bucket(Number(stats.lapStd || 0), [8.0, 18.0, 32.0, 55.0]));
-  out.add('@flat' + bucket(Number(stats.flatRatio || 0), [0.05, 0.18, 0.40, 0.70]));
-  out.add('@sat' + bucket(Number(stats.satMean || 0), [0.15, 0.30, 0.50, 0.72]));
+  if (!stats || typeof stats !== 'object') return out;
+  const { width, height, elaMean, elaStd, elaHighRatio, lapMean, lapStd, flatRatio, satMean } = stats;
+  const finiteIn = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+  if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1 || width * height > 40_000_000 ||
+      !finiteIn(elaMean, 0, 255) || !finiteIn(elaStd, 0, 255) || !finiteIn(elaHighRatio, 0, 1) ||
+      !finiteIn(lapMean, 0, 1020) || !finiteIn(lapStd, 0, 1020) || !finiteIn(flatRatio, 0, 1) || !finiteIn(satMean, 0, 1)) return out;
+  out.add('@ela_m' + bucket(elaMean, [2.0, 4.5, 8.0, 14.0]));
+  out.add('@ela_s' + bucket(elaStd, [2.5, 5.0, 9.0, 15.0]));
+  out.add('@ela_h' + bucket(elaHighRatio, [0.01, 0.05, 0.15, 0.35]));
+  out.add('@lap_m' + bucket(lapMean, [6.0, 14.0, 26.0, 45.0]));
+  out.add('@lap_s' + bucket(lapStd, [8.0, 18.0, 32.0, 55.0]));
+  out.add('@flat' + bucket(flatRatio, [0.05, 0.18, 0.40, 0.70]));
+  out.add('@sat' + bucket(satMean, [0.15, 0.30, 0.50, 0.72]));
   if (width > 0 && width === height) out.add('@square');
   if ([512, 768, 1024, 1536, 2048].includes(width) || [512, 768, 1024, 1536, 2048].includes(height)) out.add('@pow2_dim');
   if (Math.max(width, height) >= 1600) out.add('@high_res');
@@ -185,7 +189,9 @@ export function imageTokens(stats) {
 
 export function scoreImage(stats) {
   if (!stats || typeof stats !== 'object') return null;
-  return { ...decide(MODELS.image, imageTokens(stats)), model: 'image' };
+  const tokens = imageTokens(stats);
+  if (!tokens.size) return null;
+  return { ...decide(MODELS.image, tokens), model: 'image' };
 }
 
 export function modelSummary() {

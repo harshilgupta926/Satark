@@ -17,10 +17,10 @@ type ImageInspection = {
   sha256: string;
   lastModified: string;
   metadataHints: string[];
-  elaMean: number;
-  elaStd: number;
-  lapMean: number;
-  flatRatio: number;
+  elaMean: number | null;
+  elaStd: number | null;
+  lapMean: number | null;
+  flatRatio: number | null;
   elaPreview: string;
   modelResult: { band: string; score: number } | null;
   qrPayload: string | null;
@@ -28,6 +28,7 @@ type ImageInspection = {
 };
 
 async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height: number) {
+  const { extractImageFeatureStats } = await import('../../lib/image-forensics.mjs');
   const grid = 128;
   const c1 = document.createElement('canvas');
   c1.width = grid;
@@ -54,67 +55,23 @@ async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height:
   const recomp = ctx2.getImageData(0, 0, grid, grid).data;
 
   const elaOut = ctx2.createImageData(grid, grid);
-  const lum = new Float32Array(grid * grid);
-  let elaSum = 0;
-  let elaSq = 0;
-  let elaHighCount = 0;
-  let satSum = 0;
-  const totalPx = grid * grid;
-
-  for (let i = 0; i < totalPx; i++) {
+  for (let i = 0; i < grid * grid; i++) {
     const idx = i * 4;
     const r1 = orig[idx], g1 = orig[idx + 1], b1 = orig[idx + 2];
     const dr = Math.abs(r1 - recomp[idx]);
     const dg = Math.abs(g1 - recomp[idx + 1]);
     const db = Math.abs(b1 - recomp[idx + 2]);
-    const pxMean = (dr + dg + db) / 3;
-    if (pxMean > 12) elaHighCount++;
-    for (const d of [dr, dg, db]) {
-      elaSum += d;
-      elaSq += d * d;
-    }
     elaOut.data[idx] = Math.min(255, dr * 10);
     elaOut.data[idx + 1] = Math.min(255, dg * 10);
     elaOut.data[idx + 2] = Math.min(255, db * 10);
     elaOut.data[idx + 3] = 255;
 
-    lum[i] = 0.299 * r1 + 0.587 * g1 + 0.114 * b1;
-    const cmax = Math.max(r1, g1, b1);
-    const cmin = Math.min(r1, g1, b1);
-    satSum += cmax > 0 ? (cmax - cmin) / cmax : 0;
   }
 
   ctx2.putImageData(elaOut, 0, 0);
   const elaPreview = c2.toDataURL('image/png');
-  const elaN = totalPx * 3;
-  const elaMean = elaSum / elaN;
-  const elaStd = Math.sqrt(Math.max(0, elaSq / elaN - elaMean * elaMean));
-  const elaHighRatio = elaHighCount / totalPx;
-  const satMean = satSum / totalPx;
-
-  let lapSum = 0;
-  let lapSq = 0;
-  let lapN = 0;
-  for (let y = 1; y < grid - 1; y++) {
-    for (let x = 1; x < grid - 1; x++) {
-      const i = y * grid + x;
-      const v = Math.abs(4 * lum[i] - lum[i - grid] - lum[i + grid] - lum[i - 1] - lum[i + 1]);
-      lapSum += v;
-      lapSq += v * v;
-      lapN++;
-    }
-  }
-  const lapMean = lapSum / Math.max(1, lapN);
-  const lapStd = Math.sqrt(Math.max(0, lapSq / Math.max(1, lapN) - lapMean * lapMean));
-
-  let flatCount = 0;
-  const dxTotal = grid * (grid - 1);
-  for (let y = 0; y < grid; y++) {
-    for (let x = 0; x < grid - 1; x++) {
-      if (Math.abs(lum[y * grid + x + 1] - lum[y * grid + x]) < 2.0) flatCount++;
-    }
-  }
-  const flatRatio = flatCount / dxTotal;
+  const features = extractImageFeatureStats(orig, recomp, grid);
+  if (!features) return null;
 
   // Bounded QR scan on up to 720px canvas
   let qrPayload: string | null = null;
@@ -148,20 +105,14 @@ async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height:
   const modelResult = scoreImage({
     width,
     height,
-    elaMean,
-    elaStd,
-    elaHighRatio,
-    lapMean,
-    lapStd,
-    flatRatio,
-    satMean,
+    ...features,
   });
 
   return {
-    elaMean,
-    elaStd,
-    lapMean,
-    flatRatio,
+    elaMean: features.elaMean,
+    elaStd: features.elaStd,
+    lapMean: features.lapMean,
+    flatRatio: features.flatRatio,
     elaPreview,
     modelResult,
     qrPayload,
@@ -334,10 +285,10 @@ export default function ImageReviewPage() {
           sha256: digest,
           lastModified: file.lastModified ? new Date(file.lastModified).toISOString() : 'Unknown',
           metadataHints: metadataHints(bytes, file.type),
-          elaMean: forensics?.elaMean ?? 0,
-          elaStd: forensics?.elaStd ?? 0,
-          lapMean: forensics?.lapMean ?? 0,
-          flatRatio: forensics?.flatRatio ?? 0,
+          elaMean: forensics?.elaMean ?? null,
+          elaStd: forensics?.elaStd ?? null,
+          lapMean: forensics?.lapMean ?? null,
+          flatRatio: forensics?.flatRatio ?? null,
           elaPreview: forensics?.elaPreview ?? '',
           modelResult: forensics?.modelResult ?? null,
           qrPayload: forensics?.qrPayload ?? null,
@@ -412,11 +363,11 @@ export default function ImageReviewPage() {
           <h3>Forensic &amp; trained-model advisory (satark-image-v1)</h3>
           <div className="workspace-grid">
             <div className="info-panel">
-              <p><strong>Synthetic / forensic band:</strong> {inspection.modelResult ? inspection.modelResult.band.toUpperCase() : 'Unavailable'}</p>
-              <p><strong>Error Level Analysis (ELA mean / std):</strong> {inspection.elaMean.toFixed(2)} / {inspection.elaStd.toFixed(2)}</p>
-              <p><strong>High-frequency edge residual:</strong> {inspection.lapMean.toFixed(2)}</p>
-              <p><strong>Flat-region ratio:</strong> {(inspection.flatRatio * 100).toFixed(1)}%</p>
-              <p className="hint">Advisory signal trained on open-source AI-vs-Real image forensics (ELA + Laplacian + flatness). Not a standalone authenticity proof.</p>
+              <p><strong>Image feature advisory:</strong> {inspection.modelResult ? inspection.modelResult.band.toUpperCase() : 'Unavailable'}</p>
+              <p><strong>Error Level Analysis (ELA mean / std):</strong> {inspection.elaMean === null || inspection.elaStd === null ? 'Unavailable' : `${inspection.elaMean.toFixed(2)} / ${inspection.elaStd.toFixed(2)}`}</p>
+              <p><strong>High-frequency edge residual:</strong> {inspection.lapMean === null ? 'Unavailable' : inspection.lapMean.toFixed(2)}</p>
+              <p><strong>Flat-region ratio:</strong> {inspection.flatRatio === null ? 'Unavailable' : `${(inspection.flatRatio * 100).toFixed(1)}%`}</p>
+              <p className="hint">Experimental advisory trained on 300 samples from an upstream dataset labeled Fake or Real, with 30 held-out test examples. The dataset does not document image provenance or a license. This model is not validated as a general authenticity or deepfake detector; treat its band as a weak triage signal, not proof.</p>
             </div>
             {inspection.elaPreview && (
               <div className="info-panel">

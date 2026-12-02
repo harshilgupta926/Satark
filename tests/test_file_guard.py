@@ -1,4 +1,5 @@
 from io import BytesIO, StringIO
+from contextlib import closing
 import hashlib
 import sqlite3
 import tempfile
@@ -90,27 +91,33 @@ class FileGuardTests(unittest.TestCase):
     def test_existing_hash_database_migrates_file_type_column(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "old.sqlite3"
-            with sqlite3.connect(path) as db:
-                db.execute("""CREATE TABLE hashes (
-                    sha256 TEXT PRIMARY KEY,
-                    label TEXT NOT NULL CHECK(label IN ('malicious','benign')),
-                    family TEXT NOT NULL DEFAULT '',
-                    source TEXT NOT NULL,
-                    dataset_date TEXT NOT NULL DEFAULT ''
-                )""")
+            with closing(sqlite3.connect(path)) as db:
+                with db:
+                    db.execute("""CREATE TABLE hashes (
+                        sha256 TEXT PRIMARY KEY,
+                        label TEXT NOT NULL CHECK(label IN ('malicious','benign')),
+                        family TEXT NOT NULL DEFAULT '',
+                        source TEXT NOT NULL,
+                        dataset_date TEXT NOT NULL DEFAULT ''
+                    )""")
             store = ThreatIntelligenceStore(path)
-            with sqlite3.connect(path) as db:
-                columns = {row[1] for row in db.execute("PRAGMA table_info(hashes)")}
+            with closing(sqlite3.connect(path)) as db:
+                with db:
+                    columns = {row[1] for row in db.execute("PRAGMA table_info(hashes)")}
             self.assertIn("file_type", columns)
             self.assertEqual(store.stats()["total"], 0)
 
     def test_clear_intelligence_removes_indicators(self):
         digest = hashlib.sha256(b"fixture").hexdigest()
         with tempfile.TemporaryDirectory() as tmp:
-            store = ThreatIntelligenceStore(Path(tmp) / "intel.sqlite3")
+            database = Path(tmp) / "intel.sqlite3"
+            store = ThreatIntelligenceStore(database)
             store.import_csv(StringIO(f"sha256,label\n{digest},malicious\n"), "snapshot")
             store.clear()
             self.assertEqual(store.stats()["total"], 0)
+            # SQLite context managers commit but do not close their handles.
+            # Explicitly verify the store releases the file for Windows cleanup.
+            database.unlink()
 
     def test_historical_import_retains_file_type_provenance(self):
         digest = hashlib.sha256(b"apk-fixture").hexdigest()
@@ -224,7 +231,12 @@ class FileGuardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "one.pdf").write_bytes(b"%PDF-1.7")
-            (root / "link.pdf").symlink_to(root / "one.pdf")
+            try:
+                (root / "link.pdf").symlink_to(root / "one.pdf")
+            except OSError as error:
+                if getattr(error, "winerror", None) == 1314:
+                    self.skipTest("Windows symlink privilege is not available")
+                raise
             result = scan_directory(root)
             self.assertEqual(result["files_scanned"], 1)
             self.assertEqual(result["results"][0]["filename"], "one.pdf")
@@ -235,7 +247,12 @@ class FileGuardTests(unittest.TestCase):
             target = root / "real.bin"
             target.write_bytes(b"test")
             link = root / "link.bin"
-            link.symlink_to(target)
+            try:
+                link.symlink_to(target)
+            except OSError as error:
+                if getattr(error, "winerror", None) == 1314:
+                    self.skipTest("Windows symlink privilege is not available")
+                raise
             with self.assertRaises(OSError):
                 scan_path(link)
 

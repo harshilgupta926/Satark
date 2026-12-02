@@ -148,6 +148,12 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn("SCANNED · ", activity)
         self.assertIn("SKIPPED · ", activity)
 
+    def test_stopped_folder_scan_does_not_publish_partial_results_as_complete(self):
+        worker = (ANDROID / "app/src/main/java/com/satark/mobile/FolderScanWorker.kt").read_text(encoding="utf-8")
+        stopped_guard = worker.index("if (isStopped) return Result.failure()")
+        persisted_timestamp = worker.index('putLong("last_folder_scan_ms"')
+        self.assertLess(stopped_guard, persisted_timestamp)
+
     def test_abandoned_scan_temp_files_are_cleaned_on_app_and_worker_start(self):
         source = (ANDROID / "app/src/main/java/com/satark/mobile/ScanTempFiles.kt").read_text(encoding="utf-8")
         activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
