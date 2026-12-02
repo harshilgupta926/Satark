@@ -193,6 +193,136 @@ class WazuhIndexerClient:
     def __init__(self, config: WazuhIndexerConfig):
         self.config = config
 
+    def _request_json(self, url: str, *, method: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        token = base64.b64encode(
+            f"{self.config.username}:{self.config.password}".encode("utf-8")
+        ).decode("ascii")
+        data = json.dumps(payload, separators=(",", ":")).encode("utf-8") if payload is not None else None
+        request = Request(
+            url, data=data,
+            headers={
+                "Authorization": f"Basic {token}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            method=method,
+        )
+        try:
+            with _open_url(request, timeout=self.config.timeout_seconds, ca_bundle=self.config.ca_bundle) as response:
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(raw) > MAX_RESPONSE_BYTES:
+                    raise WazuhConnectorError("Wazuh response exceeded the configured byte limit")
+        except HTTPError as exc:
+            if exc.code in (401, 403):
+                raise WazuhConnectorError("Wazuh Indexer rejected the configured credentials or permissions") from exc
+            raise WazuhConnectorError(f"Wazuh Indexer returned HTTP {exc.code}") from exc
+        except (URLError, TimeoutError, OSError, ssl.SSLError) as exc:
+            raise WazuhConnectorError("Wazuh Indexer is unreachable or the TLS connection failed") from exc
+        try:
+            response_data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise WazuhConnectorError("Wazuh Indexer returned invalid JSON") from exc
+        if not isinstance(response_data, dict):
+            raise WazuhConnectorError("Wazuh Indexer returned an unexpected response")
+        return response_data
+
+    def open_point_in_time(self, *, keep_alive: str = "5m") -> str:
+        """Freeze one bounded ingestion window for deterministic paging."""
+        if keep_alive not in {"30s", "1m", "2m", "5m"}:
+            raise ValueError("PIT keep_alive must be one of 30s, 1m, 2m or 5m")
+        url = f"{self.config.base_url}/{self.config.index_pattern}/_search/point_in_time?keep_alive={keep_alive}"
+        response = self._request_json(url, method="POST")
+        pit_id = response.get("pit_id") or response.get("id")
+        if not isinstance(pit_id, str) or not pit_id or len(pit_id) > 8192:
+            raise WazuhConnectorError("Wazuh Indexer did not return a valid point-in-time ID")
+        shards = response.get("_shards")
+        if (not isinstance(shards, dict) or isinstance(shards.get("failed"), bool)
+                or not isinstance(shards.get("failed"), int) or shards["failed"] != 0
+                or isinstance(shards.get("total"), bool) or not isinstance(shards.get("total"), int)
+                or shards["total"] < 1
+                or isinstance(shards.get("successful"), bool) or not isinstance(shards.get("successful"), int)
+                or shards["successful"] != shards["total"]):
+            self.close_point_in_time(pit_id)
+            raise WazuhConnectorError("Wazuh Indexer could not create a complete point-in-time snapshot")
+        return pit_id
+
+    def close_point_in_time(self, pit_id: str) -> None:
+        if not isinstance(pit_id, str) or not pit_id or len(pit_id) > 8192:
+            return
+        try:
+            self._request_json(f"{self.config.base_url}/_search/point_in_time", method="DELETE", payload={"pit_id": pit_id})
+        except WazuhConnectorError:
+            # PITs have a short server-side expiry; cleanup must not mask an
+            # ingestion result or replace the original page error.
+            return
+
+    def fetch_alert_page(
+        self, *, pit_id: str, limit: int = 100, since: str | None = None,
+        until: str | None = None, search_after: list[Any] | None = None,
+        include_source_snapshot: bool = False,
+    ) -> tuple[list[dict[str, Any]], list[Any] | None, str]:
+        """Fetch one PIT page and return its opaque continuation cursor."""
+        if isinstance(limit, bool) or not 1 <= limit <= MAX_PAGE_SIZE:
+            raise ValueError(f"limit must be between 1 and {MAX_PAGE_SIZE}")
+        if not isinstance(pit_id, str) or not pit_id or len(pit_id) > 8192:
+            raise ValueError("a valid point-in-time ID is required")
+        if search_after is not None and (not isinstance(search_after, list) or not search_after or len(search_after) > 8):
+            raise ValueError("search_after must be a bounded sort cursor")
+        if search_after is not None:
+            try:
+                if len(json.dumps(search_after, separators=(",", ":"), allow_nan=False).encode("utf-8")) > 4096:
+                    raise ValueError("search_after must be a bounded sort cursor")
+            except (TypeError, ValueError, RecursionError) as exc:
+                raise ValueError("search_after must contain valid JSON sort values") from exc
+        range_filter: dict[str, Any] = {}
+        if since is not None:
+            range_filter["gte"] = _timestamp(since)
+        if until is not None:
+            range_filter["lte"] = _timestamp(until)
+        filters: list[dict[str, Any]] = [{"terms": {"agent.id": list(self.config.allowed_agent_ids)}}]
+        if range_filter:
+            filters.append({"range": {"@timestamp": range_filter}})
+        payload: dict[str, Any] = {
+            "size": limit,
+            "track_total_hits": False,
+            "query": {"bool": {"filter": filters}},
+            "sort": [{"@timestamp": {"order": "asc", "unmapped_type": "date"}}],
+            "pit": {"id": pit_id, "keep_alive": "5m"},
+            "_source": True,
+        }
+        if search_after is not None:
+            payload["search_after"] = search_after
+        response = self._request_json(f"{self.config.base_url}/_search", method="POST", payload=payload)
+        shards = response.get("_shards")
+        if (response.get("timed_out") is True or response.get("terminated_early") is True
+                or not isinstance(shards, dict) or isinstance(shards.get("failed"), bool)
+                or not isinstance(shards.get("failed"), int) or shards["failed"] != 0):
+            raise WazuhConnectorError("Wazuh Indexer returned an incomplete or timed-out PIT page")
+        hits = response.get("hits", {}).get("hits", []) if isinstance(response.get("hits"), dict) else None
+        if not isinstance(hits, list) or len(hits) > limit:
+            raise WazuhConnectorError("Wazuh Indexer response did not contain a bounded hits list")
+        normalized = []
+        next_cursor = None
+        for hit in hits:
+            try:
+                event = normalize_alert(hit, include_source_snapshot=include_source_snapshot)
+            except (TypeError, ValueError) as exc:
+                raise WazuhConnectorError("A Wazuh alert was malformed; page was not returned") from exc
+            sort_values = hit.get("sort") if isinstance(hit, dict) else None
+            if not isinstance(sort_values, list) or not sort_values or len(sort_values) > 8:
+                raise WazuhConnectorError("Wazuh Indexer PIT result is missing its sort cursor")
+            try:
+                if len(json.dumps(sort_values, separators=(",", ":"), allow_nan=False).encode("utf-8")) > 4096:
+                    raise ValueError("sort cursor is oversized")
+            except (TypeError, ValueError, RecursionError) as exc:
+                raise WazuhConnectorError("Wazuh Indexer PIT result has an invalid sort cursor") from exc
+            next_cursor = sort_values
+            normalized.append(event)
+        next_pit_id = response.get("pit_id", pit_id)
+        if not isinstance(next_pit_id, str) or not next_pit_id or len(next_pit_id) > 8192:
+            raise WazuhConnectorError("Wazuh Indexer returned an invalid renewed point-in-time ID")
+        return normalized, next_cursor, next_pit_id
+
     def fetch_alerts(self, *, limit: int = 100, since: str | None = None, until: str | None = None, offset: int = 0, order: str = "asc", include_source_snapshot: bool = False) -> list[dict[str, Any]]:
         if isinstance(limit, bool) or not 1 <= limit <= MAX_PAGE_SIZE:
             raise ValueError(f"limit must be between 1 and {MAX_PAGE_SIZE}")
@@ -218,34 +348,7 @@ class WazuhIndexerClient:
             "_source": True,
         }
         url = f"{self.config.base_url}/{self.config.index_pattern}/_search"
-        token = base64.b64encode(
-            f"{self.config.username}:{self.config.password}".encode("utf-8")
-        ).decode("ascii")
-        request = Request(
-            url,
-            data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-            headers={
-                "Authorization": f"Basic {token}",
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with _open_url(request, timeout=self.config.timeout_seconds, ca_bundle=self.config.ca_bundle) as response:
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
-                if len(raw) > MAX_RESPONSE_BYTES:
-                    raise WazuhConnectorError("Wazuh response exceeded the configured byte limit")
-        except HTTPError as exc:
-            if exc.code in (401, 403):
-                raise WazuhConnectorError("Wazuh Indexer rejected the configured credentials or permissions") from exc
-            raise WazuhConnectorError(f"Wazuh Indexer returned HTTP {exc.code}") from exc
-        except (URLError, TimeoutError, OSError, ssl.SSLError) as exc:
-            raise WazuhConnectorError("Wazuh Indexer is unreachable or the TLS connection failed") from exc
-        try:
-            response_data = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise WazuhConnectorError("Wazuh Indexer returned invalid JSON") from exc
+        response_data = self._request_json(url, method="POST", payload=payload)
         hits = response_data.get("hits", {}).get("hits", []) if isinstance(response_data, dict) else None
         if not isinstance(hits, list):
             raise WazuhConnectorError("Wazuh Indexer response did not contain a hits list")
