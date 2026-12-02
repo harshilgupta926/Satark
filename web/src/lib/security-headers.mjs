@@ -10,17 +10,22 @@ const baseHeaders = [
 
 export function buildSecurityHeaders(env = process.env) {
   const connectSources = "'self'";
+  // Next's development React Refresh runtime evaluates a generated function
+  // under webpack. Keep that dev-only requirement out of production CSP.
+  const development = env.NODE_ENV === 'development';
+  const scriptSources = development ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";
+  const devConnectSources = development ? ' ws:' : '';
   const csp = [
     "default-src 'self'",
     "base-uri 'none'",
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    `script-src ${scriptSources}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src ${connectSources}`,
+    `connect-src ${connectSources}${devConnectSources}`,
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
   ].join('; ');

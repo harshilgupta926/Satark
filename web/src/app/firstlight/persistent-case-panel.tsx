@@ -15,6 +15,7 @@ type CaseRow = { id: string; tenant_id: string; title: string; status: string; s
 type MemberRow = { user_id: string; email?: string; role: string };
 type CaseNote = { id: string; tenant_id: string; case_id: string; body: string; created_by: string; created_at: string };
 type AuditRow = { time: string; action: string; detail: string };
+type OriginalEvidenceRow = { id: string; source_label: string; event_kind: string; observed_at: string; summary: string; source_sha256: string; size_bytes: number; content_type: string; original_filename: string; created_at: string; metadata?: Record<string, unknown> };
 
 export default function PersistentCasePanel({
   evidence, findings, audit, currentCaseId, importName, onLoaded, onSaved,
@@ -47,6 +48,61 @@ export default function PersistentCasePanel({
   const [noteDraft, setNoteDraft] = useState('');
   const [requestedCaseId, setRequestedCaseId] = useState('');
   const [caseListLoaded, setCaseListLoaded] = useState(false);
+  const [originalFiles, setOriginalFiles] = useState<OriginalEvidenceRow[]>([]);
+  const [fileChecks, setFileChecks] = useState<Record<string, string>>({});
+
+  async function loadOriginalFiles(tenantId: string, caseId: string): Promise<OriginalEvidenceRow[]> {
+    const query = new URLSearchParams({ tenant_id: tenantId, case_id: caseId });
+    const response = await authenticatedFetch('/api/evidence?' + query);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(payload.evidence)) throw new Error('Original evidence files could not be loaded.');
+    const rows = payload.evidence.filter((row: unknown): row is OriginalEvidenceRow => {
+      if (!row || typeof row !== 'object') return false;
+      const item = row as Partial<OriginalEvidenceRow>;
+      return typeof item.id === 'string' && typeof item.source_sha256 === 'string' &&
+        typeof item.original_filename === 'string' && typeof item.size_bytes === 'number' &&
+        typeof item.content_type === 'string' && !(item.metadata && typeof item.metadata.local_evidence_id === 'string');
+    });
+    setOriginalFiles(rows);
+    setFileChecks({});
+    return rows;
+  }
+
+  async function verifyOriginal(item: OriginalEvidenceRow) {
+    if (!tenant || !session) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await authenticatedFetch('/api/evidence/' + encodeURIComponent(item.id) + '/verify?' + new URLSearchParams({ tenant_id: tenant.id }));
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok && response.status !== 409) throw new Error(typeof result.error === 'string' ? result.error : typeof result.detail === 'string' ? result.detail : 'Integrity verification failed.');
+      const matched = result.matched === true;
+      setFileChecks(prev => ({ ...prev, [item.id]: (matched ? 'SHA-256 verified' : 'INTEGRITY MISMATCH') + ' · ' + String(result.actual_sha256 || 'digest unavailable') }));
+      setMessage((matched ? 'Original file integrity matches' : 'Original file integrity mismatch') + ': ' + item.original_filename + '. A digest match does not prove source authenticity.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Integrity verification failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function downloadOriginal(item: OriginalEvidenceRow) {
+    if (!tenant || !session) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await authenticatedFetch('/api/evidence/' + encodeURIComponent(item.id) + '/download?' + new URLSearchParams({ tenant_id: tenant.id }));
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(typeof result.error === 'string' ? result.error : 'Original evidence download failed or integrity verification did not pass.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = item.original_filename.replace(/[^A-Za-z0-9._-]/g, '_').slice(-100) || 'evidence.bin';
+      anchor.style.display = 'none';
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage('Downloaded ' + item.original_filename + ' after the server verified its stored SHA-256 digest.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Original evidence download failed.'); }
+    finally { setBusy(false); }
+  }
 
   async function refresh() {
     setCaseListLoaded(false);
@@ -245,17 +301,35 @@ export default function PersistentCasePanel({
         if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'A finding could not be saved.');
         findingCount++;
       }
+      const storedEvidenceQuery = new URLSearchParams({ tenant_id: tenant.id, case_id: caseId });
+      const storedEvidenceResponse = await authenticatedFetch('/api/evidence?' + storedEvidenceQuery);
+      const storedEvidencePayload = await storedEvidenceResponse.json().catch(() => ({}));
+      if (!storedEvidenceResponse.ok || !Array.isArray(storedEvidencePayload.evidence)) {
+        throw new Error('Evidence files could not be checked before report generation. The report was not saved.');
+      }
+      const originalFiles = storedEvidencePayload.evidence
+        .filter((row: unknown) => !!row && typeof row === 'object' && 'original_filename' in row &&
+          typeof (row as { original_filename?: unknown }).original_filename === 'string' &&
+          !(('metadata' in row) && (row as { metadata?: Record<string, unknown> }).metadata &&
+            typeof (row as { metadata: Record<string, unknown> }).metadata.local_evidence_id === 'string'))
+        .map((row: OriginalEvidenceRow) => ({
+          id: row.id, filename: row.original_filename, source: row.source_label, kind: row.event_kind,
+          observed_at: row.observed_at, sha256: row.source_sha256, size_bytes: row.size_bytes,
+          content_type: row.content_type,
+        }));
       const snapshot = {
         schema_version: 1, generated_at: new Date().toISOString(), case_id: caseId, tenant_id: tenant.id,
         title: title.trim() || (importName ? 'Imported investigation: ' + importName : 'FIRSTLIGHT account-compromise investigation'),
         source_file: importName || null,
         evidence: evidence.map(e => ({ id: e.id, timestamp: e.time, source: e.source, kind: e.kind, summary: e.summary, details: e.details || {}, browser_digest: e.digest, metadata: e.metadata || {}, integrity_mismatch: Boolean(e.tampered) })),
+        original_files: originalFiles,
         findings,
         audit_events_visible_in_session: audit.map(event => ({ ...event })),
         limitations: [
           'Report reflects the saved snapshot at generation time; later case changes require a new report.',
           'Browser-calculated record hashes are supporting metadata; uploaded file hashes are calculated server-side.',
           'A matching SHA-256 digest proves byte equality with the recorded upload digest, not source authenticity.',
+          'Original-file bytes remain in the evidence store and are not embedded in this report snapshot; file hashes and metadata are included for verification and download.',
           'FIRSTLIGHT deterministic findings are leads for human review, not proof of compromise.',
         ],
       };
@@ -266,6 +340,7 @@ export default function PersistentCasePanel({
       const reportData = await reportResponse.json().catch(() => ({}));
       if (!reportResponse.ok) throw new Error(typeof reportData.error === 'string' ? reportData.error : 'Report snapshot could not be saved.');
       await refresh();
+      await loadOriginalFiles(tenant.id, caseId);
       onSaved(caseId, 'Saved case ' + caseId.slice(0, 8) + ': ' + savedCount + ' new evidence records, ' + duplicateEvidenceCount + ' verified identical evidence retries, ' + findingCount + ' new findings, ' + duplicateFindingCount + ' verified identical finding retries, and a reproducible report snapshot.');
       setMessage('Saved case, evidence, findings and report snapshot. Durable database audit events are recorded separately from this browser activity view.');
     } catch (e) {
@@ -315,6 +390,7 @@ export default function PersistentCasePanel({
       const auditPayload = auditResponse.ok ? await auditResponse.json() as { events: { action:string; details:Record<string,unknown>; created_at:string }[] } : { events: [] };
       const audit = auditPayload.events.map(a => ({ time:a.created_at, action:a.action, detail:JSON.stringify(a.details) }));
       onLoaded(item.id, mapped, audit);
+      await loadOriginalFiles(tenant.id, item.id);
       setSelectedAssignee(item.assigned_to || '');
       try {
         const notesResponse = await fetch('/api/cases/notes?tenant_id=' + encodeURIComponent(tenant.id) + '&case_id=' + encodeURIComponent(item.id), {
@@ -438,6 +514,7 @@ export default function PersistentCasePanel({
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Private evidence upload failed.');
       setUploadedId(result.evidence.id); setMessage('Private file uploaded. Server SHA-256: ' + result.evidence.source_sha256);
+      await loadOriginalFiles(tenant.id, currentCaseId);
       setFile(null);
     } catch (e) { setError(e instanceof Error ? e.message : 'Private evidence upload failed.'); }
     finally { setBusy(false); }
@@ -455,18 +532,6 @@ export default function PersistentCasePanel({
     finally { setBusy(false); }
   }
 
-  async function verifyOriginal() {
-    if (!uploadedId || !session || !tenant) return;
-    setBusy(true); setError(''); setMessage('');
-    try {
-      const response = await fetch('/api/evidence/' + encodeURIComponent(uploadedId) + '/verify?' + new URLSearchParams({ tenant_id: tenant.id }), { cache:'no-store' });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok && response.status !== 409) throw new Error(typeof result.error === 'string' ? result.error : typeof result.detail === 'string' ? result.detail : 'Integrity verification failed.');
-      setMessage((result.matched ? 'Integrity match' : 'INTEGRITY MISMATCH') + ' · ' + result.actual_sha256 + ' · ' + result.note);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Integrity verification failed.'); }
-    finally { setBusy(false); }
-  }
-
   return <section className="persistent-case-panel panel" aria-labelledby="persistent-case-heading">
     <div className="panel-heading"><div><div className="panel-kicker">{localMode.active ? 'Case workspace' : 'Persistent case workspace'}</div><h2 id="persistent-case-heading">{localMode.active ? 'Save this case on your device' : 'Save beyond this browser session'}</h2></div><span className={session ? 'safe-chip' : 'review-chip'}>{localMode.active ? 'This device' : session ? 'Authenticated' : 'Local mode'}</span></div>
     {!session ? <p className="empty-state">Sign in to create saved cases, upload original evidence, and use guarded response controls. <Link href="/login">Sign in or create a workspace</Link>.</p> : !tenant ? <p className="empty-state">This account has no workspace membership. <Link href="/login">Create a workspace</Link> to begin.</p> : <>
@@ -475,6 +540,7 @@ export default function PersistentCasePanel({
         <label className="field-label" htmlFor="persistent-case-title">Incident title</label>
         <input id="persistent-case-title" maxLength={240} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Describe this incident" />
         <button className="btn btn-primary" type="button" disabled={busy || !evidence.length} onClick={()=>void persistIncident()}>{busy?'Saving…':'Save case, evidence, findings & report'}</button>
+        {currentCaseId && cases.some(c => c.id === currentCaseId) && <Link className="btn btn-secondary" href={'/reports?case_id=' + encodeURIComponent(currentCaseId)}>Review and export this case’s reports</Link>}
         <button className="btn btn-secondary" type="button" disabled={busy || !currentCaseId || !cases.some(c => c.id === currentCaseId) || !['owner','responder','analyst'].includes(tenant.role)} onClick={()=>void runDurableInvestigation()}>{busy && jobStatus.startsWith('Queueing') ? (localMode.active ? 'Investigating…' : 'Queueing…') : (localMode.active ? 'Run full investigation' : 'Run durable investigation')}</button>
         {localMode.active && <p className="hint">Runs all ten FIRSTLIGHT rules in this browser over the saved evidence, then saves the findings and a sealed report. Nothing leaves your device.</p>}
       </div>
@@ -510,6 +576,16 @@ export default function PersistentCasePanel({
           <button className="btn btn-secondary" type="button" disabled={busy || !['owner','responder'].includes(tenant.role)} onClick={()=>void assignCase()}>Save assignment</button>
         </div>
         <LiveResponsePanel tenantId={tenant.id} caseId={currentCaseId} userId={session.user.id} role={tenant.role} />
+        <div className="private-upload" aria-labelledby="original-evidence-heading">
+          <strong id="original-evidence-heading">Original evidence files</strong>
+          <p className="hint">Original uploads are stored separately from normalized event records. Downloads are served only after stored-byte SHA-256 verification; matching digests do not establish source authenticity.</p>
+          {originalFiles.length ? <div className="case-notes-list">{originalFiles.map(item=><article className="case-note" key={item.id}>
+            <p><strong>{item.original_filename}</strong> · {item.source_label} · {item.event_kind}</p>
+            <small>{item.size_bytes.toLocaleString()} bytes · {item.content_type} · {item.source_sha256}</small>
+            {fileChecks[item.id] && <p className={fileChecks[item.id].startsWith('SHA-256 verified')?'success-message':'error-message'} role="status">{fileChecks[item.id]}</p>}
+            <div className="actions"><button className="mini-btn" type="button" disabled={busy} onClick={()=>void verifyOriginal(item)}>Verify SHA-256</button><button className="mini-btn" type="button" disabled={busy} onClick={()=>void downloadOriginal(item)}>Download verified original</button></div>
+          </article>)}</div> : <p className="empty-state">No original files have been uploaded to this case yet.</p>}
+        </div>
         <div className="private-upload">
           <strong>Immutable analyst notes</strong>
           <div className="case-notes-list">{notes.length ? notes.map(note=><article className="case-note" key={note.id}><p>{note.body}</p><small>{new Date(note.created_at).toLocaleString()} · {note.created_by.slice(0,8)}</small></article>) : <p className="empty-state">No notes yet.</p>}</div>
@@ -520,7 +596,7 @@ export default function PersistentCasePanel({
         </div>
       </>}
       <div className="saved-cases"><strong>Saved cases</strong>{tenant && !['owner','responder'].includes(tenant.role.toLowerCase()) && <p className="hint">Only workspace owners and responders can change case status.</p>}{cases.length ? cases.map(item=><div className="saved-case-row" key={item.id}><button type="button" className="workspace-choice" disabled={busy} onClick={()=>void loadSavedCase(item)}><span><strong>{item.title}</strong><small>{item.status} · {item.severity} · updated {new Date(item.updated_at).toLocaleString()}</small></span><span aria-hidden="true">→</span></button><label className="sr-only" htmlFor={'status-'+item.id}>Update status for {item.title}</label><select id={'status-'+item.id} value={item.status} disabled={busy || !tenant || !['owner','responder'].includes(tenant.role.toLowerCase())} onChange={e=>void updateCaseStatus(item,e.target.value)}><option value="open">Open</option><option value="contained">Contained</option><option value="resolved">Resolved</option><option value="archived">Archived</option></select></div>) : <p className="empty-state">No saved cases yet. Load or import evidence and save the incident.</p>}</div>
-      <div className="private-upload"><div className="panel-heading"><strong>Audit history integrity</strong><button className="mini-btn" type="button" disabled={busy} onClick={()=>void verifyAuditChain()}>Verify audit chain</button></div>{auditVerification && <p className={auditVerification.startsWith('Audit chain valid')?'success-message':'error-message'} role="status">{auditVerification}</p>}<label className="field-label" htmlFor="private-evidence-file">{localMode.active ? 'Attach original evidence' : 'Upload original evidence privately'}</label><input id="private-evidence-file" type="file" onChange={e=>setFile(e.currentTarget.files?.[0] || null)} disabled={busy} /><p className="hint">Maximum 4 MiB. {localMode.active ? 'Your browser hashes the file (SHA-256) and keeps it on this device.' : 'The server hashes uploaded bytes and stores them in private evidence storage.'} A saved case must be selected first.</p><div className="actions"><button className="btn btn-secondary" type="button" disabled={busy || !file || !currentCaseId} onClick={()=>void uploadOriginal()}>{localMode.active ? 'Attach file' : 'Upload private file'}</button><button className="btn btn-secondary" type="button" disabled={busy || !uploadedId} onClick={()=>void verifyOriginal()}>Verify last uploaded file</button></div></div>
+        <div className="private-upload"><div className="panel-heading"><strong>Evidence intake & audit</strong><button className="mini-btn" type="button" disabled={busy} onClick={()=>void verifyAuditChain()}>Verify audit chain</button></div>{auditVerification && <p className={auditVerification.startsWith('Audit chain valid')?'success-message':'error-message'} role="status">{auditVerification}</p>}<label className="field-label" htmlFor="private-evidence-file">{localMode.active ? 'Attach original evidence' : 'Upload original evidence privately'}</label><input id="private-evidence-file" type="file" onChange={e=>setFile(e.currentTarget.files?.[0] || null)} disabled={busy} /><p className="hint">Maximum 4 MiB. {localMode.active ? 'Your browser hashes the file (SHA-256) and keeps it on this device.' : 'The server hashes uploaded bytes and stores them in private evidence storage.'} A saved case must be selected first.</p><div className="actions"><button className="btn btn-secondary" type="button" disabled={busy || !file || !currentCaseId} onClick={()=>void uploadOriginal()}>{localMode.active ? 'Attach file' : 'Upload private file'}</button></div></div>
     </>}
     {error && <p className="error-message" role="alert">{error}</p>}
     {message && <p className="success-message" role="status">{message}</p>}
