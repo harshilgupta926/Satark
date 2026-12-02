@@ -59,7 +59,7 @@ try {
   await page.locator('#document-file').setInputFiles({ name: 'synthetic-scanned.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
   await page.getByRole('button', { name: /extract and inspect locally/i }).click();
   await page.getByRole('status').filter({ hasText: /no selectable text was extracted/i }).waitFor();
-  await page.getByRole('button', { name: /run local ocr \\(english\\)/i }).click();
+  await page.getByRole('button', { name: /run local ocr \(english\)/i }).click();
   const ocrSuccess = page.getByRole('status').filter({ hasText: /local english ocr completed/i });
   const ocrFailure = page.getByRole('alert').filter({ hasText: /local ocr could not finish/i });
   const ocrOutcome = await Promise.race([
