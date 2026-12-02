@@ -433,3 +433,45 @@ input[type=file]::file-selector-button:hover { color: #354bd1; background: #eef1
 .case-status-open { color: #3268c8; background: #edf4ff; border-color: #cfe0ff; }
 .case-status-contained { color: #986016; background: #fff6e8; border-color: #f0d7a9; }
 .case-status-resolved { color: #16745f; background: #e8f7f2; border-color: #b9e6d8; }
+
+/* Intentional motion: a quiet arrival, not a constantly moving dashboard. */
+.sentinel-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  animation: satark-enter .55s cubic-bezier(.2,.75,.25,1) both;
+}
+.sentinel-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 9% 0;
+  height: 1px;
+  background: linear-gradient(90deg,transparent,rgba(83,109,254,.32),rgba(22,166,160,.28),transparent);
+}
+.sentinel-hero-copy > * { animation: satark-enter .48s cubic-bezier(.2,.75,.25,1) both; }
+.sentinel-hero-copy > :nth-child(1) { animation-delay: .04s; }
+.sentinel-hero-copy > :nth-child(2) { animation-delay: .09s; }
+.sentinel-hero-copy > :nth-child(3) { animation-delay: .14s; }
+.sentinel-hero-copy > :nth-child(4) { animation-delay: .19s; }
+.sentinel-hero-copy > :nth-child(5) { animation-delay: .24s; }
+.getting-started-step,.bento-card,.pipeline-node,.principle-row {
+  transition: transform .22s cubic-bezier(.2,.75,.25,1), border-color .22s ease, box-shadow .22s ease, background-color .22s ease;
+}
+.bento-card { animation: satark-enter .42s cubic-bezier(.2,.75,.25,1) both; }
+.bento-card:nth-child(2) { animation-delay: .04s; }
+.bento-card:nth-child(3) { animation-delay: .08s; }
+.bento-card:nth-child(4) { animation-delay: .12s; }
+.bento-card:nth-child(5) { animation-delay: .16s; }
+.bento-card:nth-child(6) { animation-delay: .20s; }
+.bento-card:nth-child(7) { animation-delay: .24s; }
+.bento-card:nth-child(8) { animation-delay: .28s; }
+.pipeline-node:hover { transform: translateY(-2px); }
+.principle-row:hover { transform: translateX(3px); }
+@media (hover:hover) {
+  .sentinel-secondary:hover { color: #354bd1; background: #f8f9ff; }
+  .getting-started-step:focus-visible,.bento-card:focus-visible { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sentinel-hero,.sentinel-hero-copy > *, .bento-card { animation: none !important; }
+}
