@@ -26,6 +26,17 @@ export default function SiteHeader() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
+  // Keep compact navigation predictable across route and keyboard navigation.
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileOpen]);
+
   // Show the account state without a request for anonymous visitors: only
   // check the server session when this browser has previously chosen a workspace.
   const [signedIn, setSignedIn] = useState(false);
