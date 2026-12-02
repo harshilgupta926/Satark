@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 from pathlib import Path
 
 import pytest
@@ -137,10 +138,34 @@ def test_analyst_can_create_but_cannot_edit_case_fields(client, monkeypatch):
     assert original["status"] == "open"
 
 
-def test_notes_findings_and_reports_are_workspace_scoped(client):
+def test_notes_findings_and_reports_are_workspace_scoped(client, monkeypatch, tmp_path):
     register(client, "responder@example.test")
+    monkeypatch.setenv("SATARK_EVIDENCE_DIR", str(tmp_path / "evidence"))
     tenant_id = client.post("/api/workspaces", json={"name": "IR Team"}, headers=origin()).json()["id"]
     case = client.post("/api/cases", json={"tenant_id": tenant_id, "title": "Phishing"}, headers=origin()).json()["case"]
+    evidence_record = {
+        "tenant_id": tenant_id, "case_id": case["id"], "source_label": "Imported event",
+        "event_kind": "mail_gateway", "observed_at": "2026-11-11T00:00:00Z",
+        "summary": "Synthetic imported event", "metadata": {"event_id": "evt-1", "score": 0.25},
+    }
+    imported = client.post("/api/evidence/records", json=evidence_record, headers=origin())
+    assert imported.status_code == 201, imported.text
+    listed_evidence = client.get("/api/evidence/records", params={
+        "tenant_id": tenant_id, "case_id": case["id"],
+    })
+    assert listed_evidence.status_code == 200
+    assert listed_evidence.json()["evidence"][0]["metadata"] == evidence_record["metadata"]
+    rejected = client.post("/api/evidence/records", json={
+        **evidence_record, "metadata": ["this would previously be silently discarded"],
+    }, headers=origin())
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"] == "Evidence metadata must be an object."
+    rejected_non_finite = client.post("/api/evidence/records", data=json.dumps({
+        **evidence_record, "metadata": {"score": float("nan")},
+    }, allow_nan=True), headers={**origin(), "Content-Type": "application/json"})
+    assert rejected_non_finite.status_code == 400
+    assert rejected_non_finite.json()["detail"] == "Evidence metadata must contain valid JSON values."
+
     note = client.post("/api/cases/notes", json={"tenant_id": tenant_id, "case_id": case["id"], "body": "Preserve original message"}, headers=origin())
     assert note.status_code == 201
     findings = client.post("/api/findings", json={
