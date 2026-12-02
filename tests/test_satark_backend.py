@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.pool import StaticPool
 
 import satark_backend as backend
@@ -164,6 +164,25 @@ def test_notes_findings_and_reports_are_workspace_scoped(client):
     audit_check = client.get("/api/audit/verify", params={"tenant_id": tenant_id})
     assert audit_check.status_code == 200
     assert audit_check.json()["chain_valid"] is True
+    assert audit_check.json()["events_checked"] > 0
+
+    db = backend.SessionLocal()
+    try:
+        first_event = db.scalars(
+            select(backend.AuditEvent).where(backend.AuditEvent.tenant_id == tenant_id)
+            .order_by(backend.AuditEvent.sequence.asc())
+        ).first()
+        assert first_event is not None
+        first_event_id = first_event.id
+        first_event.payload = {**first_event.payload, "tampered": True}
+        db.commit()
+    finally:
+        db.close()
+    tampered_check = client.get("/api/audit/verify", params={"tenant_id": tenant_id})
+    assert tampered_check.status_code == 200
+    assert tampered_check.json()["chain_valid"] is False
+    assert tampered_check.json()["events_checked"] == 1
+    assert tampered_check.json()["failed_event_id"] == first_event_id
 
 
 def test_cookie_mutation_rejects_cross_origin(client):
