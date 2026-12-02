@@ -13,7 +13,12 @@ export function buildSecurityHeaders(env = process.env) {
   // Next's development React Refresh runtime evaluates a generated function
   // under webpack. Keep that dev-only requirement out of production CSP.
   const development = env.NODE_ENV === 'development';
-  const scriptSources = development ? "'self' 'unsafe-inline' 'unsafe-eval'" : "'self' 'unsafe-inline'";
+  // Tesseract.js compiles its bundled WebAssembly core. CSP's narrow
+  // wasm-unsafe-eval source enables WebAssembly compilation without granting
+  // the broader JavaScript eval()/Function() capability of unsafe-eval.
+  const scriptSources = development
+    ? "'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'"
+    : "'self' 'unsafe-inline' 'wasm-unsafe-eval'";
   const devConnectSources = development ? ' ws:' : '';
   const csp = [
     "default-src 'self'",
