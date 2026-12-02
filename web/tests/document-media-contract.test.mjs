@@ -17,6 +17,12 @@ test('document review keeps parsing bounded and in-browser', async () => {
   assert.match(source, /id="document-file"[\s\S]*?disabled=\{busy\}/, 'file selection must not replace a document during extraction');
 });
 
+test('PDF browser acceptance compares the exact digest value rather than its label', async () => {
+  const browserTest = await readFile(new URL('./browser-smoke.mjs', import.meta.url), 'utf8');
+  assert.match(browserTest, /locator\('\.local-review-hash code'\)\.innerText\(\), expectedPdfHash/);
+  assert.doesNotMatch(browserTest, /locator\('\.local-review-hash'\)\.innerText\(\), expectedPdfHash/);
+});
+
 test('media review bounds browser-local sampling and makes no authenticity claim', async () => {
   const source = await readFile(new URL('../src/app/media-review/page.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('MAX_VIDEO_BYTES = 50 * 1024 * 1024'));
