@@ -36,6 +36,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -44,6 +45,9 @@ class MainActivity : Activity() {
     private lateinit var results: TextView
     private lateinit var datasetSource: EditText
     private lateinit var datasetStatus: TextView
+    private lateinit var cancelBatchButton: Button
+    private val scanInProgress = AtomicBoolean(false)
+    private val cancelScanRequested = AtomicBoolean(false)
     private var pendingExportJson: String? = null
     private var starterSnapshotError: String? = null
     private val maxBytes = 64L * 1024L * 1024L
@@ -149,6 +153,9 @@ class MainActivity : Activity() {
                 else prefs.getInt("last_scan_files", 0)
             val lastSkipped = if (folderWasLatest) prefs.getInt("last_folder_scan_skipped", 0)
                 else prefs.getInt("last_scan_failed", 0)
+            val lastNotStarted = if (folderWasLatest) 0 else {
+                prefs.getInt("last_scan_not_started", 0) + prefs.getInt("last_scan_cancelled", 0)
+            }
             val lastAlerts = if (folderWasLatest) prefs.getInt("last_folder_scan_alerts", 0) else 0
             val limitNote = if (folderWasLatest && prefs.getBoolean("last_folder_scan_limit_reached", false)) {
                 " · LIMIT REACHED — RUN AGAIN TO CONTINUE"
@@ -156,7 +163,7 @@ class MainActivity : Activity() {
             status.text = "LAST LOCAL SCAN · " +
                 java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastScanAt)) +
                 " · " + lastCount + " SCANNED · " + lastSkipped + " SKIPPED · " +
-                lastAlerts + " ALERTS" + limitNote
+                lastNotStarted + " NOT STARTED · " + lastAlerts + " ALERTS" + limitNote
         } else if (!prefs.getString(KEY_TREE_URI, null).isNullOrBlank()) {
             status.text = "FOLDER ACCESS GRANTED · READY TO SCAN"
         }
@@ -167,6 +174,10 @@ class MainActivity : Activity() {
         scanPanel.addView(sectionTitle("Quick scan"))
         scanPanel.addView(text("Inspect one or more files shared from WhatsApp, Telegram, your browser or file manager.", 13f, 0xFFB8C2D8.toInt(), false))
         scanPanel.addView(primaryActionButton("Choose files to scan") { chooseFile() })
+        cancelBatchButton = actionButton("Cancel after current file") { requestScanCancellation() }.apply {
+            visibility = android.view.View.GONE
+        }
+        scanPanel.addView(cancelBatchButton)
         content.addView(scanPanel, panelParams())
 
         val folderPanel = panel()
@@ -970,17 +981,34 @@ class MainActivity : Activity() {
     }
 
     private fun scanUris(uris: List<Uri>) {
+        if (!scanInProgress.compareAndSet(false, true)) {
+            status.text = "A FILE SCAN IS ALREADY RUNNING · WAIT OR CANCEL THE CURRENT BATCH"
+            return
+        }
+        cancelScanRequested.set(false)
         val uniqueUris = uris.distinct()
         val acceptedUris = uniqueUris.take(MAX_SHARED_FILES)
         val notStarted = (uniqueUris.size - acceptedUris.size).coerceAtLeast(0)
         status.text = "SCANNING " + acceptedUris.size + " OF " + uniqueUris.size + " FILE(S) LOCALLY…"
+        cancelBatchButton.isEnabled = true
+        cancelBatchButton.visibility = android.view.View.VISIBLE
         executor.execute {
             val output = mutableListOf<String>()
             var scannedCount = 0
             var failedCount = 0
-            acceptedUris.forEach { uri ->
+            var cancelledCount = 0
+            acceptedUris.forEachIndexed { index, uri ->
+                if (cancelScanRequested.get()) {
+                    cancelledCount += 1
+                    return@forEachIndexed
+                }
                 try {
                     val name = displayName(uri)
+                    mainHandler.post {
+                        if (!cancelScanRequested.get()) {
+                            status.text = "SCANNING FILE " + (index + 1) + " / " + acceptedUris.size + " · " + name
+                        }
+                    }
                     val temp = copyUriToTemp(uri)
                     val json = try {
                         bridge()
@@ -1024,18 +1052,32 @@ class MainActivity : Activity() {
                     MAX_SHARED_FILES + ". Share the remaining files in another batch."
                 )
             }
+            if (cancelledCount > 0) {
+                output.add("NOT SCANNED · " + cancelledCount + " file(s) were cancelled before scanning started.")
+            }
             prefs.edit()
                 .putLong("last_scan_ms", System.currentTimeMillis())
                 .putInt("last_scan_files", scannedCount)
                 .putInt("last_scan_failed", failedCount)
                 .putInt("last_scan_not_started", notStarted)
+                .putInt("last_scan_cancelled", cancelledCount)
                 .apply()
             mainHandler.post {
                 results.text = output.joinToString("\n\n──────────────\n\n")
-                status.text = "SCAN FINISHED · " + scannedCount + " SCANNED · " +
-                    failedCount + " FAILED · " + notStarted + " NOT STARTED · LOCAL ONLY"
+                status.text = (if (cancelledCount > 0) "SCAN CANCELLED AFTER CURRENT FILE · " else "SCAN FINISHED · ") +
+                    scannedCount + " SCANNED · " + failedCount + " FAILED · " +
+                    (notStarted + cancelledCount) + " NOT STARTED · LOCAL ONLY"
+                scanInProgress.set(false)
+                cancelBatchButton.visibility = android.view.View.GONE
             }
         }
+    }
+
+    private fun requestScanCancellation() {
+        if (!scanInProgress.get()) return
+        cancelScanRequested.set(true)
+        cancelBatchButton.isEnabled = false
+        status.text = "CANCELLATION REQUESTED · FINISHING THE CURRENT FILE SAFELY…"
     }
 
     private fun sha256Hex(data: ByteArray): String =
@@ -1161,6 +1203,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        cancelScanRequested.set(true)
         executor.shutdown()
         super.onDestroy()
     }
