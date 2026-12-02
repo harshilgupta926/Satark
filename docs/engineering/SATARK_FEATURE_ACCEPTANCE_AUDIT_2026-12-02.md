@@ -19,6 +19,7 @@ live Wazuh endpoints, or external side effects were used.
 | The opt-in hosted browser journey saved screenshots under a hard-coded `/tmp/claude-0/audit` path and did not close its browser or temp fixture if an assertion failed. | Uses a created, configurable `SATARK_WEB_ARTIFACTS` directory and closes browser/temp files in `finally`. | A new regression contract test covers portable artifacts and cleanup; script syntax and focused tests pass. The hosted workflow itself was not run because it creates durable users, cases, uploaded evidence, and investigations in the configured backend. |
 | QR, PDF and video file pickers remained editable while a long-running decode/extraction/sampling operation was using the selected file; late media metadata/errors could also overwrite the new selection state. | Disable those pickers during processing and ignore metadata/error events whose source no longer matches the selected video. | QR/document/media contract tests assert the processing guards; all web tests and typecheck pass. |
 | Classroom cleared the visible summary even if `sessionStorage.removeItem` failed, falsely indicating stored session data had been erased. | `clearLog` now reports storage failure; the UI keeps the data visible and reports that it was not removed. | `session-log.test.mjs` covers both successful removal and throwing storage implementations. |
+| Reports hid the session analysis and reset export state even when the browser rejected `sessionStorage.removeItem`. | Shared `removeSessionValue` reports storage failure; the reports page retains the analysis and exposes an alert without claiming deletion. | Unit test covers accepted/rejected removal; local Chrome browser smoke verifies retained result/export state after a simulated storage denial. |
 
 ## Feature-by-feature status
 
@@ -44,12 +45,13 @@ live Wazuh endpoints, or external side effects were used.
 
 ## Commands and observed results
 
-- `npm test` — 296 passed, 0 failed.
+- `npm test` — 297 passed, 0 failed.
 - `npm run typecheck` — passed.
 - `npm run test:integration` — 1 passed.
 - `npm run build` — passed (first sandboxed attempt hit filesystem `EPERM`; the repository-local generated build was then allowed and completed).
 - `node tests/report-pdf-browser.mjs` — passed against local server/Chrome.
-- `node tests/browser-smoke.mjs` — passed routes through PDF and the new QR result path, then failed at media fixture generation because `ffmpeg` is unavailable locally.
+- `node tests/browser-smoke.mjs` — local Chrome passed route interactions through reports (including storage-denial retention), QR, and PDF, then stopped at media fixture generation because `ffmpeg` is unavailable locally. GitHub Web CI passed the complete desktop/mobile route smoke with FFmpeg.
+- `node tests/report-pdf-browser.mjs` — passed locally in Chrome: 10 pages, mixed scripts/long token, digest gate, size limit, and download feedback.
 - `node --test tests/hosted-deployment-doc.test.mjs` and `node --check tests/live-journey.mjs` — passed; hosted live journey not executed because it writes durable state to the configured backend.
 - `node --test tests/session-log.test.mjs tests/qr-page-contract.test.mjs tests/document-media-contract.test.mjs tests/hosted-deployment-doc.test.mjs` — 17 passed.
 - `python -m pytest tests -q --tb=short` — blocked during collection by missing `argon2`, missing `reportlab`, and unavailable `fcntl`.

@@ -1,3 +1,5 @@
+import { removeSessionValue } from './session-storage.mjs';
+
 // Per-tab record of the analyses a person ran in this browser session.
 //
 // Privacy by design: only the threat category, the heuristic priority score and
@@ -33,12 +35,7 @@ export function parseLog(serialized) {
 }
 
 export function clearLog(storage) {
-  try {
-    storage.removeItem(SESSION_LOG_KEY);
-    return true;
-  } catch {
-    return false;
-  }
+  return removeSessionValue(storage, SESSION_LOG_KEY);
 }
 
 export function appendEntry(entries, { category, score, now = new Date() }) {

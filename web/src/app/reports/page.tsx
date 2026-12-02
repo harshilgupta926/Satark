@@ -4,6 +4,7 @@ import SiteHeader from '../site-header';
 import { useEffect, useState } from 'react';
 import PersistentReports from './persistent-reports';
 import { createReportPdf } from '../../lib/create-report-pdf';
+import { removeSessionValue } from '../../lib/session-storage.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
 
@@ -39,6 +40,7 @@ export default function ReportsPage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState('');
   const [pdfReady, setPdfReady] = useState(false);
+  const [analysisClearError, setAnalysisClearError] = useState('');
 
   useEffect(() => {
     try {
@@ -52,7 +54,11 @@ export default function ReportsPage() {
   }, []);
 
   function clearSavedAnalysis() {
-    try { window.sessionStorage.removeItem(LAST_ANALYSIS_KEY); } catch {}
+    setAnalysisClearError('');
+    if (!removeSessionValue(window.sessionStorage, LAST_ANALYSIS_KEY)) {
+      setAnalysisClearError('Browser storage blocked removal; the saved analysis remains in this session.');
+      return;
+    }
     setSavedAnalysis(null);
     setExported(false);
     setPdfReady(false);
@@ -158,6 +164,7 @@ export default function ReportsPage() {
               <p>{savedAnalysis.analysis.summary}</p>
               <p className="hint">Captured {new Date(savedAnalysis.created_at).toLocaleString()}. The submitted source text is not stored in the report snapshot.</p>
               <button className="btn btn-secondary" type="button" onClick={clearSavedAnalysis}>Remove session analysis</button>
+              {analysisClearError && <p className="error-message" role="alert">{analysisClearError}</p>}
             </> : <p>No successful analysis is available in this browser tab. Run an analysis first to include its findings in exports.</p>}
           </div>
           <label htmlFor="notes">Review notes</label>
