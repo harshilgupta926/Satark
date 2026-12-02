@@ -12,7 +12,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.widget.Button
+import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.Spinner
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -203,7 +205,7 @@ class MainActivity : Activity() {
         val historyPanel = panel()
         historyPanel.addView(sectionTitle("Scan history"))
         historyPanel.addView(text("Review previous local scans and their saved evidence reports.", 13f, 0xFFB8C2D8.toInt(), false))
-        historyPanel.addView(primaryActionButton("View scan history and evidence") { showHistory() })
+        historyPanel.addView(primaryActionButton("Search and filter scan history") { chooseHistoryFilters() })
         historyPanel.addView(actionButton("Export latest evidence report") { exportLatestEvidenceReport() })
         historyPanel.addView(actionButton("Verify local evidence chain") { verifyAuditChain() })
         historyPanel.addView(actionButton("Clear local scan history") { clearHistory() })
@@ -505,11 +507,50 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showHistory() {
+    private fun chooseHistoryFilters() {
+        val choices = listOf(
+            "All verdicts", "Known threat", "Signature match", "Suspicious",
+            "Needs review", "No known threat detected"
+        )
+        val search = EditText(this).apply {
+            hint = "Filename, SHA-256, or file type"
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.LengthFilter(256))
+            setTextColor(0xFFF3F5FF.toInt())
+            setHintTextColor(0xFF8D9AB2.toInt())
+        }
+        val verdict = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, choices).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            contentDescription = "Filter scan history by verdict"
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(text("Search the newest 100 matching local records by filename, SHA-256, or detected type.",
+                13f, 0xFFB8C2D8.toInt(), false))
+            addView(search)
+            addView(text("Verdict filter", 13f, 0xFFB8C2D8.toInt(), true))
+            addView(verdict)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Search scan history")
+            .setView(fields)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Clear filters") { _, _ -> showHistory() }
+            .setPositiveButton("Search") { _, _ ->
+                val selected = verdict.selectedItem?.toString().orEmpty()
+                showHistory(search.text.toString(), selected.takeUnless { it == choices.first() }.orEmpty())
+            }
+            .show()
+    }
+
+    private fun showHistory(search: String = "", verdict: String = "") {
         executor.execute {
             try {
                 val json = bridge()
-                    .callAttr("scan_history", filesDir.absolutePath).toString()
+                    .callAttr("scan_history", filesDir.absolutePath, search, verdict).toString()
                 val array = org.json.JSONArray(json)
                 val lines = (0 until array.length()).map { index ->
                     val item = array.getJSONObject(index)
@@ -531,8 +572,16 @@ class MainActivity : Activity() {
                         "\nAgent trace:\n" + trace
                 }
                 mainHandler.post {
-                    results.text = if (lines.isEmpty()) "No local scan history yet." else lines.joinToString("\n\n──────────────\n\n")
-                    status.text = "LOCAL HISTORY · " + lines.size + " RECORD(S) · EVIDENCE REPORTS SAVED"
+                    val filter = listOf(search.takeIf { it.isNotBlank() }, verdict.takeIf { it.isNotBlank() })
+                        .filterNotNull().joinToString(" · ")
+                    results.text = when {
+                        lines.isNotEmpty() -> lines.joinToString("\n\n──────────────\n\n") +
+                            "\n\nShowing the newest " + lines.size + " matching record(s), up to 100."
+                        filter.isNotBlank() -> "No local scan history matches: " + filter
+                        else -> "No local scan history yet."
+                    }
+                    status.text = "LOCAL HISTORY · " + lines.size + " MATCHING RECORD(S)" +
+                        if (filter.isBlank()) " · EVIDENCE REPORTS SAVED" else " · FILTER: " + filter
                 }
             } catch (error: Exception) {
                 mainHandler.post { status.text = "HISTORY UNAVAILABLE · " + error.javaClass.simpleName }

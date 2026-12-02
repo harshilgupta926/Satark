@@ -1,7 +1,7 @@
 """Unit tests for Android emulator foreground-activity recognition."""
 import unittest
 
-from scripts.android_emulator_smoke import is_satark_foreground
+from scripts.android_emulator_smoke import is_satark_foreground, visible_node_bounds
 
 
 class ForegroundActivityTests(unittest.TestCase):
@@ -43,6 +43,13 @@ class ForegroundActivityTests(unittest.TestCase):
 
     def test_rejects_empty_snapshot(self):
         self.assertFalse(is_satark_foreground(""))
+
+    def test_finds_exact_visible_text_bounds_for_emulator_actions(self):
+        xml = ('<hierarchy><node text="Search scan history" content-desc="" '
+               'bounds="[10,20][110,60]" /></hierarchy>')
+        self.assertEqual(visible_node_bounds(xml, "Search scan history"), (60, 40))
+        self.assertIsNone(visible_node_bounds(xml, "Search"))
+        self.assertIsNone(visible_node_bounds("not xml", "Search"))
 
 
 if __name__ == "__main__":

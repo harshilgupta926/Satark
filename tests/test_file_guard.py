@@ -268,5 +268,24 @@ class FileGuardTests(unittest.TestCase):
             self.assertEqual(records[0]["report"]["file"]["filename"], "2.bin")
             self.assertTrue(records[0]["report"]["report_sha256"])
 
+    def test_history_search_and_verdict_filters_are_bounded_and_literal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            history = ScanHistory(Path(tmp) / "history.sqlite3")
+            history.add(scan_bytes(b"%PDF-1.7 fixture", "Quarterly_Report.pdf"))
+            history.add(scan_bytes(b"MZ" + bytes(80), "suspicious.pdf"))
+
+            self.assertEqual([row["filename"] for row in history.list_recent(search="QUARTERLY")],
+                             ["Quarterly_Report.pdf"])
+            self.assertEqual([row["filename"] for row in history.list_recent(search="Windows executable")],
+                             ["suspicious.pdf"])
+            self.assertEqual([row["filename"] for row in history.list_recent(verdict="Suspicious")],
+                             ["suspicious.pdf"])
+            self.assertEqual(history.list_recent(search="%"), [], "SQL wildcard characters must be literal")
+            self.assertEqual([row["filename"] for row in history.list_recent(search="_")],
+                             ["Quarterly_Report.pdf"], "underscore matches only a literal underscore")
+            self.assertEqual(history.list_recent(search="a" * 300), [])
+            with self.assertRaises(ValueError):
+                history.list_recent(verdict="Known safe")
+
 if __name__ == "__main__":
     unittest.main()
