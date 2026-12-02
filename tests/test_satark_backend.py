@@ -5,6 +5,7 @@ import io
 from pathlib import Path
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
@@ -83,6 +84,57 @@ def test_workspace_case_and_tenant_isolation(client):
     assert denied_members.status_code == 403
     denied_create = client.post("/api/cases", json={"tenant_id": tenant_id, "title": "IDOR attempt"}, headers=origin())
     assert denied_create.status_code == 403
+
+
+def test_analyst_can_create_but_cannot_edit_case_fields(client, monkeypatch):
+    # Keep the authorization test focused and fast; password-hash strength has
+    # separate production configuration and must not dominate this API test.
+    monkeypatch.setattr(backend, "PASSWORDS", PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1))
+    register(client, "case-owner@example.test")
+    workspace = client.post("/api/workspaces", json={"name": "Case permissions"}, headers=origin())
+    assert workspace.status_code == 201
+    tenant_id = workspace.json()["id"]
+    created = client.post("/api/cases", json={
+        "tenant_id": tenant_id, "title": "Original incident", "severity": "low",
+    }, headers=origin())
+    assert created.status_code == 201
+    case_id = created.json()["case"]["id"]
+
+    client.post("/api/auth/logout", headers=origin())
+    analyst_id = register(client, "case-analyst@example.test")
+    db = backend.SessionLocal()
+    try:
+        db.add(backend.Membership(tenant_id=tenant_id, user_id=analyst_id, role="analyst"))
+        db.commit()
+    finally:
+        db.close()
+
+    listed = client.get("/api/cases", params={"tenant_id": tenant_id})
+    assert listed.status_code == 200
+    assert [row["id"] for row in listed.json()["cases"]] == [case_id]
+    denied_title = client.patch("/api/cases", json={
+        "id": case_id, "tenant_id": tenant_id, "title": "Unauthorized title change",
+    }, headers=origin())
+    denied_status = client.patch("/api/cases", json={
+        "id": case_id, "tenant_id": tenant_id, "status": "archived",
+    }, headers=origin())
+    assert denied_title.status_code == 403
+    assert denied_status.status_code == 403
+    allowed_create = client.post("/api/cases", json={
+        "tenant_id": tenant_id, "title": "Analyst-created follow-up", "severity": "unknown",
+    }, headers=origin())
+    assert allowed_create.status_code == 201
+
+    client.post("/api/auth/logout", headers=origin())
+    owner_login = client.post("/api/auth/login", json={
+        "email": "case-owner@example.test", "password": "Correct-Horse-Battery-42",
+    }, headers=origin())
+    assert owner_login.status_code == 200
+    refreshed = client.get("/api/cases", params={"tenant_id": tenant_id})
+    assert refreshed.status_code == 200
+    original = next(row for row in refreshed.json()["cases"] if row["id"] == case_id)
+    assert original["title"] == "Original incident"
+    assert original["status"] == "open"
 
 
 def test_notes_findings_and_reports_are_workspace_scoped(client):
