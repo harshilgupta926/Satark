@@ -419,3 +419,17 @@ label { color: #44516a; }
   html { scroll-behavior: auto; }
   *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Legacy decorative primitives are translated into the new neutral system. */
+.shiny-pill { color: #4b5fc9; background: #f1f3ff; border: 1px solid #dfe4ff; box-shadow: none; }
+.shiny-pill:hover { background: #e9edff; }
+.shiny-pill>b { color: #465ff5; }
+.shiny-text { color: #68758a; background: none; -webkit-text-fill-color: currentColor; animation: none; }
+.tools-disclosure>summary:hover { background: #f5f7fb; }
+input[type=file]::file-selector-button { color: #46536b; background: #f1f4f8; border: 1px solid #dce3ed; border-radius: 8px; }
+input[type=file]::file-selector-button:hover { color: #354bd1; background: #eef1ff; }
+.tracker>span.muted { background: #e6eaf1; }
+.evidence-table tbody tr:hover td { background: #f5f7fc; }
+.case-status-open { color: #3268c8; background: #edf4ff; border-color: #cfe0ff; }
+.case-status-contained { color: #986016; background: #fff6e8; border-color: #f0d7a9; }
+.case-status-resolved { color: #16745f; background: #e8f7f2; border-color: #b9e6d8; }
