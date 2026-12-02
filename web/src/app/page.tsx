@@ -12,7 +12,6 @@ import {
   Fingerprint, ListFilter, Radar, Clock3, SearchCheck, UserCheck, Image as ImageIcon, Film, FolderKanban, ChevronRight, Terminal,
 } from '../components/icons';
 
-// The order reflects the shared FIRSTLIGHT engine's deterministic investigation stages.
 const stages = [
   { icon: Fingerprint, name: 'Evidence integrity', text: 'Checks every SHA-256 seal' },
   { icon: ListFilter, name: 'Evidence triage', text: 'Sorts what to look at first' },
@@ -94,6 +93,18 @@ export default function Home() {
             <p className="field-note sentinel-privacy-note">Local deterministic checks by default. No third-party AI key is required. SATARK File Guard works offline; FIRSTLIGHT investigations and endpoint response run on your self-hosted Wazuh stack.</p>
           </div>
           <IntegrityLedger />
+        </section>
+
+        <section className="getting-started" aria-labelledby="getting-started-title">
+          <div className="getting-started-head">
+            <div><div className="sentinel-overline">NEW TO SATARK? · START HERE</div><h2 id="getting-started-title">Your first security check, in three steps.</h2></div>
+            <p>No setup required for local checks. Pick a starting point and SATARK will guide you through the result.</p>
+          </div>
+          <div className="getting-started-grid">
+            <a className="getting-started-step" href="/investigate"><b>01</b><strong>Check a message or link</strong><span>Paste suspicious text or a URL. Review the signals before you decide what to do.</span><em>Start a quick check →</em></a>
+            <a className="getting-started-step" href="/pdf-review"><b>02</b><strong>Inspect a file</strong><span>Review a PDF, image or QR code without opening unknown destinations.</span><em>Choose a file tool →</em></a>
+            <a className="getting-started-step" href="/firstlight"><b>03</b><strong>Investigate an incident</strong><span>Open FIRSTLIGHT to organize evidence, findings and a verified timeline.</span><em>Open FIRSTLIGHT →</em></a>
+          </div>
         </section>
 
         <section className="home-section" aria-labelledby="pipeline-title">
