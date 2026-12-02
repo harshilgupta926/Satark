@@ -19,40 +19,40 @@
 :root {
   color-scheme: dark;
 
-  /* zinc night (shadcn dark) */
-  --bg: #09090b;
-  --surface: #0f0f12;
-  --surface-2: #18181b;
-  --surface-inset: #0b0b0e;
-  --border: #27272a;
-  --border-strong: #3f3f46;
+  /* SATARK's original midnight palette, tuned for the arcade workspace. */
+  --bg: #080b12;
+  --surface: #0d1523;
+  --surface-2: #111c2d;
+  --surface-inset: #090d14;
+  --border: rgba(177, 199, 230, .13);
+  --border-strong: rgba(177, 199, 230, .23);
 
-  --text: #fafafa;
-  --text-2: #a1a1aa;
-  --text-3: #8b8b94;
+  --text: #edf4ff;
+  --text-2: #a0aec3;
+  --text-3: #71819a;
 
-  /* first light: the brand accent is the colour of dawn */
-  --dawn-1: #c4b5fd;
-  --dawn-2: #f9a8d4;
-  --dawn-3: #fdba74;
-  --dawn: linear-gradient(90deg, var(--dawn-1), var(--dawn-2) 55%, var(--dawn-3));
-  --accent: #c4b5fd;
-  --accent-strong: #ddd6fe;
-  --accent-soft: rgba(196, 181, 253, .10);
-  --accent-line: rgba(196, 181, 253, .32);
+  /* Lime is SATARK's signal color; restrained teal keeps the console character. */
+  --dawn-1: #7dd3fc;
+  --dawn-2: #5ee0b0;
+  --dawn-3: #c9f36b;
+  --dawn: #c9f36b;
+  --accent: #c9f36b;
+  --accent-strong: #ddfb91;
+  --accent-soft: rgba(201, 243, 107, .10);
+  --accent-line: rgba(201, 243, 107, .32);
 
-  /* primary action (shadcn dark primary) */
-  --primary: #fafafa;
-  --primary-hover: #e4e4e7;
-  --primary-ink: #18181b;
+  /* Primary actions return to the original lime mark and dark ink. */
+  --primary: #c9f36b;
+  --primary-hover: #ddfb91;
+  --primary-ink: #10150b;
 
   /* status (tremor palette) */
-  --ok: #34d399;
-  --ok-soft: rgba(52, 211, 153, .10);
-  --ok-line: rgba(52, 211, 153, .32);
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, .08);
-  --warn-line: rgba(251, 191, 36, .32);
+  --ok: #5ee0b0;
+  --ok-soft: rgba(94, 224, 176, .10);
+  --ok-line: rgba(94, 224, 176, .32);
+  --warn: #f4c96b;
+  --warn-soft: rgba(244, 201, 107, .08);
+  --warn-line: rgba(244, 201, 107, .32);
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, .09);
   --danger-line: rgba(251, 113, 133, .38);
@@ -4976,8 +4976,9 @@ body {
 }
 
 .sentinel-hero h1 {
-  max-width: 13ch;
-  line-height: 1.01;
+  max-width: 18ch;
+  font-size: clamp(36px, 4vw, 50px);
+  line-height: 1.08;
 }
 
 .sentinel-lede {
@@ -5345,8 +5346,8 @@ body {
   }
 
   .sentinel-hero h1 {
-    max-width: 12ch;
-    font-size: clamp(36px, 10vw, 48px);
+    max-width: 18ch;
+    font-size: clamp(32px, 8.5vw, 40px);
   }
 
   .sentinel-lede {

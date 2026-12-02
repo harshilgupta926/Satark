@@ -99,7 +99,9 @@ export default function PersistentCasePanel({
       anchor.style.display = 'none';
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage('Downloaded ' + item.original_filename + ' after the server verified its stored SHA-256 digest.');
+      setMessage('Downloaded ' + item.original_filename + (localMode.active
+        ? ' after this browser verified its stored SHA-256 digest.'
+        : ' after the server verified its stored SHA-256 digest.'));
     } catch (e) { setError(e instanceof Error ? e.message : 'Original evidence download failed.'); }
     finally { setBusy(false); }
   }
@@ -513,7 +515,10 @@ export default function PersistentCasePanel({
       const response = await fetch('/api/evidence', { method:'POST', body:form, cache:'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Private evidence upload failed.');
-      setUploadedId(result.evidence.id); setMessage('Private file uploaded. Server SHA-256: ' + result.evidence.source_sha256);
+      setUploadedId(result.evidence.id);
+      setMessage(localMode.active
+        ? 'Original evidence saved in this browser only. SHA-256: ' + result.evidence.source_sha256
+        : 'Private file uploaded. Server SHA-256: ' + result.evidence.source_sha256);
       await loadOriginalFiles(tenant.id, currentCaseId);
       setFile(null);
     } catch (e) { setError(e instanceof Error ? e.message : 'Private evidence upload failed.'); }
