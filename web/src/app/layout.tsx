@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
+import '@fontsource/press-start-2p/400.css';
+import '@fontsource/vt323/400.css';
 import './globals.css';
 import './design-system.css';
 import './arcade-refresh.css';
