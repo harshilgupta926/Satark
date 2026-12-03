@@ -55,7 +55,7 @@ specific acceptance tests provide deeper interaction coverage where noted.
 3. Updated `docs/UI_DESIGN.md`; its previous guidance described an older
    Streamlit-first visual system and conflicted with the current Next.js
    synthwave workspace.
-4. The first production browser smoke run exposed a stacking regression: the
+4. The first browser smoke run against the production build exposed a stacking regression: the
    global arcade content layer applied `position: relative` to the fixed route
    transition veil. The selector now excludes `.route-veil`, and a regression
    contract test protects the fixed overlay. This was caught by the existing
