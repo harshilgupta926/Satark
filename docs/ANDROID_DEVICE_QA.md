@@ -1,88 +1,57 @@
-# SATARK Android File Guard — device QA plan
+# SATARK physical Android acceptance
 
-This checklist is for real-device validation. CI builds and emulator smoke tests cannot verify vendor-specific content providers, battery policies or actual WhatsApp/Telegram URI behavior.
+This is a **manual, real-device gate**. Emulator success, APK compilation, static source review and the baseline collector are not substitutes for tests with WhatsApp, Telegram, Android document providers and OEM background policies.
 
-## Device matrix
+## 1. Prepare one test device
 
-Test at minimum:
-- Android API 24 on a supported 64-bit ARM (`arm64-v8a`) device; the current Python 3.13 build does not package 32-bit ARM (`armeabi-v7a`).
-- Android 13/API 33 or later (runtime notification permission).
-- Android 16/API 36 (current target); retain Android 15/API 35 compatibility coverage.
-- One device with aggressive OEM background restrictions (for example Xiaomi/Redmi, Oppo/Realme, Vivo or Samsung battery management).
+- Use an authorized device you own or administer. Do not use a participant's personal phone without consent.
+- Supported baseline: Android API 24+ on ARM64; include Android 13+ for notification permission and Android 15/16 for current target compatibility. Add at least one OEM with aggressive background restrictions.
+- Install the exact release-candidate APK from the immutable CI artifact. Record its SHA-256 and the Git commit SHA.
+- Use only harmless, synthetic files. Do not send real malware to WhatsApp, Telegram, email, or a personal device.
+- Enable USB debugging temporarily, authorize the host, and connect one device.
 
-Record device model, Android build, device ABI (`arm64-v8a` or emulator `x86_64`), SATARK APK SHA-256, test date and battery mode for every run. Do not list 32-bit ARM devices as supported test targets for this build.
+Collect a read-only baseline:
 
-## Share-to-SATARK tests
+```bash
+python scripts/android_physical_device_acceptance.py \
+  --output artifacts/android-device-baseline.json
+```
 
-- Share one PDF, APK, image and generic binary from WhatsApp.
-- Share multiple attachments from WhatsApp.
-- Repeat single and multiple attachment tests from Telegram.
-- Test from Files, Downloads and a browser download manager.
-- Test long filenames, Unicode names, duplicate filenames, missing display names and zero-byte files.
-- Test an attachment whose provider URI becomes unavailable before SATARK opens it.
-- Test a file just below and just above the 64 MiB per-file limit.
-- Verify that SATARK reports a clear error for unavailable/oversized files and does not crash.
-- Verify the source app remains usable and no original file is modified.
+The script rejects emulators, records a privacy-minimized device/build fingerprint, installed SATARK version, requested INTERNET permission state, battery/airplane-mode state, and a pending manual test matrix. It does not launch apps or modify the phone. Its output is **UNVERIFIED_MANUAL_TESTS_REQUIRED** until the operator completes the manual matrix.
 
-Acceptance: each valid shared attachment is scanned once; multiple attachments are all accounted for; URI failures are explicit; no private chat database or message content is accessed.
+## 2. Share-intent acceptance
 
-## Storage Access Framework tests
+For each source app, record the source app/version, file type, attachment count, test case ID, SATARK outcome, screenshot/video reference (redacted), and whether the original remained unchanged.
 
-- Select a folder with nested subfolders and representative files.
-- Verify only the selected tree is scanned.
-- Close/reopen SATARK and verify the persisted folder grant remains usable.
-- Reboot the device and verify the permission and scheduled job state.
-- Revoke folder access from Android settings and verify SATARK fails safely.
-- Delete or move the selected folder and verify a clear recoverable error.
-- Select a cloud-backed document provider and test provider disconnect/timeouts.
-- Stop scheduled scans, then verify that folder permission remains until the user explicitly removes it.
-- Remove folder access and verify the persisted URI grant is released and periodic work is cancelled.
+| Source | Test | Expected result |
+|---|---|---|
+| WhatsApp | One synthetic PDF, APK-shaped benign fixture, image and generic binary | Each attachment opens SATARK and produces one bounded scan result. |
+| WhatsApp | Multiple attachments of mixed types | Every attachment is accounted for; no silent drop or duplicate scan. |
+| Telegram | Single and multiple attachments | Same contract as WhatsApp. |
+| Files / Downloads | Single and multiple selected files | URI permission is valid for the duration needed; errors are actionable. |
+| Browser download manager | Downloaded file shared to SATARK | File is scanned locally without upload or remote reputation lookup. |
+| All | Unicode, long, duplicate, missing and zero-byte names | No crash, path confusion or accidental overwrite. |
+| All | Provider URI expires or access is revoked before read | Explicit failed/skipped state; never a clean/no-threat verdict. |
+| All | File just below and just above 64 MiB | Below-limit file scans; above-limit file is rejected before unbounded allocation. |
 
-Acceptance: no broad storage permission is requested; every scanned folder was explicitly granted by the user; revocation is respected.
+Never inspect WhatsApp/Telegram databases, chat content or unrelated shared storage. Test only files deliberately selected by the operator.
 
-## WorkManager and notification tests
+## 3. SAF, worker and privacy acceptance
 
-- Enable the 15-minute periodic scan and verify that a unique schedule exists.
-- Enable daily scanning and verify the previous periodic schedule is replaced.
-- Stop background scanning and verify no new periodic work is enqueued.
-- Test reboot, Doze, battery saver, app standby and OEM battery optimization.
-- Record actual run times; do not expect exact 15-minute execution.
-- Deny notification permission, run a background scan, then grant permission and retry.
-- Verify notifications disclose only aggregate counts and no filenames or document content.
+Follow the Storage Access Framework, WorkManager and offline/privacy sections in this document's original device matrix. Include nested folders, persisted grants after restart, revocation, cloud-provider timeout, reboot, Doze, battery saver, notification denial/grant, cancellation, 1/100/1,000-file folders, and cleanup after failures.
 
-Acceptance: work is idempotent, bounded and cancellable; notifications respect permission; documentation continues to call scheduling best-effort, never guaranteed 24/7.
+For every run, capture:
+- scanned / examined / skipped / failed counts;
+- run completion state and whether a configured limit was reached;
+- elapsed time, peak RSS/PSS, battery delta and temperature;
+- temporary storage before/after;
+- whether airplane mode was enabled and whether any network activity was observed;
+- whether the source file's SHA-256 remained unchanged.
 
-## Performance and cleanup
+A partial or limit-reached scan must not be described as a complete scan. Unknown/no-match is not safe.
 
-For 1, 100 and 1,000-file folders, record:
-- Scan duration and files/second.
-- Peak process memory (RSS/PSS).
-- Battery delta and device temperature.
-- Temporary cache size before, during and after scans.
-- Number of completed, skipped, oversized and failed files.
-- App responsiveness while a folder scan is running.
+## 4. Acceptance report
 
-Verify temporary files are deleted after success, failure and worker cancellation. Confirm that the 64 MiB per-file, 512 MiB per-run and 1,000-file limits are enforced.
+A device run is accepted only when all required test cases have a result and evidence reference, the APK hash maps to the candidate SHA, no critical crash/data-loss/privacy issue remains, and an independent reviewer signs the record. Keep failures and skipped tests visible.
 
-## Offline and privacy verification
-
-- Enable airplane mode and disable Wi-Fi/mobile data.
-- Scan a known fixture and an unknown fixture.
-- Confirm no network permission exists in the installed APK manifest.
-- Inspect device network logs during scan and scheduled work.
-- Verify the report contains hashes, metadata and evidence only, never original bytes or extracted text.
-- Verify that unknown/no-match files are not described as safe.
-
-## Threat-intelligence validation
-
-- Import a converter-produced EMBER2024 CSV set with its manifest.
-- Confirm all imported parts are checksum-verified and source/date/type provenance is retained.
-- Alter one byte in a CSV part and verify import is rejected.
-- Test duplicate hashes and conflicting labels; conflicts must fail closed.
-- Run a separately labelled, legally obtained benign/malicious file corpus through the scanner.
-- Export predictions and run `scripts/evaluate_file_guard.py`.
-- Report corpus composition, dataset cutoff, scanner commit, precision, recall, false-positive rate, coverage and confidence intervals. Do not infer production detection rates from EICAR or synthetic fixtures.
-
-## Release blockers
-
-Do not mark the app production-ready until the device matrix, real attachment flows, SAF revocation, background scheduling, performance profiling, dataset provenance, signed release build and privacy/store disclosures have been reviewed and recorded.
+The baseline collector is available at `scripts/android_physical_device_acceptance.py`. It deliberately does not provide a mechanism to mark manual checks green; acceptance is a human-observed result.
