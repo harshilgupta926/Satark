@@ -1761,7 +1761,7 @@ def list_case_tasks(tenant_id: str, case_id: str, user: User = Depends(current_u
         "id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id,
         "title": row.title, "description": row.description, "status": row.status,
         "priority": row.priority, "assigned_to": row.assigned_to,
-        "due_at": row.due_at.isoformat() if row.due_at else None,
+        "due_at": (row.due_at.replace(tzinfo=timezone.utc) if row.due_at and row.due_at.tzinfo is None else row.due_at).isoformat() if row.due_at else None,
         "created_by": row.created_by, "updated_by": row.updated_by,
         "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
     } for row in rows]}
@@ -1794,7 +1794,7 @@ def create_case_task(body: TaskInput, user: User = Depends(current_user), db: Se
         "id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id,
         "title": row.title, "description": row.description, "status": row.status,
         "priority": row.priority, "assigned_to": row.assigned_to,
-        "due_at": row.due_at.isoformat() if row.due_at else None,
+        "due_at": (row.due_at.replace(tzinfo=timezone.utc) if row.due_at and row.due_at.tzinfo is None else row.due_at).isoformat() if row.due_at else None,
         "created_by": row.created_by, "updated_by": row.updated_by,
         "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
     }}
@@ -1862,7 +1862,7 @@ def update_case_task(body: dict, user: User = Depends(current_user), db: Session
         "id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id,
         "title": row.title, "description": row.description, "status": row.status,
         "priority": row.priority, "assigned_to": row.assigned_to,
-        "due_at": row.due_at.isoformat() if row.due_at else None,
+        "due_at": (row.due_at.replace(tzinfo=timezone.utc) if row.due_at and row.due_at.tzinfo is None else row.due_at).isoformat() if row.due_at else None,
         "created_by": row.created_by, "updated_by": row.updated_by,
         "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
     }}
