@@ -572,24 +572,33 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
       "evidence_available": true,
       "evidence_ids": [
        "E1"
       ],
       "explanation": "The source record describes a successful login in a new or unfamiliar context. This is an investigation lead, not proof of account compromise.",
+      "false_positive_notes": [
+       "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
+      ],
       "finding_id": "F-001",
       "limitations": [
        "A novel login context is not proof of account compromise."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-001",
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Unfamiliar successful login"
      },
      {
@@ -597,25 +606,34 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Correlates a session event with a preceding authentication event for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "E1",
        "E2"
       ],
       "explanation": "A session record follows an authentication event for the same account or an unspecified account. Confirm session provenance before taking action.",
+      "false_positive_notes": [
+       "Normal application sessions and token refresh activity commonly follow authentication."
+      ],
       "finding_id": "F-002",
       "limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
       "logic_type": "temporal_correlation",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-003",
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Follow-on identity session"
      },
      {
@@ -623,24 +641,33 @@
        "T1566"
       ],
       "confidence": "low",
+      "description": "Flags message wording that contains social-engineering indicators.",
       "evidence_available": true,
       "evidence_ids": [
        "E3"
       ],
       "explanation": "The message summary includes urgency, lookalike-domain, or credential-request language. Verify sender and destination independently; wording alone is not proof of phishing.",
+      "false_positive_notes": [
+       "Security-awareness examples, legitimate urgent notices, and quoted messages may contain similar wording."
+      ],
       "finding_id": "F-003",
       "limitations": [
        "Message wording alone does not establish phishing or user interaction."
       ],
       "logic_type": "keyword_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-PHISH-001",
       "rule_limitations": [
        "Message wording alone does not establish phishing or user interaction."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Social-engineering indicators"
      },
      {
@@ -648,24 +675,33 @@
        "T1114.003"
       ],
       "confidence": "medium",
+      "description": "Flags a mailbox forwarding or rule-change event for authorization review.",
       "evidence_available": true,
       "evidence_ids": [
        "E4"
       ],
       "explanation": "The supplied record describes a mailbox forwarding or rule change. Verify the rule owner, destination, and authorization independently.",
+      "false_positive_notes": [
+       "Approved mailbox delegation, migrations, and user-configured forwarding can be legitimate."
+      ],
       "finding_id": "F-004",
       "limitations": [
        "The rule or forwarding destination must be independently checked for authorization."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-MAIL-001",
       "rule_limitations": [
        "The rule or forwarding destination must be independently checked for authorization."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Mailbox forwarding or rule change"
      },
      {
@@ -673,24 +709,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "E5"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-005",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -698,24 +743,33 @@
        "T1059"
       ],
       "confidence": "medium",
+      "description": "Flags a process parent-child relationship that warrants endpoint corroboration.",
       "evidence_available": true,
       "evidence_ids": [
        "E6"
       ],
       "explanation": "The source records a script-capable process with a potentially unusual parent or rule match. Correlate with endpoint telemetry before inferring intent.",
+      "false_positive_notes": [
+       "Software updaters, shell wrappers, management agents, and automation can create unusual ancestry."
+      ],
       "finding_id": "F-006",
       "limitations": [
        "Parent/child process context needs endpoint corroboration; suspicious ancestry can be legitimate."
       ],
       "logic_type": "process_relationship_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-ENDPOINT-002",
       "rule_limitations": [
        "Parent/child process context needs endpoint corroboration; suspicious ancestry can be legitimate."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Unusual process ancestry"
      },
      {
@@ -723,48 +777,66 @@
        "T1204.002"
       ],
       "confidence": "low",
+      "description": "Flags endpoint activity summaries containing potentially suspicious execution indicators.",
       "evidence_available": true,
       "evidence_ids": [
        "E7"
       ],
       "explanation": "The supplied summary describes a potentially suspicious process or attachment path. This workflow does not inspect the actual process or file.",
+      "false_positive_notes": [
+       "Administrative scripts, software installers, and developer tooling may resemble suspicious activity."
+      ],
       "finding_id": "F-007",
       "limitations": [
        "FIRSTLIGHT has not inspected the underlying file or process in this rule."
       ],
       "logic_type": "keyword_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-ENDPOINT-001",
       "rule_limitations": [
        "FIRSTLIGHT has not inspected the underlying file or process in this rule."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Potentially suspicious endpoint activity"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Flags network activity summaries with indicators that merit destination and process review.",
       "evidence_available": true,
       "evidence_ids": [
        "E6",
        "E8"
       ],
       "explanation": "The record contains a suspicious-destination signal. Any link to earlier process activity is temporal correlation, not proof of causation; verify destination context independently.",
+      "false_positive_notes": [
+       "Shared hosting, CDNs, security scanners, and newly provisioned services can appear unusual."
+      ],
       "finding_id": "F-008",
       "limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
       "logic_type": "network_indicator_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-NETWORK-001",
       "rule_limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Potentially suspicious network activity"
      },
      {
@@ -772,24 +844,33 @@
        "T1074"
       ],
       "confidence": "low",
+      "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
       "evidence_available": true,
       "evidence_ids": [
        "E9"
       ],
       "explanation": "A file or archive-like artifact may indicate staging. The artifact alone does not establish its contents, purpose, or transfer.",
+      "false_positive_notes": [
+       "Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns."
+      ],
       "finding_id": "F-009",
       "limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
       "logic_type": "file_path_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-DISCOVERY-001",
       "rule_limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Possible data staging"
      },
      {
@@ -797,24 +878,33 @@
        "T1074"
       ],
       "confidence": "low",
+      "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
       "evidence_available": true,
       "evidence_ids": [
        "E10"
       ],
       "explanation": "A file or archive-like artifact may indicate staging. The artifact alone does not establish its contents, purpose, or transfer.",
+      "false_positive_notes": [
+       "Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns."
+      ],
       "finding_id": "F-010",
       "limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
       "logic_type": "file_path_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-DISCOVERY-001",
       "rule_limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Possible data staging"
      },
      {
@@ -822,48 +912,66 @@
        "T1059"
       ],
       "confidence": "medium",
+      "description": "Flags a process parent-child relationship that warrants endpoint corroboration.",
       "evidence_available": true,
       "evidence_ids": [
        "E11"
       ],
       "explanation": "The source records a script-capable process with a potentially unusual parent or rule match. Correlate with endpoint telemetry before inferring intent.",
+      "false_positive_notes": [
+       "Software updaters, shell wrappers, management agents, and automation can create unusual ancestry."
+      ],
       "finding_id": "F-011",
       "limitations": [
        "Parent/child process context needs endpoint corroboration; suspicious ancestry can be legitimate."
       ],
       "logic_type": "process_relationship_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-ENDPOINT-002",
       "rule_limitations": [
        "Parent/child process context needs endpoint corroboration; suspicious ancestry can be legitimate."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Unusual process ancestry"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Flags network activity summaries with indicators that merit destination and process review.",
       "evidence_available": true,
       "evidence_ids": [
        "E11",
        "E12"
       ],
       "explanation": "The record contains a suspicious-destination signal. Any link to earlier process activity is temporal correlation, not proof of causation; verify destination context independently.",
+      "false_positive_notes": [
+       "Shared hosting, CDNs, security scanners, and newly provisioned services can appear unusual."
+      ],
       "finding_id": "F-012",
       "limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
       "logic_type": "network_indicator_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-NETWORK-001",
       "rule_limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Potentially suspicious network activity"
      }
     ],
@@ -1913,47 +2021,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W0"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-001",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "low",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W1"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 7. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-002",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 7,
+      "source_severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -1961,47 +2089,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W1"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-003",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "low",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W2"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 9. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-004",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 9,
+      "source_severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2009,47 +2157,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W2"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-005",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W3"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 10. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-006",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 10,
+      "source_severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2057,47 +2225,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W3"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-007",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W4"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 11. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-008",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 11,
+      "source_severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2105,47 +2293,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W4"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-009",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W5"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 12. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-010",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "critical",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 12,
+      "source_severity": "critical",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2153,47 +2361,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W5"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-011",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W6"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 16. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-012",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "critical",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 16,
+      "source_severity": "critical",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2201,24 +2429,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W6"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-013",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -2226,47 +2463,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W7"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-014",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W8"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 12. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-015",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "critical",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 12,
+      "source_severity": "critical",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2274,47 +2531,67 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W8"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-016",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
       "attack_techniques": [],
       "confidence": "low",
+      "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
       "evidence_available": true,
       "evidence_ids": [
        "W9"
       ],
       "explanation": "The Wazuh Indexer record carries source rule level 8. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
+      "false_positive_notes": [
+       "The source alert may be noisy, misconfigured, or generated by benign activity."
+      ],
       "finding_id": "F-017",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
       "logic_type": "source_severity_context",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-WAZUH-001",
       "rule_limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
+      "source_rule_level": 8,
+      "source_severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Wazuh source detection alert"
      },
      {
@@ -2322,24 +2599,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W9"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-018",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -2347,24 +2633,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W10"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-019",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -2372,24 +2667,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W11"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-020",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -2397,24 +2701,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W12"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-021",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -2422,24 +2735,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W13"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-022",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      },
      {
@@ -2447,24 +2769,33 @@
        "T1098"
       ],
       "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting.",
       "evidence_available": true,
       "evidence_ids": [
        "W14"
       ],
       "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
       "finding_id": "F-023",
       "limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-002",
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Authentication setting changed"
      }
     ],
@@ -3250,24 +3581,33 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
       "evidence_available": true,
       "evidence_ids": [
        "T1"
       ],
       "explanation": "The source record describes a successful login in a new or unfamiliar context. This is an investigation lead, not proof of account compromise.",
+      "false_positive_notes": [
+       "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
+      ],
       "finding_id": "F-001",
       "limitations": [
        "A novel login context is not proof of account compromise."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-001",
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Unfamiliar successful login"
      },
      {
@@ -3275,25 +3615,34 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Correlates a session event with a preceding authentication event for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "T1",
        "T2"
       ],
       "explanation": "A session record follows an authentication event for the same account or an unspecified account. Confirm session provenance before taking action.",
+      "false_positive_notes": [
+       "Normal application sessions and token refresh activity commonly follow authentication."
+      ],
       "finding_id": "F-002",
       "limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
       "logic_type": "temporal_correlation",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-003",
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Follow-on identity session"
      },
      {
@@ -3301,24 +3650,33 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
       "evidence_available": true,
       "evidence_ids": [
        "T4"
       ],
       "explanation": "The source record describes a successful login in a new or unfamiliar context. This is an investigation lead, not proof of account compromise.",
+      "false_positive_notes": [
+       "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
+      ],
       "finding_id": "F-003",
       "limitations": [
        "A novel login context is not proof of account compromise."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-001",
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "high",
+      "rule_version": "1.1.0",
+      "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Unfamiliar successful login"
      },
      {
@@ -3326,72 +3684,99 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Correlates a session event with a preceding authentication event for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "T4",
        "T5"
       ],
       "explanation": "A session record follows an authentication event for the same account or an unspecified account. Confirm session provenance before taking action.",
+      "false_positive_notes": [
+       "Normal application sessions and token refresh activity commonly follow authentication."
+      ],
       "finding_id": "F-004",
       "limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
       "logic_type": "temporal_correlation",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-003",
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Follow-on identity session"
      },
      {
       "attack_techniques": [],
       "confidence": "medium",
+      "description": "Flags network activity summaries with indicators that merit destination and process review.",
       "evidence_available": true,
       "evidence_ids": [
        "T6",
        "T7"
       ],
       "explanation": "The record contains a suspicious-destination signal. Any link to earlier process activity is temporal correlation, not proof of causation; verify destination context independently.",
+      "false_positive_notes": [
+       "Shared hosting, CDNs, security scanners, and newly provisioned services can appear unusual."
+      ],
       "finding_id": "F-005",
       "limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
       "logic_type": "network_indicator_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-NETWORK-001",
       "rule_limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Potentially suspicious network activity"
      },
      {
       "attack_techniques": [],
       "confidence": "low",
+      "description": "Flags network activity summaries with indicators that merit destination and process review.",
       "evidence_available": true,
       "evidence_ids": [
        "T8"
       ],
       "explanation": "The record contains a suspicious-destination signal. Any link to earlier process activity is temporal correlation, not proof of causation; verify destination context independently.",
+      "false_positive_notes": [
+       "Shared hosting, CDNs, security scanners, and newly provisioned services can appear unusual."
+      ],
       "finding_id": "F-006",
       "limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
       "logic_type": "network_indicator_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-NETWORK-001",
       "rule_limitations": [
        "Destination reputation is not independently checked; temporal correlation does not prove causation."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Potentially suspicious network activity"
      },
      {
@@ -3399,25 +3784,34 @@
        "T1078"
       ],
       "confidence": "medium",
+      "description": "Correlates a session event with a preceding authentication event for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "T1",
        "T10"
       ],
       "explanation": "A session record follows an authentication event for the same account or an unspecified account. Confirm session provenance before taking action.",
+      "false_positive_notes": [
+       "Normal application sessions and token refresh activity commonly follow authentication."
+      ],
       "finding_id": "F-007",
       "limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
       "logic_type": "temporal_correlation",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-IDENTITY-003",
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "info",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Follow-on identity session"
      }
     ],
@@ -3623,8 +4017,8 @@
      "integrity_status": "verified",
      "record": {
       "details": {
-       "k～": 1,
        "k😀": 2,
+       "k～": 1,
        "n": null,
        "t": true,
        "é": "ü"
@@ -3821,24 +4215,33 @@
        "T1566"
       ],
       "confidence": "low",
+      "description": "Flags message wording that contains social-engineering indicators.",
       "evidence_available": true,
       "evidence_ids": [
        "U1"
       ],
       "explanation": "The message summary includes urgency, lookalike-domain, or credential-request language. Verify sender and destination independently; wording alone is not proof of phishing.",
+      "false_positive_notes": [
+       "Security-awareness examples, legitimate urgent notices, and quoted messages may contain similar wording."
+      ],
       "finding_id": "F-001",
       "limitations": [
        "Message wording alone does not establish phishing or user interaction."
       ],
       "logic_type": "keyword_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-PHISH-001",
       "rule_limitations": [
        "Message wording alone does not establish phishing or user interaction."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "medium",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Social-engineering indicators"
      },
      {
@@ -3846,24 +4249,33 @@
        "T1074"
       ],
       "confidence": "low",
+      "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
       "evidence_available": true,
       "evidence_ids": [
        "U2"
       ],
       "explanation": "A file or archive-like artifact may indicate staging. The artifact alone does not establish its contents, purpose, or transfer.",
+      "false_positive_notes": [
+       "Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns."
+      ],
       "finding_id": "F-002",
       "limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
       "logic_type": "file_path_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-DISCOVERY-001",
       "rule_limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
-      "severity": "medium",
+      "rule_version": "1.1.0",
+      "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Possible data staging"
      }
     ],
@@ -4357,24 +4769,33 @@
        "T1114.003"
       ],
       "confidence": "medium",
+      "description": "Flags a mailbox forwarding or rule-change event for authorization review.",
       "evidence_available": true,
       "evidence_ids": [
        "E4"
       ],
       "explanation": "The supplied record describes a mailbox forwarding or rule change. Verify the rule owner, destination, and authorization independently.",
+      "false_positive_notes": [
+       "Approved mailbox delegation, migrations, and user-configured forwarding can be legitimate."
+      ],
       "finding_id": "F-001",
       "limitations": [
        "The rule or forwarding destination must be independently checked for authorization."
       ],
       "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
       "rule_id": "FL-MAIL-001",
       "rule_limitations": [
        "The rule or forwarding destination must be independently checked for authorization."
       ],
+      "rule_review_date": "2026-12-03",
       "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
       "severity": "high",
       "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
       "title": "Mailbox forwarding or rule change"
      }
     ],
@@ -5136,157 +5557,263 @@
    "attack_techniques": [
     "T1098"
    ],
+   "description": "Flags a change to an authentication or account-security setting.",
+   "false_positive_notes": [
+    "User-initiated security updates and approved administration are common benign causes."
+   ],
    "limitations": [
     "The event does not establish whether the change was unauthorized."
    ],
    "logic_type": "single_event_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-IDENTITY-002",
    "rule_limitations": [
     "The event does not establish whether the change was unauthorized."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "medium",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Follow-on identity session": {
    "attack_techniques": [
     "T1078"
    ],
+   "description": "Correlates a session event with a preceding authentication event for analyst review.",
+   "false_positive_notes": [
+    "Normal application sessions and token refresh activity commonly follow authentication."
+   ],
    "limitations": [
     "A session following authentication is expected in normal activity; verify account and session provenance."
    ],
    "logic_type": "temporal_correlation",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-IDENTITY-003",
    "rule_limitations": [
     "A session following authentication is expected in normal activity; verify account and session provenance."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "info",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Mailbox forwarding or rule change": {
    "attack_techniques": [
     "T1114.003"
    ],
+   "description": "Flags a mailbox forwarding or rule-change event for authorization review.",
+   "false_positive_notes": [
+    "Approved mailbox delegation, migrations, and user-configured forwarding can be legitimate."
+   ],
    "limitations": [
     "The rule or forwarding destination must be independently checked for authorization."
    ],
    "logic_type": "single_event_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-MAIL-001",
    "rule_limitations": [
     "The rule or forwarding destination must be independently checked for authorization."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "high",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Possible data staging": {
    "attack_techniques": [
     "T1074"
    ],
+   "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
+   "false_positive_notes": [
+    "Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns."
+   ],
    "limitations": [
     "File paths and archive names do not prove collection, staging, or exfiltration."
    ],
    "logic_type": "file_path_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-DISCOVERY-001",
    "rule_limitations": [
     "File paths and archive names do not prove collection, staging, or exfiltration."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "high",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Potentially suspicious endpoint activity": {
    "attack_techniques": [
     "T1204.002"
    ],
+   "description": "Flags endpoint activity summaries containing potentially suspicious execution indicators.",
+   "false_positive_notes": [
+    "Administrative scripts, software installers, and developer tooling may resemble suspicious activity."
+   ],
    "limitations": [
     "FIRSTLIGHT has not inspected the underlying file or process in this rule."
    ],
    "logic_type": "keyword_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-ENDPOINT-001",
    "rule_limitations": [
     "FIRSTLIGHT has not inspected the underlying file or process in this rule."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "medium",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Potentially suspicious network activity": {
    "attack_techniques": [],
+   "description": "Flags network activity summaries with indicators that merit destination and process review.",
+   "false_positive_notes": [
+    "Shared hosting, CDNs, security scanners, and newly provisioned services can appear unusual."
+   ],
    "limitations": [
     "Destination reputation is not independently checked; temporal correlation does not prove causation."
    ],
    "logic_type": "network_indicator_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-NETWORK-001",
    "rule_limitations": [
     "Destination reputation is not independently checked; temporal correlation does not prove causation."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "medium",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Social-engineering indicators": {
    "attack_techniques": [
     "T1566"
    ],
+   "description": "Flags message wording that contains social-engineering indicators.",
+   "false_positive_notes": [
+    "Security-awareness examples, legitimate urgent notices, and quoted messages may contain similar wording."
+   ],
    "limitations": [
     "Message wording alone does not establish phishing or user interaction."
    ],
    "logic_type": "keyword_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-PHISH-001",
    "rule_limitations": [
     "Message wording alone does not establish phishing or user interaction."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "medium",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Unfamiliar successful login": {
    "attack_techniques": [
     "T1078"
    ],
+   "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+   "false_positive_notes": [
+    "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
+   ],
    "limitations": [
     "A novel login context is not proof of account compromise."
    ],
    "logic_type": "single_event_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-IDENTITY-001",
    "rule_limitations": [
     "A novel login context is not proof of account compromise."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "medium",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Unusual process ancestry": {
    "attack_techniques": [
     "T1059"
    ],
+   "description": "Flags a process parent-child relationship that warrants endpoint corroboration.",
+   "false_positive_notes": [
+    "Software updaters, shell wrappers, management agents, and automation can create unusual ancestry."
+   ],
    "limitations": [
     "Parent/child process context needs endpoint corroboration; suspicious ancestry can be legitimate."
    ],
    "logic_type": "process_relationship_heuristic",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-ENDPOINT-002",
    "rule_limitations": [
     "Parent/child process context needs endpoint corroboration; suspicious ancestry can be legitimate."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "high",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "Wazuh source detection alert": {
    "attack_techniques": [],
+   "description": "Preserves the severity context of a source-native Wazuh alert for analyst triage.",
+   "false_positive_notes": [
+    "The source alert may be noisy, misconfigured, or generated by benign activity."
+   ],
    "limitations": [
     "Preserves Wazuh rule severity context; does not independently validate the source detection."
    ],
    "logic_type": "source_severity_context",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-WAZUH-001",
    "rule_limitations": [
     "Preserves Wazuh rule severity context; does not independently validate the source detection."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "severity": "info",
+   "test_fixture_refs": [
+    "tests/test_firstlight_rules.py"
+   ]
   },
   "__unmapped__": {
    "attack_techniques": [],
+   "false_positive_notes": [
+    "Unmapped findings require analyst review; no precision claim is available."
+   ],
    "logic_type": "unmapped",
+   "rule_author": "SATARK maintainers",
    "rule_id": "FL-UNMAPPED-000",
    "rule_limitations": [
     "No versioned rule metadata is registered for this finding."
    ],
+   "rule_review_date": "2026-12-03",
    "rule_source": "FIRSTLIGHT",
-   "rule_version": "1.0.0"
+   "rule_version": "1.1.0",
+   "test_fixture_refs": []
   }
  }
 }
