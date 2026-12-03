@@ -237,6 +237,16 @@ async function inspectViewport(viewport, label) {
       `${label}: skip link should be the first keyboard focus target on ${route.path}`);
     const bodyText = await page.locator('body').innerText();
     assert.match(bodyText, route.heading, `${label}: expected route content missing at ${route.path}`);
+    if (route.path === '/investigate' && viewport.width <= 920) {
+      const toggle = page.getByRole('button', { name: /open navigation menu/i });
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true', `${label}: mobile navigation should open`);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false', `${label}: Escape should close mobile navigation`);
+      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('mobile-nav-toggle')), true,
+        `${label}: Escape should return keyboard focus to the mobile navigation toggle`);
+    }
     if (route.path === '/firstlight') {
       assert.match(bodyText, /Configuration is not proof of operation\./,
         `${label}: FIRSTLIGHT must distinguish configured integrations from verified operation`);
@@ -763,6 +773,7 @@ async function inspectViewport(viewport, label) {
 
 try {
   await inspectViewport({ width: 1440, height: 900 }, 'desktop');
+  await inspectViewport({ width: 768, height: 1024 }, 'tablet');
   await inspectViewport({ width: 390, height: 844 }, 'mobile');
   await inspectViewport({ width: 320, height: 720 }, 'small-mobile');
 
@@ -900,7 +911,7 @@ try {
   console.log('Local analysis smoke test: passed without API keys.');
 
   assert.deepEqual(failures, [], failures.join('\n'));
-  console.log('SATARK web browser smoke tests passed at desktop and mobile viewports.');
+  console.log('SATARK web browser smoke tests passed at desktop, tablet and mobile viewports.');
 } finally {
   await browser.close();
 }
