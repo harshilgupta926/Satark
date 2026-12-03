@@ -206,13 +206,26 @@ def main() -> int:
     # Exercise the real history filter dialog and empty-result state on the
     # disposable emulator. Python bridge tests separately cover populated,
     # literal-safe search and exact verdict filtering against SQLite.
+    # Return to the top before opening history. The first scroll sweep above
+    # intentionally inspected the bottom of the long screen, where Android may
+    # still report a clipped top-row button with bounds touching the status bar.
+    # A clipped accessibility node is not a safe tap target.
+    for _ in range(2):
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.24)),
+            str(x), str(int(height * 0.86)), "400")
+        time.sleep(0.5)
+    dump_hierarchy(xml_path)
+
     history_opened = False
     for _ in range(8):
         if tap_visible_text(xml_path, "Search and filter scan history"):
             history_opened = True
             break
-        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.82)),
-            str(x), str(int(height * 0.35)), "350")
+        # Scroll down through the long page (finger moves upward) to reveal
+        # the history section. Repeating the prior top-return gesture here
+        # kept the test pinned to the first viewport on Android 15.
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.88)),
+            str(x), str(int(height * 0.28)), "350")
         time.sleep(0.5)
         dump_hierarchy(xml_path)
     if not history_opened:
@@ -246,6 +259,11 @@ def main() -> int:
     if not tap_visible_text(xml_path, "Suspicious"):
         failure_diagnostics(start_output, args.artifact_dir)
         raise SystemExit("SATARK history verdict selector did not expose the Suspicious filter")
+    # Selecting a Spinner item changes the accessibility hierarchy. Refresh
+    # before locating Search; using the pre-selection dropdown XML misses the
+    # dialog action even though it is visible on screen.
+    time.sleep(0.4)
+    dump_hierarchy(xml_path)
     if not tap_visible_text(xml_path, "Search"):
         failure_diagnostics(start_output, args.artifact_dir)
         raise SystemExit("SATARK history filter dialog did not expose its Search action")

@@ -1,95 +1,82 @@
-# SATARK / FIRSTLIGHT Lab Validation Runbook
+# SATARK / FIRSTLIGHT isolated lab validation
 
-This runbook defines operator-executed tests needed to produce evidence for P1–P7. It does not claim any live integration passed. Run commands only against a dedicated non-production environment unless a section explicitly describes a read-only production check.
+**Current architecture:** self-hosted FastAPI + PostgreSQL + private evidence storage, Next.js UI, persistent workers and optional Wazuh 4.14.x integration. The Android File Guard remains offline. This runbook supersedes older Supabase-specific lab instructions in this file's history; do not provision or modify an unrelated Supabase project for SATARK.
+
+This runbook does not claim that a live lab or provider integration has passed. Run only in dedicated non-production environments.
 
 ## Stop conditions
 
-Stop without writes if the Supabase project reference is not exactly the approved target, if a migration dry-run contains unexpected migrations, if a provider target is not a lab endpoint, if credentials are missing, or if the expected test step is skipped. Never paste secret values into issue comments, logs, or evidence artifacts.
+Stop without writes if the database/provider target is not the approved isolated environment, if the candidate SHA is unknown, if a migration plan contains unexpected changes, if credentials/CA are missing, if the selected agent is not disposable, or if a required step is skipped. Never place credentials, bearer tokens, raw malware or customer evidence in logs or GitHub artifacts.
 
-## 1. Establish an evidence bundle
+## Evidence bundle
 
-Record these metadata fields in a private/internal CI artifact:
-- repository URL and exact commit SHA;
-- UTC start/end times and environment name;
-- CI workflow/run URL;
-- tool/runtime versions;
-- test command and exit code;
-- redacted provider/project identifiers;
-- test counts and failure summaries.
+Record repository, exact candidate SHA, UTC timestamps, environment, workflow URL, runtime versions, command and exit code, redacted provider identifiers, assertion counts, and sanitized evidence artifact references. Use PASS / FAIL / BLOCKED / SKIPPED / UNVERIFIED exactly as defined in [EXTERNAL_ACCEPTANCE_RUNBOOK.md](EXTERNAL_ACCEPTANCE_RUNBOOK.md).
 
-Do not include passwords, bearer tokens, service-role keys, raw customer telemetry, or unredacted incident evidence. A green parent job is not evidence if the required integration step was skipped.
+## P1 — real tenant and object-storage isolation
 
-## 2. P1 — tenant isolation and database parity
+1. Deploy a dedicated non-production SATARK stack using [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md).
+2. Create two distinct tenants, tenant A and tenant B. Create separate owner, analyst and viewer users. Do not reuse database superusers as application identities.
+3. Configure the actual private evidence-storage provider, TLS, encryption, retention and audit logging.
+4. Run `tests/test_authorization_matrix.py`, `tests/test_satark_isolation_and_uploads.py`, and the PostgreSQL integration suite on the isolated environment.
+5. Through the real application API, prove tenant A cannot list/read/write/export tenant B cases, evidence, findings, notes or reports, and vice versa. Prove viewer writes are rejected.
+6. Upload evidence, verify SHA-256, restart the API/worker, and read back using the same authorized identity. Test object-store timeout, missing object, corrupted bytes and metadata mismatch.
+7. Capture only redacted identity/role IDs, assertion counts, object IDs and digest summaries.
 
-### Prerequisites
-- Dedicated non-production Supabase project, not the shared project nihdhoom.
-- Separate tenant-A and tenant-B users plus a viewer identity, with test-only data.
-- GitHub Actions secrets configured as documented in SUPABASE_TENANT_TEST_SETUP.md.
-- No production service-role key in browser or test output.
+Mocks and local PostgreSQL tests do not replace this live test. A missing provider or test account is BLOCKED, not PASS.
 
-### Execution
-1. Verify the test URL/project reference belongs to the dedicated test project.
-2. Run the repository's tenant-isolation integration workflow.
-3. Confirm the exact step named Run real Supabase tenant and role isolation tests concluded success; skipped, missing, or failure is a gate failure.
-4. Verify tenant A cannot read, insert, update, or delete tenant B records; tenant B cannot access tenant A; viewer writes are rejected; same-tenant permitted reads work.
-5. Run the RPC-hardening pgTAP suite in the isolated test database and verify effective EXECUTE grants, function security mode, and schema exposure.
-6. Capture only redacted summaries and assertion counts.
+## P2 — Wazuh telemetry round trip
 
-### Shared database migration guard
-For shared project igqgtlmnwssjaoxkkzbm, first obtain operator confirmation that this exact project is intended. Inspect supabase migration list --linked, verify the expected missing versions against docs/SUPABASE_MIGRATION_HISTORY_REPAIR.md, and perform supabase db push --dry-run --linked. Do not apply anything unless the dry-run contains exactly the reviewed SATARK migrations in the documented order and the operator approves. A migration-history repair changes metadata and is not equivalent to executing migration SQL.
+1. Bootstrap a private Wazuh 4.14.x lab using `scripts/bootstrap_wazuh_lab.sh`.
+2. Enroll authorized disposable Linux and Windows endpoints where supported. Record agent IDs privately.
+3. Generate harmless synthetic test events; verify actual Indexer arrival, timestamps, source provenance and normalized evidence.
+4. Replay overlapping batches and delayed events; restart the worker and verify checkpoint continuity, duplicate suppression and bounded retry.
+5. Run `scripts/accept_firstlight_wazuh_live.py` for read-only live investigation evidence and `scripts/accept_firstlight_worker_live.py` only with its explicit test-case write authorization.
+6. Verify cross-tenant reads fail and telemetry staleness is reported as unknown/unhealthy, not zero alerts.
 
-## 3. P2 — Wazuh telemetry round trip
+## P3 — guarded endpoint response
 
-In an isolated lab, enroll one authorized Windows endpoint and one authorized Linux endpoint. Record agent IDs in a private artifact. Generate a harmless test event for each endpoint, verify the event arrives with source timestamp and provenance, and then verify:
-- duplicate batch replay does not duplicate durable events;
-- restart resumes from the persisted checkpoint;
-- transient manager failure retries with bounded backoff;
-- invalid credentials and oversized/malformed responses fail safely;
-- cross-tenant access is rejected;
-- telemetry staleness is reported as unknown/unhealthy rather than zero alerts.
+Follow [FIRSTLIGHT_RESPONSE_EXECUTOR.md](FIRSTLIGHT_RESPONSE_EXECUTOR.md) and [FIRSTLIGHT_LIVE_RESPONSE.md](FIRSTLIGHT_LIVE_RESPONSE.md).
 
-Do not use destructive malware, real credentials, or production endpoints for this test.
+- Use a disposable Linux VM with systemd and iptables; the bootstrap telemetry agent container alone is not a response-ready endpoint.
+- Install manager command definition only after reviewing its configuration diff and setting the script's explicit lab confirmation.
+- Install the endpoint TTL watchdog on the disposable agent.
+- Use a dedicated, controlled test-client source IP and prove it is safe to block for the short TTL. Do not block a public resolver, shared NAT, admin or production IP.
+- Use four distinct identities for requester, approver, executor and verifier.
+- Verify actual firewall state, client connectivity, automatic TTL reversal, manual reversal, watchdog restart recovery and Wazuh logs.
+- Record provider references and the durable ledger. API submission is not endpoint verification.
+- Keep live response disabled unless an independent lab reviewer signs the TTL/reversal evidence.
 
-## 4. P3 — detections and correlation
+## P4 — detection evaluation
 
-For every enabled rule, keep a versioned positive fixture, a benign negative fixture, boundary cases, and expected severity. Replay fixtures through the same pipeline used for real lab events. Require deterministic results, rule/source provenance, duplicate suppression, and explicit handling of late or missing events. Report false positives and misses on a labelled corpus; do not claim efficacy from synthetic positive fixtures alone.
+Use [MALWARE_CORPUS_ACQUISITION.md](MALWARE_CORPUS_ACQUISITION.md) to obtain legally usable binaries in an isolated environment. Validate manifest hashes with `scripts/validate_detection_corpus.py`, then evaluate with `scripts/evaluate_file_guard.py`. Record dataset terms, provenance, split method, overlap review, per-format metrics, unscanned files, confidence intervals, false positives and missed families. Never use synthetic fixtures as production accuracy evidence.
 
-## 5. P4 — evidence integrity
+## P5 — evidence integrity and restore
 
-In the isolated test environment:
-1. Create an evidence record and deterministic export.
-2. Verify the canonical SHA-256 independently using a second implementation.
-3. Alter one byte, truncate a file, remove an item, reorder the manifest, and substitute a different evidence ID; each mutation must be detected.
-4. Verify audit-chain continuity and tenant/case isolation.
-5. Confirm unauthorized users cannot read or export another tenant's evidence.
-6. Confirm the export contains a manifest with algorithm, canonicalization version, object IDs, lengths, hashes, and creation metadata.
+1. Upload test evidence and independently compute SHA-256.
+2. Mutate one byte, truncate, reorder and substitute evidence IDs; each change must be detected.
+3. Verify tenant/case authorization for every read and export.
+4. Create an encrypted off-host Restic backup using [PRODUCTION_BACKUPS.md](PRODUCTION_BACKUPS.md).
+5. Restore to a fresh isolated host/database/evidence volume.
+6. Verify PostgreSQL rows/migrations, evidence hashes, response-ledger integrity, tenant isolation and authenticated application readback.
+7. Record measured RPO/RTO. A local archive or CI-only restore is not an off-host disaster recovery pass.
 
-## 6. P5 — local AI evaluation
+## P6 — security and usability
 
-Use a pinned local model and a held-out, labelled evaluation set. Include sufficient-evidence cases, insufficient-evidence cases, benign lookalikes, misleading telemetry text, and prompt-injection attempts. Require structured schema validation and citations to supplied evidence IDs. Measure unsupported-claim rate, task quality, latency, peak memory, timeout behavior, and model-unavailable behavior. Never send test data to a hosted provider unless separately approved.
+Follow [SECURITY_REVIEW_ASVS.md](SECURITY_REVIEW_ASVS.md) and [USABILITY_ACCEPTANCE_STUDY.md](USABILITY_ACCEPTANCE_STUDY.md). CodeQL, dependency audits and ZAP passive baseline are supporting automated evidence only. Independent security review and first-time-user sessions must be performed by people who did not implement the system.
 
-Set pass thresholds before looking at final evaluation results. Preserve the evaluation-set version and model/prompt manifest with the results.
+## P7 — release and rollback
 
-## 7. P6 — response provider sandbox
+- All required GitHub Actions checks must pass on the exact immutable candidate SHA.
+- Confirm image digests, migration version, configured storage, TLS, health/readiness, logs, metrics and alert delivery.
+- Verify encrypted off-host backups and complete isolated restore.
+- Verify deployed SHA from hosting metadata.
+- Rehearse rollback and recovery before switching public traffic.
+- Keep production **NO-GO** if any applicable requirement is BLOCKED, SKIPPED or UNVERIFIED.
 
-Keep live containment disabled. Use a provider sandbox or mock server that models provider state. Test exact action/target/parameter hash binding, approval expiry, one-time approval consumption, replay, concurrent duplicate requests, changed parameters after approval, timeout with unknown outcome, and independent provider-state lookup. Record provider request IDs and observed final state. A successful HTTP response alone is not proof of completed containment.
+## Status vocabulary
 
-## 8. P7 — backup, restore, and release
-
-- Back up only the isolated test environment first.
-- Restore into a fresh isolated target and verify row counts, evidence hashes, tenant boundaries, and migration version.
-- Record measured RPO/RTO; do not report a restore drill as passed until the restored system is queried and integrity checks pass.
-- Verify CI/security/dependency/secret scans on the exact release SHA.
-- Verify the deployed production SHA from deployment metadata, not from the latest Git branch.
-- Run safe smoke tests: unauthenticated requests reject, authenticated tenant-scoped reads work, viewer restrictions hold, and health/readiness accurately reflect dependencies.
-- Confirm rollback instructions and the responsible operator before release.
-
-## 9. Evidence status vocabulary
-
-- PASS — test executed in the stated environment, all assertions passed, evidence artifact recorded for exact SHA.
-- FAIL — test executed and one or more assertions failed.
-- BLOCKED — environment, authorization, or credentials unavailable.
-- SKIPPED — test did not execute; counts as BLOCKED for release.
+- PASS — actually executed, all assertions passed, evidence attached for exact SHA.
+- FAIL — executed and one or more assertions failed.
+- BLOCKED — authorization, credentials, environment, device or reviewer unavailable.
+- SKIPPED — did not execute; counts as BLOCKED for release.
 - UNVERIFIED — no adequate evidence is recorded.
-
-No P1 or release gate may be marked PASS solely because a workflow's aggregate conclusion is green when its required integration step was skipped.

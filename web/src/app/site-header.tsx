@@ -8,13 +8,10 @@ import { getActiveTenant, getSession } from '../lib/satark-auth';
 import { useLocalMode } from './local-workspace-panel';
 
 const links = [
-  { href: '/investigate', label: 'Investigate' },
-  { href: '/tools', label: 'Tools' },
-  { href: '/firstlight', label: 'FIRSTLIGHT' },
+  { href: '/investigate', label: 'Protect' },
+  { href: '/firstlight', label: 'Command' },
   { href: '/learn', label: 'Academy' },
-  { href: '/cases', label: 'Cases' },
-  { href: '/reports', label: 'Reports' },
-  { href: '/native-sensor', label: 'Endpoint sensor' },
+  { href: '/native-sensor', label: 'Sensor' },
 ];
 
 export default function SiteHeader() {
@@ -24,6 +21,7 @@ export default function SiteHeader() {
   const localMode = useLocalMode();
   const [tilting, setTilting] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   // Keep compact navigation predictable across route and keyboard navigation.
@@ -31,7 +29,10 @@ export default function SiteHeader() {
   useEffect(() => {
     if (!mobileOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileOpen(false);
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        mobileToggleRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
@@ -63,7 +64,7 @@ export default function SiteHeader() {
     }, reduce ? 0 : 420);
   }
   // Tool-detail routes belong to the Tools section even though each has its own URL.
-  const toolDetailRoutes = new Set(['/url', '/image-review', '/qr', '/pdf-review', '/media-review']);
+  const toolDetailRoutes = new Set(['/tools', '/url', '/image-review', '/qr', '/pdf-review', '/media-review']);
   // The Scam Challenge and Classroom pages belong to the Academy section.
   const learningRoutes = new Set(['/challenge', '/classroom']);
 
@@ -75,7 +76,7 @@ export default function SiteHeader() {
           <span className={'brand-mark' + (tilting ? ' is-tilting' : '')} aria-hidden="true">S</span>
           <span>SATARK<span className="brand-period">.</span></span>
         </Link>
-        <button type="button" className="mobile-nav-toggle"
+        <button ref={mobileToggleRef} type="button" className="mobile-nav-toggle"
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={mobileOpen} aria-controls="primary-navigation"
           onClick={() => setMobileOpen(open => !open)}>
@@ -86,7 +87,8 @@ export default function SiteHeader() {
           {links.map(link => {
             const active = pathname === link.href
               || (link.href === '/firstlight' && pathname.startsWith('/firstlight/'))
-              || (link.href === '/tools' && toolDetailRoutes.has(pathname))
+              || (link.href === '/investigate' && toolDetailRoutes.has(pathname))
+              || (link.href === '/firstlight' && (pathname === '/cases' || pathname === '/reports'))
               || (link.href === '/learn' && learningRoutes.has(pathname));
             return (
               <Link key={link.href} href={link.href} className={active ? 'active' : undefined}

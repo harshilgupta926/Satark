@@ -9,6 +9,7 @@ if (isolatedDistDir && !/^\.next-[a-z0-9_-]{1,48}$/i.test(isolatedDistDir)) {
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  poweredByHeader: false,
   ...(isolatedDistDir ? { distDir: isolatedDistDir } : {}),
   async headers() {
     return [

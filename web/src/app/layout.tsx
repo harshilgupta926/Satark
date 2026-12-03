@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from 'next';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
+import '@fontsource/press-start-2p/400.css';
+import '@fontsource/vt323/400.css';
 import './globals.css';
 import './design-system.css';
 import './arcade-refresh.css';
+import './satark-redesign.css';
+import './satark-arcade-finish.css';
 import RouteExperience from './route-experience';
+import ArcadeAtmosphere from '../components/arcade-atmosphere';
 import SiteFooter from './site-footer';
 import { LocalModeNotice } from './local-workspace-panel';
 
@@ -13,12 +18,12 @@ export const metadata: Metadata = {
   description: 'Investigate suspicious digital content with evidence-backed security checks.',
 };
 
-export const viewport: Viewport = { themeColor: '#080b12', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#090714', colorScheme: 'dark' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={GeistSans.variable + ' ' + GeistMono.variable}>
-      <body><RouteExperience /><LocalModeNotice />{children}<SiteFooter /></body>
+      <body><ArcadeAtmosphere /><RouteExperience /><LocalModeNotice />{children}<SiteFooter /></body>
     </html>
   );
 }

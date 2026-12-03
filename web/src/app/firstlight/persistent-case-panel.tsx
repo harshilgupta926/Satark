@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import LiveResponsePanel from './live-response-panel';
+import CaseTaskBoard from './case-task-board';
+import { filterCases } from '../../lib/case-search.mjs';
 import { useLocalMode } from '../local-workspace-panel';
 import {
   authenticatedFetch, createCase, getActiveTenant, getSession, listCases, listMyTenants, setActiveTenant,
@@ -32,6 +34,7 @@ export default function PersistentCasePanel({
   const [session, setSession] = useState<SatarkSession | null>(null);
   const [tenant, setTenant] = useState<SatarkTenant | null>(null);
   const [cases, setCases] = useState<CaseRow[]>([]);
+  const [caseQuery, setCaseQuery] = useState('');
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [uploadedId, setUploadedId] = useState('');
@@ -537,6 +540,8 @@ export default function PersistentCasePanel({
     finally { setBusy(false); }
   }
 
+  const visibleCases = filterCases(cases, caseQuery);
+
   return <section className="persistent-case-panel panel" aria-labelledby="persistent-case-heading">
     <div className="panel-heading"><div><div className="panel-kicker">{localMode.active ? 'Case workspace' : 'Persistent case workspace'}</div><h2 id="persistent-case-heading">{localMode.active ? 'Save this case on your device' : 'Save beyond this browser session'}</h2></div><span className={session ? 'safe-chip' : 'review-chip'}>{localMode.active ? 'This device' : session ? 'Authenticated' : 'Local mode'}</span></div>
     {!session ? <p className="empty-state">Sign in to create saved cases, upload original evidence, and use guarded response controls. <Link href="/login">Sign in or create a workspace</Link>.</p> : !tenant ? <p className="empty-state">This account has no workspace membership. <Link href="/login">Create a workspace</Link> to begin.</p> : <>
@@ -580,6 +585,7 @@ export default function PersistentCasePanel({
           </select>
           <button className="btn btn-secondary" type="button" disabled={busy || !['owner','responder'].includes(tenant.role)} onClick={()=>void assignCase()}>Save assignment</button>
         </div>
+        <CaseTaskBoard tenantId={tenant.id} caseId={currentCaseId} role={tenant.role} members={members} localOnly={localMode.active} />
         <LiveResponsePanel tenantId={tenant.id} caseId={currentCaseId} userId={session.user.id} role={tenant.role} />
         <div className="private-upload" aria-labelledby="original-evidence-heading">
           <strong id="original-evidence-heading">Original evidence files</strong>
@@ -600,7 +606,7 @@ export default function PersistentCasePanel({
           <p className="hint">Notes cannot be edited or deleted through the application. Their digest and author are recorded in the tenant audit chain.</p>
         </div>
       </>}
-      <div className="saved-cases"><strong>Saved cases</strong>{tenant && !['owner','responder'].includes(tenant.role.toLowerCase()) && <p className="hint">Only workspace owners and responders can change case status.</p>}{cases.length ? cases.map(item=><div className="saved-case-row" key={item.id}><button type="button" className="workspace-choice" disabled={busy} onClick={()=>void loadSavedCase(item)}><span><strong>{item.title}</strong><small>{item.status} · {item.severity} · updated {new Date(item.updated_at).toLocaleString()}</small></span><span aria-hidden="true">→</span></button><label className="sr-only" htmlFor={'status-'+item.id}>Update status for {item.title}</label><select id={'status-'+item.id} value={item.status} disabled={busy || !tenant || !['owner','responder'].includes(tenant.role.toLowerCase())} onChange={e=>void updateCaseStatus(item,e.target.value)}><option value="open">Open</option><option value="contained">Contained</option><option value="resolved">Resolved</option><option value="archived">Archived</option></select></div>) : <p className="empty-state">No saved cases yet. Load or import evidence and save the incident.</p>}</div>
+      <div className="saved-cases"><strong>Saved cases</strong><label className="field-label" htmlFor="saved-case-search">Search cases by title, ID, status, severity or assignee</label><input id="saved-case-search" type="search" maxLength={120} value={caseQuery} onChange={e=>setCaseQuery(e.target.value)} placeholder="Search this workspace’s cases" />{tenant && !['owner','responder'].includes(tenant.role.toLowerCase()) && <p className="hint">Only workspace owners and responders can change case status.</p>}{visibleCases.length ? visibleCases.map(item=><div className="saved-case-row" key={item.id}><button type="button" className="workspace-choice" disabled={busy} onClick={()=>void loadSavedCase(item)}><span><strong>{item.title}</strong><small>{item.status} · {item.severity} · updated {new Date(item.updated_at).toLocaleString()}</small></span><span aria-hidden="true">→</span></button><label className="sr-only" htmlFor={'status-'+item.id}>Update status for {item.title}</label><select id={'status-'+item.id} value={item.status} disabled={busy || !tenant || !['owner','responder'].includes(tenant.role.toLowerCase())} onChange={e=>void updateCaseStatus(item,e.target.value)}><option value="open">Open</option><option value="contained">Contained</option><option value="resolved">Resolved</option><option value="archived">Archived</option></select></div>) : <p className="empty-state">{cases.length ? 'No saved cases match this search.' : 'No saved cases yet. Load or import evidence and save the incident.'}</p>}</div>
         <div className="private-upload"><div className="panel-heading"><strong>Evidence intake & audit</strong><button className="mini-btn" type="button" disabled={busy} onClick={()=>void verifyAuditChain()}>Verify audit chain</button></div>{auditVerification && <p className={auditVerification.startsWith('Audit chain valid')?'success-message':'error-message'} role="status">{auditVerification}</p>}<label className="field-label" htmlFor="private-evidence-file">{localMode.active ? 'Attach original evidence' : 'Upload original evidence privately'}</label><input id="private-evidence-file" type="file" onChange={e=>setFile(e.currentTarget.files?.[0] || null)} disabled={busy} /><p className="hint">Maximum 4 MiB. {localMode.active ? 'Your browser hashes the file (SHA-256) and keeps it on this device.' : 'The server hashes uploaded bytes and stores them in private evidence storage.'} A saved case must be selected first.</p><div className="actions"><button className="btn btn-secondary" type="button" disabled={busy || !file || !currentCaseId} onClick={()=>void uploadOriginal()}>{localMode.active ? 'Attach file' : 'Upload private file'}</button></div></div>
     </>}
     {error && <p className="error-message" role="alert">{error}</p>}
