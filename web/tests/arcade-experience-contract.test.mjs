@@ -28,6 +28,6 @@ test('WebGL atmosphere is decorative, reduced-motion aware and pauses hidden tab
   assert.match(layout, /<ArcadeAtmosphere \/>/);
   assert.match(atmosphere, /prefers-reduced-motion: reduce/);
   assert.match(atmosphere, /document\.hidden/);
-  assert.match(atmosphere, /pointer-events/);
+  assert.match(css, /\.arcade-atmosphere[\\s\\S]*?pointer-events:\\s*none/);
   assert.match(atmosphere, /powerPreference: 'low-power'/);
 });
