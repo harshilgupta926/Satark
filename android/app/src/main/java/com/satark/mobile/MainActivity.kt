@@ -147,7 +147,15 @@ class MainActivity : Activity() {
         val foregroundScanAt = prefs.getLong("last_scan_ms", 0L)
         val folderScanAt = prefs.getLong("last_folder_scan_ms", 0L)
         val lastScanAt = maxOf(foregroundScanAt, folderScanAt)
-        if (lastScanAt > 0L) {
+        val folderCancelledAt = prefs.getLong("last_folder_scan_cancelled_ms", 0L)
+        if (folderCancelledAt > lastScanAt) {
+            val cancelledScanned = prefs.getInt("last_folder_scan_cancelled_scanned", 0)
+            val cancelledExamined = prefs.getInt("last_folder_scan_cancelled_examined", 0)
+            val cancelledSkipped = prefs.getInt("last_folder_scan_cancelled_skipped", 0)
+            status.text = "LAST FOLDER SCAN CANCELLED · " + cancelledScanned + " COMPLETED · " +
+                cancelledExamined + " EXAMINED · " + cancelledSkipped +
+                " SKIPPED · PARTIAL RESULTS NOT PUBLISHED · RUN AGAIN TO COMPLETE"
+        } else if (lastScanAt > 0L) {
             val folderWasLatest = folderScanAt >= foregroundScanAt
             val lastCount = if (folderWasLatest) prefs.getInt("last_folder_scan_files", 0)
                 else prefs.getInt("last_scan_files", 0)
