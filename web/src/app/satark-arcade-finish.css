@@ -17,7 +17,7 @@ body::after {
 }
 
 /* A restrained moving sync beam gives the interface a living arcade display. */
-.arcade-atmosphere::after {
+body::before {
   content: "";
   position: absolute;
   inset: -20% 0 auto;
@@ -174,7 +174,7 @@ body::after {
   .sentinel-hero::before { animation-duration: 28s; }
 }
 @media (prefers-reduced-motion: reduce) {
-  body::after, .arcade-atmosphere::after, .topbar::after, .brand-mark::after,
+  body::before, body::after, .topbar::after, .brand-mark::after,
   .sentinel-hero::before { animation: none !important; }
   .brand-mark, .bento-card, .tool-card, .workspace-card, .getting-started-step,
   .pipeline-node, .pipeline-icon, .bento-icon, .incident-nav button,
