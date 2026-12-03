@@ -802,3 +802,118 @@ def test_evidence_bytes_survive_ambiguous_commit_acknowledgement(client, monkeyp
     finally:
         verify_db.close()
 
+
+def test_case_tasks_are_persistent_tenant_scoped_and_audited(client, monkeypatch):
+    monkeypatch.setattr(backend, "PASSWORDS", PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1))
+    owner_id = register(client, "task-owner@example.test")
+    tenant_id = client.post("/api/workspaces", json={"name": "Task Team"}, headers=origin()).json()["id"]
+    case = client.post("/api/cases", json={"tenant_id": tenant_id, "title": "Task-backed incident"}, headers=origin()).json()["case"]
+
+    created = client.post("/api/tasks", json={
+        "tenant_id": tenant_id,
+        "case_id": case["id"],
+        "title": "Collect endpoint logs",
+        "description": "Collect the approved diagnostic bundle.",
+        "priority": "high",
+        "assigned_to": owner_id,
+        "due_at": "2026-12-04T10:30:00Z",
+    }, headers=origin())
+    assert created.status_code == 201, created.text
+    task = created.json()["task"]
+    assert task["status"] == "open"
+    assert task["priority"] == "high"
+    assert task["assigned_to"] == owner_id
+    assert task["due_at"].endswith("+00:00") or task["due_at"].endswith("Z")
+
+    listed = client.get("/api/tasks", params={"tenant_id": tenant_id, "case_id": case["id"]})
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["tasks"]] == [task["id"]]
+
+    updated = client.patch("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "task_id": task["id"],
+        "status": "in_progress", "priority": "urgent",
+    }, headers=origin())
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["task"]["status"] == "in_progress"
+    assert updated.json()["task"]["priority"] == "urgent"
+    assert updated.json()["task"]["updated_by"] == owner_id
+
+    audit_events = client.get("/api/audit/events", params={"tenant_id": tenant_id, "case_id": case["id"]})
+    assert audit_events.status_code == 200
+    event_types = [event["event_type"] for event in audit_events.json()["events"]]
+    assert "case.task.created" in event_types
+    assert "case.task.updated" in event_types
+
+    client.post("/api/auth/logout", headers=origin())
+    register(client, "task-outsider@example.test")
+    assert client.get("/api/tasks", params={"tenant_id": tenant_id, "case_id": case["id"]}).status_code == 403
+    assert client.patch("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "task_id": task["id"], "status": "done",
+    }, headers=origin()).status_code == 403
+
+
+def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
+    monkeypatch.setattr(backend, "PASSWORDS", PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1))
+    register(client, "task-validation-owner@example.test")
+    tenant_id = client.post("/api/workspaces", json={"name": "Task Validation"}, headers=origin()).json()["id"]
+    case = client.post("/api/cases", json={"tenant_id": tenant_id, "title": "Task validation case"}, headers=origin()).json()["case"]
+
+    invalid_priority = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Invalid priority", "priority": "emergency",
+    }, headers=origin())
+    assert invalid_priority.status_code == 400
+
+    naive_due_date = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Naive due date",
+        "due_at": "2026-12-04T10:30:00",
+    }, headers=origin())
+    assert naive_due_date.status_code == 422
+
+    unknown_assignee = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Unknown assignee",
+        "assigned_to": "00000000-0000-4000-8000-000000000000",
+    }, headers=origin())
+    assert unknown_assignee.status_code == 400
+
+    task = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Analyst task",
+    }, headers=origin()).json()["task"]
+
+    client.post("/api/auth/logout", headers=origin())
+    analyst_id = register(client, "task-analyst@example.test")
+    db = backend.SessionLocal()
+    try:
+        db.add(backend.Membership(tenant_id=tenant_id, user_id=analyst_id, role="analyst"))
+        db.commit()
+    finally:
+        db.close()
+
+    update_status = client.patch("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "task_id": task["id"], "status": "done",
+    }, headers=origin())
+    assert update_status.status_code == 200, update_status.text
+
+    denied_assignment = client.patch("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "task_id": task["id"], "assigned_to": analyst_id,
+    }, headers=origin())
+    assert denied_assignment.status_code == 403
+
+    denied_viewer_create = None
+    db = backend.SessionLocal()
+    try:
+        viewer_id = "00000000-0000-4000-8000-000000000111"
+        db.add(backend.User(id=viewer_id, email="task-viewer@example.test", password_hash=backend.PASSWORDS.hash("Correct-Horse-Battery-42")))
+        db.flush()
+        db.add(backend.Membership(tenant_id=tenant_id, user_id=viewer_id, role="viewer"))
+        db.commit()
+    finally:
+        db.close()
+    client.post("/api/auth/logout", headers=origin())
+    viewer_login = client.post("/api/auth/login", json={
+        "email": "task-viewer@example.test", "password": "Correct-Horse-Battery-42",
+    }, headers=origin())
+    assert viewer_login.status_code == 200
+    denied_viewer_create = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Viewer task",
+    }, headers=origin())
+    assert denied_viewer_create.status_code == 403
