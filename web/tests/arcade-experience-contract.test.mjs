@@ -47,7 +47,7 @@ test('global content stacking does not turn the fixed route veil into a flow ele
 test('OSDHack-inspired CRT finish is decorative, restrained and reduced-motion safe', () => {
   const finish = fs.readFileSync(new URL('../src/app/satark-arcade-finish.css', import.meta.url), 'utf8');
   assert.match(finish, /body::after[\\s\\S]*pointer-events:\\s*none/);
-  assert.match(finish, /satark-sync-roll/);
+  assert.match(finish, /body::before[\\s\\S]*satark-sync-roll/);
   assert.match(finish, /satark-hero-glint/);
   assert.match(finish, /pipeline-node:hover/);
   assert.match(finish, /prefers-reduced-motion:\\s*reduce/);
