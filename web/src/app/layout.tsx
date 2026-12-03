@@ -11,6 +11,7 @@ import './satark-arcade-finish.css';
 import './satark-arcade-pro.css';
 import RouteExperience from './route-experience';
 import ArcadeAtmosphere from '../components/arcade-atmosphere';
+import { ArcadeCabinetBack, ArcadeCabinetFront } from '../components/arcade-cabinet';
 import SiteFooter from './site-footer';
 import { LocalModeNotice } from './local-workspace-panel';
 
@@ -24,7 +25,7 @@ export const viewport: Viewport = { themeColor: '#090714', colorScheme: 'dark' }
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={GeistSans.variable + ' ' + GeistMono.variable}>
-      <body><ArcadeAtmosphere /><RouteExperience /><LocalModeNotice />{children}<SiteFooter /></body>
+      <body><ArcadeCabinetBack /><ArcadeAtmosphere /><RouteExperience /><LocalModeNotice />{children}<SiteFooter /><ArcadeCabinetFront /></body>
     </html>
   );
 }
