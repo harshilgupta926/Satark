@@ -1729,7 +1729,9 @@ def list_notes(tenant_id: str, case_id: str, user: User = Depends(current_user),
 
 @router.post("/cases/notes", status_code=201)
 def create_note(body: NoteInput, user: User = Depends(current_user), db: Session = Depends(db_session)):
-    require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
+    actor_membership = require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
+    if not body.title.strip():
+        raise HTTPException(400, "Task title is required.")
     if not db.scalar(select(Case.id).where(Case.id == body.case_id, Case.tenant_id == body.tenant_id)):
         raise HTTPException(404, "Case not found.")
     row = CaseNote(tenant_id=body.tenant_id, case_id=body.case_id, body=body.body.strip(), created_by=user.id)
@@ -1768,11 +1770,17 @@ def create_case_task(body: TaskInput, user: User = Depends(current_user), db: Se
         raise HTTPException(400, "Invalid task priority.")
     if body.due_at is not None and body.due_at.tzinfo is None:
         raise HTTPException(400, "due_at must include an explicit timezone.")
-    if body.assigned_to:
-        membership = db.scalar(select(Membership).where(
+    if body.assigned_to is not None:
+        if actor_membership.role not in {"owner", "responder"}:
+            raise HTTPException(403, "Only workspace owners and responders can assign tasks.")
+        try:
+            uuid.UUID(body.assigned_to)
+        except (ValueError, TypeError, AttributeError):
+            raise HTTPException(400, "The task assignee ID must be a valid user ID.") from None
+        target_membership = db.scalar(select(Membership).where(
             Membership.tenant_id == body.tenant_id, Membership.user_id == body.assigned_to
         ))
-        if not membership or membership.role not in {"owner", "responder", "analyst"}:
+        if not target_membership or target_membership.role not in {"owner", "responder", "analyst"}:
             raise HTTPException(400, "The task assignee must be an active workspace member.")
     row = CaseTask(
         tenant_id=body.tenant_id, case_id=body.case_id, title=body.title.strip(),
@@ -1828,6 +1836,12 @@ def update_case_task(body: dict, user: User = Depends(current_user), db: Session
             raise HTTPException(403, "Only workspace owners and responders can assign tasks.")
         assignee = body["assigned_to"]
         if assignee is not None:
+            if not isinstance(assignee, str):
+                raise HTTPException(400, "The task assignee ID must be a valid user ID.")
+            try:
+                uuid.UUID(assignee)
+            except (ValueError, TypeError, AttributeError):
+                raise HTTPException(400, "The task assignee ID must be a valid user ID.") from None
             target = db.scalar(select(Membership).where(
                 Membership.tenant_id == tenant_id, Membership.user_id == assignee
             ))
