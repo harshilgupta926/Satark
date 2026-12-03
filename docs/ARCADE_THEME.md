@@ -48,3 +48,8 @@ CDN is required at runtime.
   separate acceptance step.
 - **No horizontal overflow.** Route-level browser checks guard against
   viewport overflow; manual device QA is still required before release.
+
+
+## OSDHack-inspired motion and screen finish
+
+The shared web shell adds an original, low-intensity CRT phosphor texture, slow sync beam, moving hero glint, lit navigation edge, tactile control feedback and selectable module hover states. These effects are decorative, pointer-transparent, reduced-motion aware and toned down on small screens. The OSDHack 2026 repository is used as visual inspiration for its CRT scanlines, atmospheric grid, attract-mode motion and responsive arcade treatment; no code, assets or game UI are copied. The product keeps standard semantic navigation, readable text, accessible focus and evidence-first workflows rather than adopting a game menu.
