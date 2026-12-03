@@ -1729,9 +1729,7 @@ def list_notes(tenant_id: str, case_id: str, user: User = Depends(current_user),
 
 @router.post("/cases/notes", status_code=201)
 def create_note(body: NoteInput, user: User = Depends(current_user), db: Session = Depends(db_session)):
-    actor_membership = require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
-    if not body.title.strip():
-        raise HTTPException(400, "Task title is required.")
+    require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
     if not db.scalar(select(Case.id).where(Case.id == body.case_id, Case.tenant_id == body.tenant_id)):
         raise HTTPException(404, "Case not found.")
     row = CaseNote(tenant_id=body.tenant_id, case_id=body.case_id, body=body.body.strip(), created_by=user.id)
@@ -1763,7 +1761,9 @@ def list_case_tasks(tenant_id: str, case_id: str, user: User = Depends(current_u
 
 @router.post("/tasks", status_code=201)
 def create_case_task(body: TaskInput, user: User = Depends(current_user), db: Session = Depends(db_session)):
-    require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
+    actor_membership = require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
+    if not body.title.strip():
+        raise HTTPException(400, "Task title is required.")
     if not db.scalar(select(Case.id).where(Case.id == body.case_id, Case.tenant_id == body.tenant_id)):
         raise HTTPException(404, "Case not found.")
     if body.priority not in {"low", "normal", "high", "urgent"}:
