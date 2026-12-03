@@ -32,3 +32,9 @@ test('WebGL atmosphere is decorative, reduced-motion aware and pauses hidden tab
   assert.match(css, /pointer-events:\s*none/);
   assert.match(atmosphere, /powerPreference: 'low-power'/);
 });
+
+test('mobile navigation closes on Escape and restores focus to its toggle', () => {
+  assert.match(navigation, /const mobileToggleRef = useRef<HTMLButtonElement>\(null\)/);
+  assert.match(navigation, /event\.key === 'Escape'[\s\S]*?setMobileOpen\(false\)[\s\S]*?mobileToggleRef\.current\?\.focus\(\)/);
+  assert.match(navigation, /ref=\{mobileToggleRef\}/);
+});
