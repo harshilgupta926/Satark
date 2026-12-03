@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: 'Investigate suspicious digital content with evidence-backed security checks.',
 };
 
-export const viewport: Viewport = { themeColor: '#f4f6fa', colorScheme: 'light' };
+export const viewport: Viewport = { themeColor: '#090714', colorScheme: 'dark' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
