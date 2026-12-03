@@ -20,3 +20,19 @@ test('task board does not expose a delete or arbitrary command action', async ()
   assert.doesNotMatch(source, /method: 'DELETE'/);
   assert.doesNotMatch(source, /shell|exec_command|arbitrary command/i);
 });
+
+test('case task board exposes versioned playbooks with safe partial-failure handling', async () => {
+  const source = await readFile(componentUrl, 'utf8');
+  const templates = await readFile(new URL('../src/lib/investigation-templates.mjs', import.meta.url), 'utf8');
+  assert.match(source, /Start from an investigation playbook/);
+  assert.match(source, /getInvestigationTemplate\(templateId\)/);
+  assert.match(source, /Add ' \+ template\.tasks\.length \+ ' playbook tasks/);
+  assert.match(source, /Refresh the task list before retrying to avoid duplicates/);
+  assert.match(source, /Tasks are assigned manually and do not run actions/);
+  assert.match(templates, /phishing-triage/);
+  assert.match(templates, /malware-file/);
+  assert.match(templates, /endpoint-activity/);
+  assert.match(templates, /credential-compromise/);
+  assert.match(templates, /network-activity/);
+  assert.match(templates, /human review tasks only/);
+});
