@@ -533,7 +533,7 @@ input[type=file]::file-selector-button:hover { color: #354bd1; background: #eef1
 }
 html { scroll-behavior: smooth; background: var(--bg); }
 body { isolation: isolate; }
-body > :not(.arcade-atmosphere) { position: relative; z-index: 1; }
+body > :not(.arcade-atmosphere):not(.route-veil) { position: relative; z-index: 1; }
 body {
   color: var(--text);
   background-color: var(--bg);
