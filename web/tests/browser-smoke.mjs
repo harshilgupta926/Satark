@@ -630,7 +630,16 @@ async function inspectViewport(viewport, label) {
       assert.equal(mediaStatus.kind, 'ready',
         'synthetic WebM must load local metadata; received ' + JSON.stringify(mediaStatus));
       await page.getByRole('button', { name: /inspect six representative frames/i }).click();
-      await page.getByRole('heading', { name: /sampled frame timeline/i }).waitFor();
+      const samplingOutcome = await Promise.race([
+        page.getByRole('heading', { name: /sampled frame timeline/i }).waitFor().then(() => ({ kind: 'complete' })),
+        page.locator('.local-review-page').getByRole('alert').waitFor().then(async () => ({
+          kind: 'error',
+          text: await page.locator('.local-review-page').getByRole('alert').innerText(),
+        })),
+      ]);
+      assert.equal(samplingOutcome.kind, 'complete',
+        'bounded frame sampling should complete; received ' + JSON.stringify(samplingOutcome));
+      await page.screenshot({ path: path.join(artifactDir, `media-review-${label}.png`), fullPage: true });
       assert.equal(await page.locator('.media-frame-card').count(), 6,
         'media review should sample six bounded representative frames');
       assert.match(await page.locator('.local-review-hash').innerText(), /[a-f0-9]{64}/i,
