@@ -206,13 +206,23 @@ def main() -> int:
     # Exercise the real history filter dialog and empty-result state on the
     # disposable emulator. Python bridge tests separately cover populated,
     # literal-safe search and exact verdict filtering against SQLite.
+    # Return to the top before opening history. The first scroll sweep above
+    # intentionally inspected the bottom of the long screen, where Android may
+    # still report a clipped top-row button with bounds touching the status bar.
+    # A clipped accessibility node is not a safe tap target.
+    for _ in range(2):
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.24)),
+            str(x), str(int(height * 0.86)), "400")
+        time.sleep(0.5)
+    dump_hierarchy(xml_path)
+
     history_opened = False
     for _ in range(8):
         if tap_visible_text(xml_path, "Search and filter scan history"):
             history_opened = True
             break
-        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.82)),
-            str(x), str(int(height * 0.35)), "350")
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.24)),
+            str(x), str(int(height * 0.86)), "350")
         time.sleep(0.5)
         dump_hierarchy(xml_path)
     if not history_opened:
