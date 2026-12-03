@@ -55,7 +55,11 @@ specific acceptance tests provide deeper interaction coverage where noted.
 3. Updated `docs/UI_DESIGN.md`; its previous guidance described an older
    Streamlit-first visual system and conflicted with the current Next.js
    synthwave workspace.
-4. Removed unused React type imports from the Cases and Media Review pages.
+4. A first-pass identifier-count heuristic incorrectly classified the Cases
+   `FormEvent` and Media Review `SyntheticEvent` imports as unused because each
+   appeared only once beyond its import in a type annotation. The compiler
+   caught this immediately; both required imports were restored. No event
+   handler types were removed.
 5. Kept the Streamlit UI, Python modules, Android sources, historical
    release-evidence records, test fixtures and deployment files. Their
    presence is not evidence of dead code: they are referenced by active
