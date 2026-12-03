@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const css = fs.readFileSync(new URL('../src/app/satark-redesign.css', import.meta.url), 'utf8');
+const layout = fs.readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
+const navigation = fs.readFileSync(new URL('../src/app/site-header.tsx', import.meta.url), 'utf8');
+const atmosphere = fs.readFileSync(new URL('../src/components/arcade-atmosphere.tsx', import.meta.url), 'utf8');
+
+test('SATARK uses the pink-purple synthwave palette and local arcade typography', () => {
+  assert.match(css, /--bg:\s*#090714/);
+  assert.match(css, /--primary:\s*#ff72b6/);
+  assert.match(css, /--violet:\s*#c084fc/);
+  assert.match(layout, /@fontsource\/press-start-2p\/400\.css/);
+  assert.match(layout, /@fontsource\/vt323\/400\.css/);
+  assert.doesNotMatch(css, /fonts\.googleapis\.com/);
+});
+
+test('primary navigation stays compact while detail routes remain reachable', () => {
+  const links = [...navigation.matchAll(/\{ href: '([^']+)', label: '([^']+)' \}/g)];
+  assert.equal(links.length, 4);
+  assert.deepEqual(links.map(([, , label]) => label), ['Protect', 'Command', 'Academy', 'Sensor']);
+  assert.match(navigation, /toolDetailRoutes\.has\(pathname\)/);
+  assert.match(navigation, /pathname === '\/cases' \|\| pathname === '\/reports'/);
+});
+
+test('WebGL atmosphere is decorative, reduced-motion aware and pauses hidden tabs', () => {
+  assert.match(layout, /<ArcadeAtmosphere \/>/);
+  assert.match(atmosphere, /prefers-reduced-motion: reduce/);
+  assert.match(atmosphere, /document\.hidden/);
+  assert.match(atmosphere, /pointer-events/);
+  assert.match(atmosphere, /powerPreference: 'low-power'/);
+});
