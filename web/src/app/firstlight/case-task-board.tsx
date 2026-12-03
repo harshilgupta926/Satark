@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { authenticatedFetch } from '../../lib/satark-auth';
+import { getInvestigationTemplate, INVESTIGATION_TEMPLATES } from '../../lib/investigation-templates.mjs';
 
 type Member = { user_id: string; email?: string; role: string };
 type Task = {
@@ -38,6 +39,7 @@ export default function CaseTaskBoard({
   const [priority, setPriority] = useState<Task['priority']>('normal');
   const [assignee, setAssignee] = useState('');
   const [dueAt, setDueAt] = useState('');
+  const [templateId, setTemplateId] = useState(INVESTIGATION_TEMPLATES[0].id);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -120,6 +122,49 @@ export default function CaseTaskBoard({
     }
   }
 
+  async function createTemplateTasks() {
+    const template = getInvestigationTemplate(templateId);
+    if (!template || !canCreate || busy) return;
+    const existingTitles = new Set(tasks.map(task => task.title.trim().toLocaleLowerCase()));
+    const pending = template.tasks.filter(task => !existingTitles.has(task.title.toLocaleLowerCase()));
+    if (!pending.length) {
+      setNotice('All tasks from this playbook already exist in this case.');
+      setError('');
+      return;
+    }
+    setBusy(true); setError(''); setNotice('');
+    const created: Task[] = [];
+    try {
+      for (const task of pending) {
+        const response = await authenticatedFetch('/api/tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenant_id: tenantId,
+            case_id: caseId,
+            title: task.title,
+            description: task.description,
+            priority: task.priority,
+          }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.task) {
+          throw new Error(typeof payload.detail === 'string' ? payload.detail : 'A playbook task could not be created.');
+        }
+        created.push(payload.task as Task);
+      }
+      setTasks(previous => [...created, ...previous]);
+      setNotice('Added ' + created.length + ' review tasks from “' + template.title + '”. Tasks are assigned manually and do not run actions.');
+    } catch (e) {
+      if (created.length) setTasks(previous => [...created, ...previous]);
+      setError((e instanceof Error ? e.message : 'Playbook could not be completed.') +
+        ' ' + created.length + ' of ' + pending.length +
+        ' new tasks were confirmed. Refresh the task list before retrying to avoid duplicates.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (localOnly) {
     return <div className="private-upload"><strong>Investigation tasks</strong><p className="hint">The task board requires an authenticated self-hosted workspace. Browser-only mode keeps its case data local and does not create server tasks.</p></div>;
   }
@@ -140,6 +185,32 @@ export default function CaseTaskBoard({
       {canAssign && <div><label className="field-label" htmlFor="case-task-assignee">Assign to</label><select id="case-task-assignee" value={assignee} onChange={event => setAssignee(event.target.value)} disabled={busy}><option value="">Unassigned</option>{members.filter(member => ['owner', 'responder', 'analyst'].includes(member.role)).map(member => <option key={member.user_id} value={member.user_id}>{member.email || member.user_id.slice(0, 8)} · {member.role}</option>)}</select></div>}
       <button className="btn btn-secondary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Add investigation task'}</button>
     </form>}
+    <details className="case-task-template">
+      <summary>Start from an investigation playbook</summary>
+      <div className="form-grid">
+        <div>
+          <label className="field-label" htmlFor="case-task-template">Playbook</label>
+          <select id="case-task-template" value={templateId} onChange={event => setTemplateId(event.target.value)} disabled={busy}>
+            {INVESTIGATION_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}
+          </select>
+        </div>
+      </div>
+      {(() => {
+        const template = getInvestigationTemplate(templateId);
+        if (!template) return null;
+        return <>
+          <p className="hint">{template.description}</p>
+          <p className="hint"><strong>Evidence to collect:</strong> {template.evidenceToCollect.join(' · ')}</p>
+          <ol className="case-task-template-list">{template.tasks.map(task =>
+            <li key={task.title}><strong>{task.title}</strong><span>{task.description}</span></li>
+          )}</ol>
+          <button type="button" className="btn btn-secondary" onClick={() => void createTemplateTasks()} disabled={busy || !canCreate}>
+            {busy ? 'Adding tasks…' : 'Add ' + template.tasks.length + ' playbook tasks'}
+          </button>
+        </>;
+      })()}
+      <p className="hint">Playbooks create human review tasks only. They do not collect telemetry, run commands, or execute response actions.</p>
+    </details>
     {!canCreate && <p className="hint">Your workspace role can view tasks but cannot create or change them.</p>}
     {loading ? <p className="hint" role="status">Loading tasks…</p> : tasks.length ? <div className="case-notes-list">{tasks.map(task => {
       const overdue = task.due_at && Date.parse(task.due_at) < Date.now() && !['done', 'cancelled'].includes(task.status);
