@@ -30,7 +30,7 @@ from argon2.exceptions import VerificationError, VerifyMismatchError
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Boolean, DateTime, ForeignKey, ForeignKeyConstraint, Integer, JSON, String, Text, UniqueConstraint, create_engine, select, update, func, delete, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, create_engine, select, update, func, delete, text
 from sqlalchemy.exc import IntegrityError
 from firstlight_wazuh import fetch_configured_alerts, WazuhConfigurationError, WazuhConnectorError
 import evidence_store
@@ -409,7 +409,6 @@ class WorkspaceInvitation(Base):
 
 class Case(Base):
     __tablename__ = "satark_cases"
-    __table_args__ = (UniqueConstraint("tenant_id", "id", name="uq_satark_cases_tenant_id"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     tenant_id: Mapped[str] = mapped_column(ForeignKey("satark_tenants.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(240))
@@ -424,10 +423,10 @@ class Case(Base):
 
 class CaseTask(Base):
     __tablename__ = "satark_case_tasks"
-    __table_args__ = (ForeignKeyConstraint(["tenant_id", "case_id"], ["satark_cases.tenant_id", "satark_cases.id"], ondelete="CASCADE", name="fk_satark_case_tasks_tenant_case"),)
+    __table_args__ = (UniqueConstraint("tenant_id", "case_id", "id", name="uq_satark_task_tenant_case_id"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     tenant_id: Mapped[str] = mapped_column(ForeignKey("satark_tenants.id", ondelete="CASCADE"), index=True)
-    case_id: Mapped[str] = mapped_column(String(36), index=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("satark_cases.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(240))
     description: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="open")
