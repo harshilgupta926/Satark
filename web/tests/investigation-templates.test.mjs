@@ -16,6 +16,7 @@ test('investigation playbooks are versioned, uniquely identified and actionable'
     assert.ok(template.description.length > 20);
     assert.ok(template.evidenceToCollect.length >= 2);
     assert.ok(template.tasks.length >= 4);
+    assert.ok(Object.isFrozen(template) && Object.isFrozen(template.tasks));
     const titles = template.tasks.map(task => task.title.toLowerCase());
     assert.equal(new Set(titles).size, titles.length, template.id + ' task titles must be unique');
     for (const task of template.tasks) {
