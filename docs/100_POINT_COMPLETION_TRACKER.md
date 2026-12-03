@@ -40,7 +40,7 @@ A source file or passing mock does not close an external acceptance gate. Status
 | 16 | Versioned rule management | `firstlight_rules.py`, `docs/FIRSTLIGHT_DETECTION_RULES.md`, `rules/` | Partial | Confirm rule metadata/version/review date and operator workflow for all deployed rules. |
 | 17 | Positive/negative/boundary rule tests | `tests/test_firstlight_rules.py`, `tests/test_file_guard_yara.py`, `tests/fixtures/yara/` | Implemented — automated evidence | Ensure each production rule ships with positive, negative and boundary fixtures. |
 | 18 | Model provenance/reproducibility | `ml/training_validation.py`, `ml/models/`, `docs/MODEL_CARDS.md`, `tests/test_model_artifacts.py` | Partial | Record source hashes, split manifests, preprocessing, threshold, artifact hashes and reproducible evaluation outputs for each model. |
-| 19 | Detection performance benchmarks | `scripts/evaluate_file_guard.py`, `docs/DETECTION_EVALUATION.md` | Not implemented as a stable benchmark suite | Add repeatable latency/memory benchmarks by file type and size on documented hardware. |
+| 19 | Detection performance benchmarks | `scripts/benchmark_file_guard.py`, `tests/test_benchmark_file_guard.py`, `docs/DETECTION_EVALUATION.md` | Benchmark harness implemented; CI verification pending | Run against representative corpora on documented hardware; report throughput and Python allocation separately from total process RSS. |
 | 20 | Honest verdict states | `file_guard/agents.py`, `file_guard/engine.py`, `docs/ANALYSIS_LIMITATIONS.md` | Implemented — automated evidence | Keep malicious match, suspicious, unknown, no-match and incomplete/unsupported states distinct in every UI/export. |
 
 ## C. FIRSTLIGHT investigation
