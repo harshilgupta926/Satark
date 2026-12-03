@@ -840,7 +840,7 @@ def test_case_tasks_are_persistent_tenant_scoped_and_audited(client, monkeypatch
 
     audit_events = client.get("/api/audit/events", params={"tenant_id": tenant_id, "case_id": case["id"]})
     assert audit_events.status_code == 200
-    event_types = [event["event_type"] for event in audit_events.json()["events"]]
+    event_types = [event["action"] for event in audit_events.json()["events"]]
     assert "case.task.created" in event_types
     assert "case.task.updated" in event_types
 
