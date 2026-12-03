@@ -221,8 +221,11 @@ def main() -> int:
         if tap_visible_text(xml_path, "Search and filter scan history"):
             history_opened = True
             break
-        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.24)),
-            str(x), str(int(height * 0.86)), "350")
+        # Scroll down through the long page (finger moves upward) to reveal
+        # the history section. Repeating the prior top-return gesture here
+        # kept the test pinned to the first viewport on Android 15.
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.88)),
+            str(x), str(int(height * 0.28)), "350")
         time.sleep(0.5)
         dump_hierarchy(xml_path)
     if not history_opened:
