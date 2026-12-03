@@ -8,13 +8,10 @@ import { getActiveTenant, getSession } from '../lib/satark-auth';
 import { useLocalMode } from './local-workspace-panel';
 
 const links = [
-  { href: '/investigate', label: 'Investigate' },
-  { href: '/tools', label: 'Tools' },
-  { href: '/firstlight', label: 'FIRSTLIGHT' },
+  { href: '/investigate', label: 'Protect' },
+  { href: '/firstlight', label: 'Command' },
   { href: '/learn', label: 'Academy' },
-  { href: '/cases', label: 'Cases' },
-  { href: '/reports', label: 'Reports' },
-  { href: '/native-sensor', label: 'Endpoint sensor' },
+  { href: '/native-sensor', label: 'Sensor' },
 ];
 
 export default function SiteHeader() {
@@ -63,7 +60,7 @@ export default function SiteHeader() {
     }, reduce ? 0 : 420);
   }
   // Tool-detail routes belong to the Tools section even though each has its own URL.
-  const toolDetailRoutes = new Set(['/url', '/image-review', '/qr', '/pdf-review', '/media-review']);
+  const toolDetailRoutes = new Set(['/tools', '/url', '/image-review', '/qr', '/pdf-review', '/media-review', '/cases', '/reports']);
   // The Scam Challenge and Classroom pages belong to the Academy section.
   const learningRoutes = new Set(['/challenge', '/classroom']);
 
@@ -86,7 +83,8 @@ export default function SiteHeader() {
           {links.map(link => {
             const active = pathname === link.href
               || (link.href === '/firstlight' && pathname.startsWith('/firstlight/'))
-              || (link.href === '/tools' && toolDetailRoutes.has(pathname))
+              || (link.href === '/investigate' && toolDetailRoutes.has(pathname))
+              || (link.href === '/firstlight' && (pathname === '/cases' || pathname === '/reports'))
               || (link.href === '/learn' && learningRoutes.has(pathname));
             return (
               <Link key={link.href} href={link.href} className={active ? 'active' : undefined}
