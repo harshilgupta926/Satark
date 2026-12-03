@@ -3,6 +3,7 @@
 import SiteHeader from './site-header';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
+import MissionSelect from '../components/mission-select';
 
 // Defer the health/status module until its below-the-fold section is near view.
 const ServiceReadiness = dynamic(() => import('../components/service-readiness'), { ssr: false });
@@ -94,6 +95,8 @@ export default function Home() {
           </div>
           <IntegrityLedger />
         </section>
+
+        <MissionSelect />
 
         <section className="getting-started" aria-labelledby="getting-started-title">
           <div className="getting-started-head">

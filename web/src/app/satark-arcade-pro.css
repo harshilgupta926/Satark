@@ -277,3 +277,133 @@ select:focus { border-color: var(--pro-cyan); }
   .subpage > h1::after { animation: none !important; }
   .panel, .form-panel, .workspace-card, .btn { transition: none; }
 }
+
+/* =====================================================================
+   ARCADE CABINET: grid floor, embers, CRT glass, bezel
+   ===================================================================== */
+html body > .cab-back { position: fixed !important; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; }
+html body > .cab-front { position: fixed !important; inset: 0; z-index: 9000 !important; pointer-events: none; }
+.cab-back i, .cab-front i { position: absolute; display: block; }
+
+/* Synthwave floor: a perspective grid scrolling toward the viewer. */
+.cab-floor {
+  left: -50%; right: -50%; bottom: 0; height: 46vh;
+  background:
+    linear-gradient(to bottom, var(--pro-bg) 0%, transparent 38%),
+    repeating-linear-gradient(90deg, rgba(255, 114, 182, .32) 0 2px, transparent 2px 72px),
+    repeating-linear-gradient(0deg, rgba(103, 232, 249, .26) 0 2px, transparent 2px 56px);
+  transform: perspective(520px) rotateX(62deg);
+  transform-origin: 50% 100%;
+  opacity: .34;
+  animation: cab-floor-run 3.2s linear infinite;
+  will-change: background-position;
+}
+@keyframes cab-floor-run { to { background-position: 0 0, 0 0, 0 56px; } }
+
+/* Rising pixel embers. */
+.cab-ember { bottom: -12px; opacity: 0; animation-name: cab-rise; animation-iteration-count: infinite; animation-timing-function: linear; }
+.cab-ember-pink { background: var(--pro-pink); box-shadow: 0 0 8px var(--pro-pink); }
+.cab-ember-cyan { background: var(--pro-cyan); box-shadow: 0 0 8px var(--pro-cyan); }
+.cab-ember-amber { background: var(--pro-amber); box-shadow: 0 0 8px var(--pro-amber); }
+.cab-ember-violet { background: var(--pro-violet); box-shadow: 0 0 8px var(--pro-violet); }
+@keyframes cab-rise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: .75; }
+  100% { transform: translate3d(24px, -105vh, 0); opacity: 0; }
+}
+
+/* CRT glass in front of everything. */
+.cab-scan {
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+  animation: cab-flicker 6s steps(1) infinite;
+}
+@keyframes cab-flicker { 0%, 100% { opacity: .85; } 47% { opacity: .85; } 48% { opacity: .62; } 50% { opacity: .85; } }
+.cab-vignette { inset: 0; background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, .5) 100%); }
+.cab-bezel {
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 5px #05040c,
+    inset 0 0 0 7px rgba(192, 132, 252, .42),
+    inset 0 0 0 9px #05040c,
+    inset 0 0 60px rgba(255, 114, 182, .10);
+  border-radius: 18px;
+}
+
+/* =====================================================================
+   MISSION SELECT: game-select screen with one cartridge per feature
+   ===================================================================== */
+.mission-select { margin: 8px 0 44px; scroll-margin-top: 90px; }
+.mission-hud {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px;
+  padding: 10px 16px; margin-bottom: 26px;
+  border: 2px solid var(--pro-line); border-radius: 4px;
+  background: rgba(6, 4, 16, .85);
+  color: var(--pro-ink-2); font-size: 13px;
+  box-shadow: inset 0 0 24px rgba(103, 232, 249, .06);
+}
+.mission-hud b { color: var(--pro-amber); font-family: var(--pro-pixel); font-size: 12px; font-weight: 400; margin-right: 6px; }
+.mission-hud .hud-ok { margin-left: auto; color: var(--pro-mint); display: inline-flex; align-items: center; gap: 8px; }
+.mission-hud .hud-ok i { width: 8px; height: 8px; background: var(--pro-mint); box-shadow: 0 0 10px var(--pro-mint); animation: pro-blink 1.6s steps(2, jump-none) infinite; }
+.mission-head h2 { margin: 6px 0 8px; font-family: var(--pro-display); font-size: clamp(34px, 4.2vw, 54px); font-weight: 400; line-height: 1; text-shadow: 3px 3px 0 var(--pro-pink-deep); }
+.mission-head p { margin: 0 0 6px; color: var(--pro-ink-2); max-width: 62ch; }
+
+.world { margin-top: 28px; }
+.world h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 0 0 14px; }
+.world h3 span { color: var(--pro-cyan); font-family: var(--pro-pixel); font-size: 11px; font-weight: 400; letter-spacing: .08em; }
+.world h3 small { color: var(--pro-ink-3); font-size: 13px; font-weight: 400; }
+.cart-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 16px; }
+
+.cart {
+  position: relative; display: flex; flex-direction: column; gap: 8px;
+  min-height: 184px; padding: 18px 16px 14px;
+  color: var(--pro-ink); text-decoration: none;
+  background: linear-gradient(180deg, rgba(30, 22, 56, .95), rgba(14, 10, 30, .95));
+  border: 2px solid var(--pro-line);
+  /* notched cartridge corners */
+  clip-path: polygon(0 10px, 10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  transition: transform .14s steps(3), border-color .14s, background .14s;
+  animation: pro-rise .5s cubic-bezier(.2, .7, .2, 1) both;
+}
+.cart:nth-child(2n) { animation-delay: .05s; }
+.cart:nth-child(3n) { animation-delay: .1s; }
+.cart::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, var(--pro-pink), var(--pro-violet), var(--pro-cyan));
+  opacity: .55;
+}
+.cart:hover, .cart:focus-visible {
+  transform: translateY(-4px);
+  border-color: var(--pro-pink);
+  background: linear-gradient(180deg, rgba(52, 28, 76, .98), rgba(20, 12, 38, .98));
+  outline: none;
+}
+.cart:focus-visible { box-shadow: 0 0 0 3px var(--pro-cyan); }
+.cart-level { color: var(--pro-amber); font-family: var(--pro-pixel); font-size: 9px; letter-spacing: .08em; }
+.cart-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--pro-line-strong); background: rgba(255, 114, 182, .1); color: var(--pro-pink); }
+.cart strong { font-family: var(--pro-display); font-size: 25px; font-weight: 400; line-height: 1.05; }
+.cart-text { color: var(--pro-ink-2); font-size: 13.5px; line-height: 1.5; flex: 1; }
+.cart-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.cart-foot em { color: var(--pro-mint); font-family: var(--pro-pixel); font-size: 8px; font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+.cart-go { color: var(--pro-cyan); opacity: .45; transition: transform .14s steps(3), opacity .14s; }
+.cart:hover .cart-go, .cart:focus-visible .cart-go { opacity: 1; transform: translateX(4px); animation: pro-blink .9s steps(2, jump-none) infinite; }
+
+/* Home hero as the cabinet's attract screen. */
+.sentinel-hero { border: 2px solid var(--pro-line); border-radius: 6px; box-shadow: 6px 6px 0 rgba(0, 0, 0, .45), inset 0 0 60px rgba(103, 232, 249, .05); }
+.sentinel-primary::before { content: "\25B6\00a0"; }
+
+@media (max-width: 720px) {
+  .cab-floor { height: 30vh; }
+  .cab-bezel { border-radius: 10px; box-shadow: inset 0 0 0 3px #05040c, inset 0 0 0 5px rgba(192, 132, 252, .4); }
+  .mission-hud .hud-ok { margin-left: 0; }
+  .cart-row { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cab-floor, .cab-ember, .cab-scan, .cart, .cart-go, .mission-hud .hud-ok i { animation: none !important; }
+  .cab-ember { display: none; }
+}
+
+.sentinel-hero h1 { line-height: .9; }
+.sentinel-hero h1 .dawn-text { display: block; }
+.shiny-pill b { color: #1c0a17; text-shadow: none; }
