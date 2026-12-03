@@ -38,3 +38,7 @@ test('mobile navigation closes on Escape and restores focus to its toggle', () =
   assert.match(navigation, /event\.key === 'Escape'[\s\S]*?setMobileOpen\(false\)[\s\S]*?mobileToggleRef\.current\?\.focus\(\)/);
   assert.match(navigation, /ref=\{mobileToggleRef\}/);
 });
+
+test('global content stacking does not turn the fixed route veil into a flow element', () => {
+  assert.match(css, /body\s*>\s*:not\(\.arcade-atmosphere\):not\(\.route-veil\)\s*\{\s*position:\s*relative/);
+});
