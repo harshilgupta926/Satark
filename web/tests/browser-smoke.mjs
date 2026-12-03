@@ -237,6 +237,19 @@ async function inspectViewport(viewport, label) {
       `${label}: skip link should be the first keyboard focus target on ${route.path}`);
     const bodyText = await page.locator('body').innerText();
     assert.match(bodyText, route.heading, `${label}: expected route content missing at ${route.path}`);
+    if (route.path === '/investigate' && viewport.width <= 920) {
+      const toggle = page.locator('.mobile-nav-toggle');
+      assert.equal(await toggle.getAttribute('aria-label'), 'Open navigation menu');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-label'), 'Close navigation menu');
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true', `${label}: mobile navigation should open`);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false', `${label}: Escape should close mobile navigation`);
+      assert.equal(await toggle.getAttribute('aria-label'), 'Open navigation menu');
+      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('mobile-nav-toggle')), true,
+        `${label}: Escape should return keyboard focus to the mobile navigation toggle`);
+    }
     if (route.path === '/firstlight') {
       assert.match(bodyText, /Configuration is not proof of operation\./,
         `${label}: FIRSTLIGHT must distinguish configured integrations from verified operation`);
@@ -616,8 +629,29 @@ async function inspectViewport(viewport, label) {
       ]);
       assert.equal(mediaStatus.kind, 'ready',
         'synthetic WebM must load local metadata; received ' + JSON.stringify(mediaStatus));
-      await page.getByRole('button', { name: /inspect six representative frames/i }).click();
-      await page.getByRole('heading', { name: /sampled frame timeline/i }).waitFor();
+      const inspectButton = page.getByRole('button', { name: /inspect six representative frames/i });
+      await inspectButton.click();
+      // Wait for the actual processing state to settle rather than allowing a
+      // missing alert/heading locator to mask the browser's real failure.
+      let samplingSettled = false;
+      try {
+        await page.waitForFunction(() => {
+          const button = [...document.querySelectorAll('button')]
+            .find(item => /inspect six representative frames|sampling frames locally/i.test(item.innerText));
+          const heading = [...document.querySelectorAll('h1,h2,h3')]
+            .some(item => /sampled frame timeline/i.test(item.innerText));
+          return heading || (button && !button.disabled && /inspect six representative frames/i.test(button.innerText));
+        }, null, { timeout: 30_000 });
+        samplingSettled = true;
+      } catch {
+        // Capture the stalled state below so CI artifacts show the real UI.
+      }
+      await page.screenshot({ path: path.join(artifactDir, `media-review-${label}.png`), fullPage: true });
+      const samplingHeadingVisible = await page.getByRole('heading', { name: /sampled frame timeline/i }).isVisible().catch(() => false);
+      const samplingError = await page.locator('.local-review-page [role="alert"]').innerText().catch(() => 'No page alert was rendered.');
+      const samplingState = await page.locator('.local-review-page').innerText().catch(() => 'Media review page was unavailable.');
+      assert.ok(samplingSettled && samplingHeadingVisible,
+        'bounded frame sampling should complete; alert=' + samplingError + '; page=' + samplingState.slice(-1800));
       assert.equal(await page.locator('.media-frame-card').count(), 6,
         'media review should sample six bounded representative frames');
       assert.match(await page.locator('.local-review-hash').innerText(), /[a-f0-9]{64}/i,
@@ -763,6 +797,7 @@ async function inspectViewport(viewport, label) {
 
 try {
   await inspectViewport({ width: 1440, height: 900 }, 'desktop');
+  await inspectViewport({ width: 768, height: 1024 }, 'tablet');
   await inspectViewport({ width: 390, height: 844 }, 'mobile');
   await inspectViewport({ width: 320, height: 720 }, 'small-mobile');
 
@@ -900,7 +935,7 @@ try {
   console.log('Local analysis smoke test: passed without API keys.');
 
   assert.deepEqual(failures, [], failures.join('\n'));
-  console.log('SATARK web browser smoke tests passed at desktop and mobile viewports.');
+  console.log('SATARK web browser smoke tests passed at desktop, tablet and mobile viewports.');
 } finally {
   await browser.close();
 }

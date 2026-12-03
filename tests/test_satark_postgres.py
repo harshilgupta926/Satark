@@ -46,9 +46,9 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             WHERE relname IN ('satark_tenants', 'satark_memberships', 'satark_cases', 'satark_case_notes',
                 'satark_evidence', 'satark_findings', 'satark_reports',
                 'satark_audit_events', 'satark_approvals',
-                'satark_ingestion_checkpoints', 'satark_investigation_jobs', 'satark_workspace_invitations')
+                'satark_ingestion_checkpoints', 'satark_investigation_jobs', 'satark_workspace_invitations', 'satark_case_tasks')
         """)).all()
-        assert len(protected) == 12
+        assert len(protected) == 13
         assert all(row.relrowsecurity and row.relforcerowsecurity for row in protected)
     # Exercise RLS through a real non-superuser login. SET ROLE from a
     # superuser connection is not an adequate simulation of the API runtime.
@@ -78,7 +78,7 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
         with TestClient(app, base_url="http://testserver") as client:
             readiness = client.get("/api/health/storage")
             assert readiness.status_code == 200, readiness.text
-            assert readiness.json()["schema_revision"] == "20261109_0010"
+            assert readiness.json()["schema_revision"] == "20261109_0011"
             assert readiness.json()["tenant_rls"] is True
             headers = {"Origin": "http://testserver"}
             signup = client.post("/api/auth/signup", json={
@@ -94,6 +94,13 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             }, headers=headers)
             assert case.status_code == 201, case.text
             case_id = case.json()["case"]["id"]
+            task = client.post("/api/tasks", json={
+                "tenant_id": tenant_id, "case_id": case_id, "title": "Verify PostgreSQL task RLS",
+                "priority": "high", "due_at": "2026-12-04T10:30:00Z",
+            }, headers=headers)
+            assert task.status_code == 201, task.text
+            task_id = task.json()["task"]["id"]
+            assert client.get("/api/tasks", params={"tenant_id": tenant_id, "case_id": case_id}).json()["tasks"][0]["id"] == task_id
 
             monkeypatch.setenv("SATARK_SMTP_HOST", "smtp.example.test")
             monkeypatch.setenv("SATARK_SMTP_FROM", "security@example.test")

@@ -104,7 +104,23 @@ class FolderScanWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
             // A stopped worker may have scanned only part of the tree. Do not
             // publish those counters with a fresh timestamp as the latest scan.
-            if (isStopped) return Result.failure()
+            if (isStopped) {
+                applicationContext.getSharedPreferences("satark_file_guard", Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong("last_folder_scan_cancelled_ms", System.currentTimeMillis())
+                    .putInt("last_folder_scan_cancelled_scanned", scanned)
+                    .putInt("last_folder_scan_cancelled_examined", examinedFiles)
+                    .putInt("last_folder_scan_cancelled_skipped", skipped)
+                    .apply()
+                return Result.failure(
+                    androidx.work.workDataOf(
+                        "status" to "cancelled",
+                        "scanned_files" to scanned,
+                        "examined_files" to examinedFiles,
+                        "skipped_files" to skipped
+                    )
+                )
+            }
 
             if (pending.isNotEmpty() || examinedFiles >= MAX_FILES ||
                     visitedDirectories > MAX_DIRECTORIES) {

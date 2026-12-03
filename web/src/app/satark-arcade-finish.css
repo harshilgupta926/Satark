@@ -1,0 +1,217 @@
+/* SATARK arcade finish — an original, product-first interpretation of OSDHack's
+   CRT scanlines, atmospheric grid, attract-mode glow and responsive motion.
+   The reference is visual language only: no OSDHack code, assets or game UI copied. */
+
+/* A barely-there phosphor texture: decorative only, never captures input. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: .13;
+  background:
+    radial-gradient(ellipse 90% 85% at 50% 42%, transparent 58%, rgba(4,2,14,.5) 100%),
+    repeating-linear-gradient(180deg, rgba(255,255,255,.045) 0 1px, transparent 1px 4px);
+  mix-blend-mode: screen;
+}
+
+/* A restrained moving sync beam gives the interface a living arcade display. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: -20% 0 auto;
+  height: 22%;
+  opacity: .18;
+  background: linear-gradient(180deg, transparent, rgba(125,231,255,.12), rgba(181,140,255,.08), transparent);
+  animation: satark-sync-roll 18s linear infinite;
+}
+@keyframes satark-sync-roll {
+  from { transform: translateY(-30vh); }
+  to { transform: translateY(150vh); }
+}
+
+/* Command-centre header: sharper glass, a lit edge and an intentional active state. */
+.topbar {
+  border-bottom-color: rgba(192,132,252,.28);
+  background: linear-gradient(180deg, rgba(16,10,34,.94), rgba(10,7,22,.86));
+  box-shadow: 0 12px 44px rgba(0,0,0,.34), 0 1px rgba(255,255,255,.035) inset;
+}
+.topbar::after {
+  background-size: 220% 100%;
+  animation: satark-edge-trace 9s linear infinite;
+}
+@keyframes satark-edge-trace { to { background-position: 220% 0; } }
+.nav-links a.active {
+  box-shadow: 0 0 22px rgba(181,140,255,.12), inset 0 0 18px rgba(255,114,182,.055);
+}
+.brand-mark {
+  position: relative;
+  overflow: hidden;
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease;
+}
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -55%;
+  width: 36%;
+  transform: rotate(24deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);
+  transition: left .55s ease;
+}
+.brand:hover .brand-mark { transform: translateY(-2px) rotate(-5deg); box-shadow: 0 0 30px rgba(255,114,182,.28); }
+.brand:hover .brand-mark::after { left: 125%; }
+
+/* The hero reads like a powered-on console, not a static marketing card. */
+.sentinel-hero {
+  isolation: isolate;
+  overflow: hidden;
+  border-color: rgba(192,132,252,.38);
+  box-shadow: 0 28px 90px rgba(0,0,0,.42), 0 0 70px rgba(181,140,255,.12), inset 0 1px rgba(255,255,255,.055);
+}
+.sentinel-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 0 42%, rgba(255,255,255,.035) 50%, transparent 58%),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(125,231,255,.025) 48px, transparent 49px);
+  background-size: 220% 100%, auto;
+  animation: satark-hero-glint 16s linear infinite;
+}
+@keyframes satark-hero-glint { to { background-position: -220% 0, 0 0; } }
+.sentinel-kicker { box-shadow: 0 0 22px rgba(181,140,255,.08); }
+.sentinel-hero h1 .dawn-text {
+  filter: drop-shadow(0 0 16px rgba(255,114,182,.2));
+}
+
+/* Cards feel like selectable arcade modules while retaining conventional semantics. */
+.bento-card, .tool-card, .workspace-card, .getting-started-step,
+.pipeline-node, .principle-row, .learning-mark, .bento-icon {
+  transform-origin: center;
+}
+.bento-card, .tool-card, .workspace-card, .getting-started-step {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    transform .26s cubic-bezier(.2,.8,.2,1),
+    border-color .24s ease,
+    box-shadow .28s ease,
+    background .24s ease;
+}
+.bento-card::after, .tool-card::after, .workspace-card::after, .getting-started-step::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 75% 55% at 0% 0%, rgba(125,231,255,.10), transparent 75%);
+  transition: opacity .25s ease;
+}
+.bento-card:hover::after, .tool-card:hover::after, .workspace-card:hover::after,
+.getting-started-step:hover::after { opacity: 1; }
+.bento-card:focus-visible, .tool-card a:focus-visible, .workspace-card:focus-visible {
+  outline-offset: 4px;
+}
+.bento-card:hover .bento-icon, .tool-card:hover .bento-icon {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 0 24px rgba(192,132,252,.14);
+}
+.bento-icon, .pipeline-icon, .principle-icon {
+  transition: transform .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease, border-color .24s ease;
+}
+
+/* Stage markers become a quiet energy rail on wide screens. */
+.pipeline-card { position: relative; overflow: hidden; }
+.pipeline-card::before {
+  content: "";
+  position: absolute;
+  top: 42px;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(125,231,255,.45), rgba(255,114,182,.4), transparent);
+  box-shadow: 0 0 14px rgba(125,231,255,.16);
+}
+.pipeline-node { transition: transform .22s ease, filter .22s ease; }
+.pipeline-node:hover { transform: translateY(-3px); filter: drop-shadow(0 8px 18px rgba(181,140,255,.12)); }
+.pipeline-node:hover .pipeline-icon { transform: scale(1.08); border-color: rgba(255,114,182,.5); }
+
+/* Buttons have tactile press feedback; no perpetual animation on controls. */
+.btn, .mini-btn, .sentinel-primary, .sentinel-secondary, .mobile-nav-toggle {
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, border-color .2s ease, background .2s ease;
+}
+.btn:active:not(:disabled), .mini-btn:active:not(:disabled),
+.sentinel-primary:active, .sentinel-secondary:active { transform: translateY(1px) scale(.985); }
+.btn-primary, .sentinel-primary {
+  box-shadow: 0 8px 26px rgba(255,114,182,.18), 0 0 0 1px rgba(255,255,255,.08) inset;
+}
+.btn-primary:hover:not(:disabled), .sentinel-primary:hover {
+  box-shadow: 0 12px 32px rgba(255,114,182,.26), 0 0 24px rgba(192,132,252,.14);
+}
+
+/* FIRSTLIGHT navigation and evidence surfaces gain clear focus/selection feedback. */
+.incident-nav button { transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease; }
+.incident-nav button:hover { transform: translateX(2px); }
+.finding-card, .gap-card, .timeline-item, .audit-row {
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.finding-card:hover, .gap-card:hover {
+  border-color: rgba(125,231,255,.34);
+  box-shadow: 0 12px 30px rgba(0,0,0,.2), 0 0 22px rgba(125,231,255,.055);
+}
+
+/* Respect the user's motion setting and keep the mobile experience quiet. */
+@media (max-width: 760px) {
+  body::after { opacity: .075; }
+  .pipeline-card::before { display: none; }
+  .pipeline-node:hover, .incident-nav button:hover { transform: none; }
+  .sentinel-hero::before { animation-duration: 28s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after, .topbar::after, .brand-mark::after,
+  .sentinel-hero::before { animation: none !important; }
+  .brand-mark, .bento-card, .tool-card, .workspace-card, .getting-started-step,
+  .pipeline-node, .pipeline-icon, .bento-icon, .incident-nav button,
+  .btn, .mini-btn, .sentinel-primary, .sentinel-secondary {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+
+/* FIRSTLIGHT investigation task board */
+.case-task-form {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem;
+  margin-block: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--arcade-violet, #a78bfa) 24%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, #120d25 86%, transparent);
+}
+.case-task {
+  display: grid;
+  gap: 0.65rem;
+}
+.case-task .panel-heading {
+  align-items: center;
+  gap: 0.75rem;
+}
+.case-task .panel-heading > strong {
+  overflow-wrap: anywhere;
+}
+.case-task .form-grid select {
+  width: 100%;
+}
+@media (max-width: 560px) {
+  .case-task-form,
+  .case-task {
+    padding: 0.8rem;
+  }
+}

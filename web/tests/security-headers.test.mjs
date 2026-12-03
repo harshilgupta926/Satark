@@ -17,3 +17,9 @@ test('development CSP retains the Next.js runtime requirement', () => {
   assert.match(csp, /script-src[^;]*'unsafe-eval'/);
   assert.match(csp, /script-src[^;]*'wasm-unsafe-eval'/);
 });
+
+test('Next.js production config suppresses the framework fingerprint header', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = await readFile(new URL('../next.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /poweredByHeader:\s*false/);
+});

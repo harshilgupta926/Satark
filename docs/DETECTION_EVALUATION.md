@@ -49,3 +49,19 @@ The YARA CI corpus is synthetic and deliberately small. Its precision/recall/FPR
 ## Recommended release report
 
 Record corpus provenance/license, sample counts, file-type mix, time period, train/test split, scanner version, ruleset SHA-256, imported intelligence snapshot SHA-256, per-class metrics, unscanned files, and a reviewed false-positive table. Never publish malware binaries or sensitive samples without authorization.
+
+
+## Repeatable performance benchmark
+
+A separate benchmark harness is available at `scripts/benchmark_file_guard.py`. It accepts a caller-supplied corpus and produces a JSON report with per-file median/p95 wall time, CPU time, peak Python allocations, SHA-256, detected type, and aggregate throughput grouped by detected type.
+
+Example:
+
+```bash
+python scripts/benchmark_file_guard.py \
+  --samples /path/to/legally-obtained-corpus \
+  --repeats 5 \
+  --output-json /tmp/satark-file-guard-benchmark.json
+```
+
+The benchmark is offline and does not execute, unpack, upload or transmit samples. Its memory metric is Python `tracemalloc` allocation, **not** total process RSS. Compare results only when hardware, OS, Python version, corpus composition, scanner revision, and repeat count are recorded. The small unit-test fixtures validate the report contract; they are not representative performance evidence.
