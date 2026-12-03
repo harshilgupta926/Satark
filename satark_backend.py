@@ -44,20 +44,20 @@ SESSION_TTL_DAYS = 14
 DUMMY_PASSWORD_HASH = PASSWORDS.hash("not-a-real-user-password-for-timing-equalization")
 MAX_UPLOAD = 4 * 1024 * 1024
 
-EXPECTED_SCHEMA_REVISION = "20261109_0010"
+EXPECTED_SCHEMA_REVISION = "20261109_0011"
 REQUIRED_SCHEMA_TABLES = (
     "satark_users", "satark_sessions", "satark_tenants", "satark_memberships",
     "satark_cases", "satark_case_notes", "satark_evidence", "satark_findings",
     "satark_reports", "satark_audit_events", "satark_approvals",
     "satark_investigation_jobs", "satark_ingestion_checkpoints",
     "satark_email_verification_tokens", "satark_password_reset_tokens",
-    "satark_auth_throttles", "satark_mfa_factors", "satark_workspace_invitations",
+    "satark_auth_throttles", "satark_mfa_factors", "satark_workspace_invitations", "satark_case_tasks",
 )
 POSTGRES_RLS_TABLES = (
     "satark_tenants", "satark_memberships", "satark_cases", "satark_case_notes", "satark_evidence",
     "satark_findings", "satark_reports", "satark_audit_events", "satark_approvals",
     "satark_ingestion_checkpoints", "satark_investigation_jobs",
-    "satark_workspace_invitations",
+    "satark_workspace_invitations", "satark_case_tasks",
 )
 EVIDENCE_CONTENT_TYPES = frozenset({"application/pdf", "image/png", "image/jpeg", "application/zip", "text/plain", "application/json"})
 
@@ -939,7 +939,7 @@ def storage_health():
                         'satark_evidence', 'satark_findings', 'satark_reports',
                         'satark_audit_events', 'satark_approvals',
                         'satark_ingestion_checkpoints', 'satark_investigation_jobs',
-                        'satark_workspace_invitations'
+                        'satark_workspace_invitations', 'satark_case_tasks'
                     )
                 """)).all()
                 policies = connection.execute(text("""
@@ -950,7 +950,7 @@ def storage_health():
                         'satark_evidence', 'satark_findings', 'satark_reports',
                         'satark_audit_events', 'satark_approvals',
                         'satark_ingestion_checkpoints', 'satark_investigation_jobs',
-                        'satark_workspace_invitations'
+                        'satark_workspace_invitations', 'satark_case_tasks'
                       )
                 """)).scalar_one()
                 function_ready = connection.execute(text("""
