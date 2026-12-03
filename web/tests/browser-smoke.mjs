@@ -629,17 +629,29 @@ async function inspectViewport(viewport, label) {
       ]);
       assert.equal(mediaStatus.kind, 'ready',
         'synthetic WebM must load local metadata; received ' + JSON.stringify(mediaStatus));
-      await page.getByRole('button', { name: /inspect six representative frames/i }).click();
-      const samplingOutcome = await Promise.race([
-        page.getByRole('heading', { name: /sampled frame timeline/i }).waitFor().then(() => ({ kind: 'complete' })),
-        page.locator('.local-review-page').getByRole('alert').waitFor().then(async () => ({
-          kind: 'error',
-          text: await page.locator('.local-review-page').getByRole('alert').innerText(),
-        })),
-      ]);
-      assert.equal(samplingOutcome.kind, 'complete',
-        'bounded frame sampling should complete; received ' + JSON.stringify(samplingOutcome));
+      const inspectButton = page.getByRole('button', { name: /inspect six representative frames/i });
+      await inspectButton.click();
+      // Wait for the actual processing state to settle rather than allowing a
+      // missing alert/heading locator to mask the browser's real failure.
+      let samplingSettled = false;
+      try {
+        await page.waitForFunction(() => {
+          const button = [...document.querySelectorAll('button')]
+            .find(item => /inspect six representative frames|sampling frames locally/i.test(item.innerText));
+          const heading = [...document.querySelectorAll('h1,h2,h3')]
+            .some(item => /sampled frame timeline/i.test(item.innerText));
+          return heading || (button && !button.disabled && /inspect six representative frames/i.test(button.innerText));
+        }, null, { timeout: 30_000 });
+        samplingSettled = true;
+      } catch {
+        // Capture the stalled state below so CI artifacts show the real UI.
+      }
       await page.screenshot({ path: path.join(artifactDir, `media-review-${label}.png`), fullPage: true });
+      const samplingHeadingVisible = await page.getByRole('heading', { name: /sampled frame timeline/i }).isVisible().catch(() => false);
+      const samplingError = await page.locator('.local-review-page [role="alert"]').innerText().catch(() => 'No page alert was rendered.');
+      const samplingState = await page.locator('.local-review-page').innerText().catch(() => 'Media review page was unavailable.');
+      assert.ok(samplingSettled && samplingHeadingVisible,
+        'bounded frame sampling should complete; alert=' + samplingError + '; page=' + samplingState.slice(-1800));
       assert.equal(await page.locator('.media-frame-card').count(), 6,
         'media review should sample six bounded representative frames');
       assert.match(await page.locator('.local-review-hash').innerText(), /[a-f0-9]{64}/i,
