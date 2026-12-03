@@ -6,6 +6,7 @@ import './design-system.css';
 import './arcade-refresh.css';
 import './satark-redesign.css';
 import RouteExperience from './route-experience';
+import ArcadeAtmosphere from '../components/arcade-atmosphere';
 import SiteFooter from './site-footer';
 import { LocalModeNotice } from './local-workspace-panel';
 
@@ -19,7 +20,7 @@ export const viewport: Viewport = { themeColor: '#f4f6fa', colorScheme: 'light' 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={GeistSans.variable + ' ' + GeistMono.variable}>
-      <body><RouteExperience /><LocalModeNotice />{children}<SiteFooter /></body>
+      <body><ArcadeAtmosphere /><RouteExperience /><LocalModeNotice />{children}<SiteFooter /></body>
     </html>
   );
 }
