@@ -312,6 +312,9 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
                     f"The Wazuh Indexer record carries source rule level {wazuh_level}. This preserves the source detector's severity context; it is not an independently calibrated probability or proof of compromise. Corroborate the underlying event and host context.",
                     severity, [evidence_id], "medium" if wazuh_level >= 10 else "low",
                 )
+                # Keep vendor severity distinct from the conservative rule severity.
+                findings[-1]["source_severity"] = severity
+                findings[-1]["source_rule_level"] = wazuh_level
 
         if (kind in {"authentication", "login", "sign_in"} or "login" in searchable or "sign-in" in searchable) and (
             details.get("novel_source") is True
