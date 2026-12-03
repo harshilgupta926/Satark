@@ -199,7 +199,7 @@ export default function CaseTaskBoard({
         </div>
       </div>
       {(() => {
-        const template = getInvestigationTemplate(templateId);
+        const template = getInvestigationTemplate(templateId) as InvestigationTemplate | null;
         if (!template) return null;
         return <>
           <p className="hint">{template.description}</p>
