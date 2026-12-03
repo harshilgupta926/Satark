@@ -26,7 +26,7 @@ A source file or passing mock does not close an external acceptance gate. Status
 | 7 | WorkManager reliability | `FolderScanWorker.kt`, `MainActivity.kt`, `docs/ANDROID_DEVICE_QA.md` | Implemented — external verification open | Record reboot, Doze, battery saver, force-stop and OEM-specific behavior; preserve best-effort wording. |
 | 8 | Cancellation and recovery | `MainActivity.kt`, `FolderScanWorker.kt`, `tests/test_android_emulator_smoke.py` | Partial | Verify cancellation state, per-file outcomes and safe continuation/rescan after interrupted jobs; no partial run may be reported as complete. |
 | 9 | Searchable scan history and export | `file_guard/history.py`, `file_guard/report.py`, `MainActivity.kt`, `tests/test_file_guard_reports_and_evaluation.py` | Implemented — automated evidence | Verify filters, detail view, evidence verification and exports on a device with realistic history volume. |
-| 10 | Physical Android acceptance | `scripts/android_emulator_smoke.py`, `docs/ANDROID_DEVICE_QA.md` | Blocked externally | Complete device matrix, performance/battery measurements, privacy/network checks and signed APK hash record. |
+| 10 | Physical Android acceptance | `scripts/android_emulator_smoke.py`, `scripts/android_physical_device_acceptance.py`, `tests/test_android_physical_device_acceptance.py`, `docs/ANDROID_DEVICE_QA.md` | Read-only physical-device baseline collector implemented; real device/share-flow acceptance blocked externally | Run WhatsApp/Telegram/SAF/WorkManager/performance/privacy matrix on physical ARM64 devices; attach APK SHA and operator evidence. |
 
 ## B. Detection engine and intelligence
 
@@ -34,8 +34,8 @@ A source file or passing mock does not close an external acceptance gate. Status
 |---:|---|---|---|---|
 | 11 | Unified detection pipeline | `file_guard/engine.py`, `file_guard/agents.py`, `web/src/lib/detection-engine.mjs`, `tests/test_analysis_engine.py` | Partial | Normalize cross-product result contracts and verify all supported tools preserve source/evidence/limitations. |
 | 12 | Explainable findings | `file_guard/agents.py`, `web/src/lib/detection-engine.mjs`, `docs/ANALYSIS_LIMITATIONS.md` | Partial | Require rule/signal ID, severity, evidence, confidence limits and actionable next step for each finding. |
-| 13 | False-positive evaluation | `scripts/evaluate_file_guard.py`, `docs/DETECTION_EVALUATION.md` | Implemented evaluator; independent corpus blocked externally | Publish metrics from a separate, labelled, licensed, representative corpus with confidence intervals. |
-| 14 | False-negative evaluation | `scripts/evaluate_file_guard.py`, `tests/test_file_guard.py`, `docs/DETECTION_EVALUATION.md` | Partial | Add independently labelled obfuscated/packed/modified/unseen samples and reviewed miss analysis. |
+| 13 | False-positive evaluation | `scripts/evaluate_file_guard.py`, `scripts/validate_detection_corpus.py`, `tests/test_validate_detection_corpus.py`, `docs/MALWARE_CORPUS_ACQUISITION.md` | Evaluator and provenance/hash validator implemented; corpus and independent review blocked externally | Acquire terms-approved corpus, validate manifest, run holdout evaluation and publish reviewed false-positive metrics/confidence intervals. |
+| 14 | False-negative evaluation | `scripts/evaluate_file_guard.py`, `scripts/validate_detection_corpus.py`, `docs/MALWARE_CORPUS_ACQUISITION.md` | Evaluation path implemented; independent malware corpus and miss review blocked externally | Add legally acquired time/family-held-out binaries and publish reviewed missed-family analysis. |
 | 15 | Intelligence freshness and provenance | `file_guard/intelligence.py`, `web/src/lib/local-ioc-cache.mjs`, `scripts/import-local-ioc-cache.mjs`, `docs/LOCAL_IOC_CACHE.md` | Partial | Add operator lifecycle evidence for license, import, normalization, expiry, freshness and rollback; stale/empty must remain unavailable. |
 | 16 | Versioned rule management | `firstlight_rules.py`, `docs/FIRSTLIGHT_DETECTION_RULES.md` | Partial | Confirm rule metadata/version/review date and operator workflow for all deployed rules. |
 | 17 | Positive/negative/boundary rule tests | `tests/test_firstlight_rules.py`, `tests/test_file_guard_yara.py`, `tests/fixtures/yara/` | Implemented — automated evidence | Ensure each production rule ships with positive, negative and boundary fixtures. |
@@ -77,14 +77,14 @@ A source file or passing mock does not close an external acceptance gate. Status
 
 | # | Requirement | Implementation / evidence | Current disposition | Closure evidence |
 |---:|---|---|---|---|
-| 41 | Real Wazuh connectivity | `firstlight_wazuh.py`, `docs/FIRSTLIGHT_WAZUH_INTEGRATION.md`, `scripts/bootstrap_wazuh_lab.sh` | Blocked externally | Connect an authorized Wazuh 4.14.x lab with rotated credentials and trusted TLS; attach sanitized acceptance record. |
+| 41 | Real Wazuh connectivity | `firstlight_wazuh.py`, `docs/FIRSTLIGHT_WAZUH_INTEGRATION.md`, `scripts/bootstrap_wazuh_lab.sh`, `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md` | Lab bootstrap and live probes exist; live connectivity blocked externally | Start owner-controlled Wazuh 4.14.x lab with trusted TLS, rotated credentials and authorized disposable agents; attach sanitized acceptance record. |
 | 42 | Real alert ingestion | `firstlight_wazuh_worker.py`, `firstlight_ingest.py`, `tests/test_firstlight_wazuh_live_acceptance.py` | Code and gated acceptance harness exist; live verification open | Ingest actual lab alerts and verify provenance, hashes, tenant/case linkage and persistence. |
 | 43 | Alert normalization | `firstlight_wazuh.py`, `firstlight_ingest.py`, `tests/test_firstlight_wazuh.py` | Partial | Validate schemas for representative Wazuh event families and preserve original source records. |
 | 44 | Durable ingestion/checkpoint | `firstlight_wazuh_worker.py`, `tests/test_firstlight_wazuh_worker.py` | Implemented — automated evidence | Prove process-restart checkpoint continuity in the authorized lab. |
 | 45 | Duplicate/delayed event handling | `firstlight_wazuh_worker.py`, `tests/test_firstlight_wazuh_worker.py` | Implemented — automated evidence | Exercise overlapping polling windows and delayed real events with restart. |
 | 46 | Alert triage filters | `web/src/app/firstlight/`, `firstlight_api.py` | Partial | Verify severity/agent/rule/time/source/status/case filters against a realistic alert volume. |
 | 47 | Request/approve/execute separation | `firstlight_response_api.py`, `firstlight_response_executor.py`, `tests/test_firstlight_response_api.py` | Implemented — automated evidence | Execute full separation with distinct disposable lab identities; ensure no single identity can bypass. |
-| 48 | Endpoint response execution | `firstlight_response_executor.py`, `scripts/firstlight_live_response.py`, `docs/FIRSTLIGHT_LIVE_RESPONSE.md` | Blocked externally | Run allowlisted built-in response only on disposable agents; independently verify endpoint state. |
+| 48 | Endpoint response execution | `firstlight_response_api.py`, `firstlight_response_executor.py`, `integrations/response_actions.py`, `scripts/install_wazuh_agent_response.sh`, `scripts/install_wazuh_manager_response.sh`, `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md` | Guarded execution code and install scripts exist; actual action/reversal blocked externally | Execute controlled IP block only against a dedicated test-client IP on a disposable agent; prove endpoint state and TTL/manual reversal with four identities. |
 | 49 | Reversal/recovery | `firstlight_response_executor.py`, `tests/test_firstlight_response_executor.py` | Partial / live evidence open | Test TTL, manual reversal, uncertain result, lost connectivity and operator recovery in lab. |
 | 50 | Response operations monitoring | `firstlight_response_api.py`, `web/src/app/firstlight/live-response-panel.tsx` | Partial | Surface pending/expired/unknown/failed-reversal/verification states from durable ledger with alerts. |
 
@@ -116,7 +116,7 @@ A source file or passing mock does not close an external acceptance gate. Status
 | 67 | Purposeful animations | `web/src/app/satark-arcade-finish.css`, `arcade-atmosphere.tsx` | Implemented — automated contract evidence | Manual motion review, reduced-motion and low-power device check. |
 | 68 | Responsive layouts | `web/tests/browser-smoke.mjs` | Automated viewport coverage; physical QA open | Verify real 320/390/tablet/laptop/ultrawide devices, zoom and touch targets. |
 | 69 | WCAG 2.2 AA | `web/tests/browser-smoke.mjs`, axe checks, reduced-motion tests | Partial | Manual keyboard, screen-reader, contrast and focus-order audit; document exceptions. |
-| 70 | First-time usability tests | No user-study results in repository | Blocked externally | Five unfamiliar users complete scan, URL, case, evidence and report tasks; record task success and observations. |
+| 70 | First-time usability tests | `docs/USABILITY_ACCEPTANCE_STUDY.md` | Study protocol implemented; participant sessions blocked externally | Recruit at least five unfamiliar participants, run task protocol, publish anonymized outcomes and retest fixes. |
 
 ## H. Security, privacy and architecture
 
@@ -131,18 +131,18 @@ A source file or passing mock does not close an external acceptance gate. Status
 | 77 | Cryptographic review | `web/src/lib/evidence-signature.mjs`, `firstlight_engine.py`, `firstlight_response_api.py` | Partial | Formal review of signing, key storage/rotation, randomness, encryption and threat boundaries. |
 | 78 | Dependency/supply-chain security | Dependabot, npm/pip audits, CodeQL workflows | Automated scans; container/license breadth open | Verify exact-head scans, container image scanning, license inventory and remediation SLA. |
 | 79 | Formal threat model | `docs/ARCHITECTURE.md`, `docs/SECURITY_IMPLEMENTATION_PLAN.md` | Partial | Maintain explicit assets, actors, trust boundaries, abuse cases, mitigations and residual risks. |
-| 80 | Independent security assessment | OWASP ASVS/WSTG/MASVS reference docs | Blocked externally | Commission/perform authorized independent assessment; attach findings and retest evidence. |
+| 80 | Independent security assessment | `docs/SECURITY_REVIEW_ASVS.md`, `.github/workflows/security-dast.yml`, CodeQL workflow | Review protocol and manual ZAP passive baseline added; independent assessment blocked externally | Independent reviewer maps ASVS/WSTG/MASVS, tests trust boundaries and retests findings on exact candidate SHA. |
 
 ## I. Backend, infrastructure and reliability
 
 | # | Requirement | Implementation / evidence | Current disposition | Closure evidence |
 |---:|---|---|---|---|
-| 81 | Production deployment | `docs/PRODUCTION_DEPLOYMENT.md`, `docs/PRODUCTION_READINESS_AUDIT.md` | Blocked externally | Deploy exact tested SHA in controlled environment and verify API/version/authenticated journeys. |
+| 81 | Production deployment | `docs/PRODUCTION_DEPLOYMENT.md`, `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md` | Deployment runbook exists; no SATARK deployment configured in connected Render workspace | Provision owner-controlled host/domain/storage after cost approval; deploy exact tested SHA and verify authenticated workflows. |
 | 82 | PostgreSQL correctness | `tests/test_satark_postgres.py`, `tests/test_satark_migrations.py`, FIRSTLIGHT API CI | Implemented — automated evidence | Validate migration/rollback and concurrency against owner production-like DB. |
 | 83 | Worker reliability | `firstlight_investigation_worker.py`, `firstlight_wazuh_worker.py`, worker tests | Implemented — automated evidence | Run crash/restart/retry/dead-letter tests with actual broker/storage and Wazuh lab. |
 | 84 | Object storage | `firstlight_api.py`, `tests/test_evidence_store.py`, deployment docs | Partial | Exercise the configured production provider, credentials, lifecycle and recovery; no mock-only closure. |
-| 85 | Backup automation | `scripts/satark_backup.py`, `scripts/run_satark_backup.sh`, `docs/PRODUCTION_BACKUPS.md` | Implemented — automated/local evidence | Verify encrypted off-host schedule, retention, access controls and restore-point monitoring. |
-| 86 | Recovery drills | `scripts/postgres_backup_restore_drill.py`, `tests/test_satark_backup.py` | Local/CI drill only; production restore open | Restore a complete isolated environment and verify DB/evidence/audit/tenant/ledger readback. |
+| 85 | Backup automation | `scripts/satark_backup.py`, `scripts/run_satark_backup.sh`, `docs/PRODUCTION_BACKUPS.md` | Backup code and Restic configuration documented; off-host provider not configured | Configure an independent encrypted Restic repository, scheduler, retention, alerting and access controls in owner environment. |
+| 86 | Recovery drills | `scripts/postgres_backup_restore_drill.py`, `tests/test_satark_backup.py`, `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md` | Automated/local drill exists; off-host production restore blocked externally | Restore a real encrypted off-host snapshot on a separate host and verify DB/evidence/audit/tenant/ledger readback plus RPO/RTO. |
 | 87 | Observability | Structured logging and health snapshots: `web/src/lib/health-snapshot.mjs`, API health routes | Partial | Add/verify production metrics, traces and correlation IDs with sensitive-data redaction. |
 | 88 | Operational alerts | Deployment and health checks | Not established as complete operator alerting | Configure alert delivery and test downtime/worker/backup/storage/Wazuh/response failure notifications. |
 | 89 | Performance SLOs | No complete published SLO matrix identified | Not implemented | Set and measure p95 latency, throughput, scan resource budgets and job queue age. |
@@ -155,13 +155,21 @@ A source file or passing mock does not close an external acceptance gate. Status
 | 91 | Full test suite | `.github/workflows/ci.yml`, `web-ci.yml`, `android-file-guard.yml`, `firstlight-api-ci.yml` | Current-head CI in progress at tracker creation | Require all required workflows green on one final immutable SHA; cancelled/superseded runs do not count. |
 | 92 | End-to-end journeys | `web/tests/browser-smoke.mjs`, `web/tests/live-journey.mjs`, `tests/e2e_smoke.py` | Partial | Cover complete real persistence and failure paths across all major products. |
 | 93 | Real integration acceptance | `scripts/accept_firstlight_wazuh_live.py`, `scripts/accept_firstlight_worker_live.py`, PostgreSQL CI | Harnesses exist; external integrations open | Test actual SMTP, storage, Wazuh and devices in approved disposable infrastructure. |
-| 94 | Physical Android tests | `docs/ANDROID_DEVICE_QA.md`, `scripts/android_emulator_smoke.py` | Blocked externally | Execute physical device matrix and attach sanitized device/run records. |
+| 94 | Physical Android tests | `docs/ANDROID_DEVICE_QA.md`, `scripts/android_physical_device_acceptance.py`, `tests/test_android_physical_device_acceptance.py` | Baseline collector added; physical tests blocked externally | Execute physical device matrix and attach sanitized device/run records. |
 | 95 | Security regression tests | `tests/test_authorization_matrix.py`, upload/URL/response tests, CodeQL | Implemented — automated evidence | Add regression test for each confirmed security issue and run adversarial suite on final SHA. |
 | 96 | API documentation | `docs/FIRSTLIGHT_WAZUH_API.md`, `docs/SELF_HOSTED_BACKEND.md`, API schema routes | Partial | Publish versioned endpoint schemas, auth, bounds, errors, examples and compatibility policy. |
 | 97 | Operator documentation | `docs/PRODUCTION_DEPLOYMENT.md`, `docs/FIRSTLIGHT_BACKUP_RESTORE.md`, runbooks | Partial | Validate fresh install/upgrade/troubleshoot/backup/restore/incident/rollback from clean host. |
 | 98 | User documentation | `android/README.md`, `docs/OFFLINE_FILE_GUARD.md`, web onboarding | Partial | Have non-developers follow guides without assistance and update unclear steps. |
 | 99 | Release provenance | GitHub workflows and release docs; no current signed release evidence confirmed | Partial | Produce signed APK/container/web artifacts, SHA-256 checksums, SBOM and provenance attestation for release SHA. |
-| 100 | Independent final acceptance | No independent acceptance record for current candidate | Blocked externally | Independent operator installs exact release, follows docs, runs core workflows and signs off recorded evidence. |
+| 100 | Independent final acceptance | `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md`, `docs/SECURITY_REVIEW_ASVS.md`, `docs/USABILITY_ACCEPTANCE_STUDY.md` | Acceptance protocol documented; no independent sign-off | Independent operator installs exact release, follows docs, runs core workflows and signs off recorded evidence. |
+
+## Added acceptance tooling (current branch work)
+
+- `scripts/android_physical_device_acceptance.py` collects a privacy-minimized baseline from one physical device. It explicitly leaves real share/SAF/WorkManager checks pending.
+- `scripts/validate_detection_corpus.py` checks dataset provenance fields, independent-label declaration, split metadata, duplicate hashes and per-sample SHA-256. It does not validate the truth of labels or license terms.
+- `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md` gives exact procedures for physical Android, Wazuh response, tenant/object storage, malware corpus, production restore and independent review.
+- `docs/SECURITY_REVIEW_ASVS.md` and `docs/USABILITY_ACCEPTANCE_STUDY.md` define external review protocols.
+- `.github/workflows/security-dast.yml` adds a manual ZAP passive baseline against an ephemeral production Next.js build. It is not an authenticated penetration test.
 
 ## Exact-head CI snapshot at tracker creation
 
