@@ -5,7 +5,14 @@
  */
 export const INVESTIGATION_TEMPLATE_VERSION = '1.0.0';
 
-export const INVESTIGATION_TEMPLATES = Object.freeze([
+function deepFreeze(value) {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  Object.values(value).forEach(deepFreeze);
+  return value;
+}
+
+export const INVESTIGATION_TEMPLATES = deepFreeze([
   {
     id: 'phishing-triage',
     title: 'Phishing and suspicious message',
