@@ -858,14 +858,6 @@ class TaskInput(BaseModel):
     assigned_to: str | None = None
     due_at: datetime | None = None
 
-    @field_validator("due_at")
-    @classmethod
-    def validate_due_at_timezone(cls, value: datetime | None) -> datetime | None:
-        if value is not None and value.tzinfo is None:
-            raise ValueError("due_at must include an explicit timezone.")
-        return value
-
-
 class FindingInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tenant_id: str
@@ -1774,6 +1766,8 @@ def create_case_task(body: TaskInput, user: User = Depends(current_user), db: Se
         raise HTTPException(404, "Case not found.")
     if body.priority not in {"low", "normal", "high", "urgent"}:
         raise HTTPException(400, "Invalid task priority.")
+    if body.due_at is not None and body.due_at.tzinfo is None:
+        raise HTTPException(400, "due_at must include an explicit timezone.")
     if body.assigned_to:
         membership = db.scalar(select(Membership).where(
             Membership.tenant_id == body.tenant_id, Membership.user_id == body.assigned_to
