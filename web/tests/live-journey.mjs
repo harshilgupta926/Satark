@@ -52,8 +52,8 @@ try {
   await page.setInputFiles('#private-evidence-file', csv);
   await page.getByRole('button', { name: /upload private file/i }).click();
   await page.getByText(/Private file uploaded/).waitFor();
-  await page.getByRole('button', { name: /verify last uploaded/i }).click();
-  await page.getByText(/Integrity match/).waitFor();
+  await page.getByRole('button', { name: /verify sha-256/i }).first().click();
+  await page.getByText(/SHA-256 verified/).first().waitFor();
   await page.getByRole('button', { name: /run durable investigation/i }).click();
   await page.getByText(/Durable investigation completed/).waitFor({ timeout: 60000 });
   await page.getByRole('button', { name: /verify audit chain/i }).click();
