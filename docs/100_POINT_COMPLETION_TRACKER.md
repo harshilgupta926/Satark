@@ -54,7 +54,7 @@ A source file or passing mock does not close an external acceptance gate. Status
 | 25 | IOC management | `firstlight_rules.py`, `firstlight_engine.py`, `web/src/data/local-ioc-cache.json`, `docs/LOCAL_IOC_CACHE.md` | Partial | Establish case-linked IOC CRUD, provenance, confidence, lifecycle and import/export. |
 | 26 | Evidence-to-finding traceability | `firstlight_engine.py`, `tests/test_evidence_engine.py`, `web/src/components/ui/integrity-ledger.tsx` | Implemented — automated evidence | Verify each persisted finding links to source evidence, hash and timeline event in the hosted UI. |
 | 27 | Case collaboration | `firstlight_api.py`, `web/src/app/api/cases/notes/`, `web/tests/case-notes-api.test.mjs` | Partial | Add/verify mentions, notifications, review requests and activity feed across distinct user identities. |
-| 28 | Cross-entity case search | `firstlight_api.py`, `web/src/app/firstlight/` | Not established | Implement tenant-scoped indexed search across cases, evidence, IOCs, findings and reports with authorization tests. |
+| 28 | Cross-entity case search | `web/src/lib/case-search.mjs`, `web/tests/case-search.test.mjs`, `web/src/app/firstlight/persistent-case-panel.tsx` | Workspace case-list search implemented with unit tests; server-side cross-entity search remains open | Implement tenant-scoped indexed search across evidence, IOCs, findings and reports with authorization tests. |
 | 29 | Investigation templates | `docs/AGENTIC_INVESTIGATION_WORKFLOW.md`, `firstlight_rules.py` | Not established as user-selectable templates | Add structured phishing, malware, endpoint, credential and network investigation templates with versioned fields. |
 | 30 | Closure/reopen with immutable history | `firstlight_api.py`, `firstlight_engine.py`, `tests/test_firstlight_api.py` | Partial | Require closure summary/classification/unresolved issues and prove reopening appends history without rewriting prior events. |
 
@@ -167,6 +167,7 @@ A source file or passing mock does not close an external acceptance gate. Status
 
 - `scripts/android_physical_device_acceptance.py` collects a privacy-minimized baseline from one physical device. It explicitly leaves real share/SAF/WorkManager checks pending.
 - `scripts/validate_detection_corpus.py` checks dataset provenance fields, independent-label declaration, split metadata, duplicate hashes and per-sample SHA-256. It does not validate the truth of labels or license terms.
+- FIRSTLIGHT saved cases now have a tested client-side search across title, case ID, status, severity and assignee; this is not yet indexed server-side search across evidence/IOCs/findings/reports.
 - `docs/EXTERNAL_ACCEPTANCE_RUNBOOK.md` gives exact procedures for physical Android, Wazuh response, tenant/object storage, malware corpus, production restore and independent review.
 - `docs/SECURITY_REVIEW_ASVS.md` and `docs/USABILITY_ACCEPTANCE_STUDY.md` define external review protocols.
 - `.github/workflows/security-dast.yml` adds a manual ZAP passive baseline against an ephemeral production Next.js build. It is not an authenticated penetration test.
