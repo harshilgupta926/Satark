@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, RefreshCw, ShieldCheck } from '../../components/icons';
 import SiteHeader from '../site-header';
 import { DeviceWorkspacePanel, useLocalMode } from '../local-workspace-panel';
