@@ -867,7 +867,7 @@ def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Naive due date",
         "due_at": "2026-12-04T10:30:00",
     }, headers=origin())
-    assert naive_due_date.status_code == 422
+    assert naive_due_date.status_code == 400
 
     unknown_assignee = client.post("/api/tasks", json={
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Unknown assignee",
