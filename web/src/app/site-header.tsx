@@ -21,6 +21,7 @@ export default function SiteHeader() {
   const localMode = useLocalMode();
   const [tilting, setTilting] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   // Keep compact navigation predictable across route and keyboard navigation.
@@ -28,7 +29,10 @@ export default function SiteHeader() {
   useEffect(() => {
     if (!mobileOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileOpen(false);
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        mobileToggleRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
@@ -72,7 +76,7 @@ export default function SiteHeader() {
           <span className={'brand-mark' + (tilting ? ' is-tilting' : '')} aria-hidden="true">S</span>
           <span>SATARK<span className="brand-period">.</span></span>
         </Link>
-        <button type="button" className="mobile-nav-toggle"
+        <button ref={mobileToggleRef} type="button" className="mobile-nav-toggle"
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={mobileOpen} aria-controls="primary-navigation"
           onClick={() => setMobileOpen(open => !open)}>
