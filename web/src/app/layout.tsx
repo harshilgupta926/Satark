@@ -8,6 +8,7 @@ import './design-system.css';
 import './arcade-refresh.css';
 import './satark-redesign.css';
 import './satark-arcade-finish.css';
+import './satark-arcade-pro.css';
 import RouteExperience from './route-experience';
 import ArcadeAtmosphere from '../components/arcade-atmosphere';
 import SiteFooter from './site-footer';
