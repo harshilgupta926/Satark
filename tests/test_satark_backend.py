@@ -854,7 +854,7 @@ def test_case_tasks_are_persistent_tenant_scoped_and_audited(client, monkeypatch
 
 def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
     monkeypatch.setattr(backend, "PASSWORDS", PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1))
-    register(client, "task-validation-owner@example.test")
+    owner_id = register(client, "task-validation-owner@example.test")
     tenant_id = client.post("/api/workspaces", json={"name": "Task Validation"}, headers=origin()).json()["id"]
     case = client.post("/api/cases", json={"tenant_id": tenant_id, "title": "Task validation case"}, headers=origin()).json()["case"]
 
@@ -862,6 +862,11 @@ def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Invalid priority", "priority": "emergency",
     }, headers=origin())
     assert invalid_priority.status_code == 400
+
+    blank_title = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "   ",
+    }, headers=origin())
+    assert blank_title.status_code == 400
 
     naive_due_date = client.post("/api/tasks", json={
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Naive due date",
@@ -874,6 +879,12 @@ def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
         "assigned_to": "00000000-0000-4000-8000-000000000000",
     }, headers=origin())
     assert unknown_assignee.status_code == 400
+
+    invalid_assignee_shape = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Invalid assignee shape",
+        "assigned_to": "not-a-user-id",
+    }, headers=origin())
+    assert invalid_assignee_shape.status_code == 400
 
     task = client.post("/api/tasks", json={
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Analyst task",
@@ -892,6 +903,12 @@ def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
         "tenant_id": tenant_id, "case_id": case["id"], "task_id": task["id"], "status": "done",
     }, headers=origin())
     assert update_status.status_code == 200, update_status.text
+
+    denied_assignment_create = client.post("/api/tasks", json={
+        "tenant_id": tenant_id, "case_id": case["id"], "title": "Analyst cannot assign",
+        "assigned_to": owner_id,
+    }, headers=origin())
+    assert denied_assignment_create.status_code == 403
 
     denied_assignment = client.patch("/api/tasks", json={
         "tenant_id": tenant_id, "case_id": case["id"], "task_id": task["id"], "assigned_to": analyst_id,
