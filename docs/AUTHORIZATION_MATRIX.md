@@ -40,6 +40,9 @@ membership in the requested tenant with an allowed role. Roles: `owner`, `respon
 | PATCH | /api/cases | owner, responder |
 | GET | /api/cases/notes | Member |
 | POST | /api/cases/notes | owner, responder, analyst |
+| GET | /api/tasks | Member (case and tenant must match) |
+| POST | /api/tasks | owner, responder, analyst |
+| PATCH | /api/tasks | owner, responder, analyst (only owner/responder can assign) |
 | GET | /api/findings | Member |
 | POST | /api/findings | owner, responder, analyst |
 | GET | /api/reports | Member |
