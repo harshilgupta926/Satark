@@ -67,7 +67,12 @@ specific acceptance tests provide deeper interaction coverage where noted.
 
 ## Existing automated evidence reviewed
 
-- `web/tests/browser-smoke.mjs` enumerates all 19 routes.
+- `web/tests/browser-smoke.mjs` enumerates all 19 routes and runs the route
+  checks at desktop (1440px), tablet (768px), mobile (390px) and narrow mobile
+  (320px) viewports. Axe checks run for each route/viewport. Mobile navigation
+  coverage checks its changing accessible name, Escape dismissal and focus
+  restoration; a reduced-motion browser context checks that decorative motion
+  and button transitions are suppressed.
 - `web/tests/local-journey.mjs` exercises browser-only import, case save,
   original evidence upload and digest verification, local investigation,
   audit-chain verification, report snapshot, PDF export, backup integrity,
