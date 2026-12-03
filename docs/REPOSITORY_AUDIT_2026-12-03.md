@@ -55,16 +55,21 @@ specific acceptance tests provide deeper interaction coverage where noted.
 3. Updated `docs/UI_DESIGN.md`; its previous guidance described an older
    Streamlit-first visual system and conflicted with the current Next.js
    synthwave workspace.
-4. A first-pass identifier-count heuristic incorrectly classified the Cases
+4. The first production browser smoke run exposed a stacking regression: the
+   global arcade content layer applied `position: relative` to the fixed route
+   transition veil. The selector now excludes `.route-veil`, and a regression
+   contract test protects the fixed overlay. This was caught by the existing
+   browser geometry assertion rather than hidden by changing the test.
+5. A first-pass identifier-count heuristic incorrectly classified the Cases
    `FormEvent` and Media Review `SyntheticEvent` imports as unused because each
    appeared only once beyond its import in a type annotation. The compiler
    caught this immediately; both required imports were restored. No event
    handler types were removed.
-5. Kept the Streamlit UI, Python modules, Android sources, historical
+6. Kept the Streamlit UI, Python modules, Android sources, historical
    release-evidence records, test fixtures and deployment files. Their
    presence is not evidence of dead code: they are referenced by active
    application paths, CI or documented release/restore workflows.
-6. Scanned the tracked tree for generated outputs and private local artifacts.
+7. Scanned the tracked tree for generated outputs and private local artifacts.
    No tracked `node_modules`, Next build directory, Python bytecode/cache,
    APK, database, archive, log or backup artifact was found. The small
    `web/tests/synthetic-scanned.pdf` is an intentional deterministic browser
