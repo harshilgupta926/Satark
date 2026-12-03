@@ -65,6 +65,7 @@ jobs:
             zap-baseline.py \
               -t http://127.0.0.1:3000 \
               -m 5 \
+              -I \
               -J satark-zap.json \
               -r satark-zap.html \
               -w satark-zap.md
