@@ -1,42 +1,50 @@
 # Arcade theme
 
-The web workspace ships an arcade-cabinet skin: pixel type, neon palette, chunky press-down
-buttons, CRT scanlines and a synthwave floor grid. It is a presentation layer only; no behavior,
-copy, or data flow changes.
+SATARK's Next.js workspace uses a restrained synthwave / arcade visual system:
+midnight-purple surfaces, pink and violet interaction accents, cyan supporting
+signals, and security-state colors that remain semantically distinct. The theme
+is presentation-only; it must not imply a scan, provider connection, threat
+feed, score, or response action that has not actually occurred.
 
 ## Where it lives
 
 | File | Role |
 | --- | --- |
-| `web/src/app/arcade.css` | The whole theme. Every rule is scoped under `.arcade`. |
-| `web/src/app/layout.tsx` | Imports the fonts and stylesheet and sets `class="arcade"` on `<html>`. |
+| `web/src/app/design-system.css` | Shared design tokens and reusable component foundations. |
+| `web/src/app/arcade-refresh.css` | Shared console refinements and layout treatment. |
+| `web/src/app/satark-redesign.css` | SATARK-specific visual layer, responsive states and arcade palette overrides. |
+| `web/src/components/arcade-atmosphere.tsx` | Decorative WebGL atmosphere with low-power and reduced-motion handling. |
+| `web/src/app/layout.tsx` | Imports local fonts and global styles; mounts the decorative atmosphere. |
 
-**Turn it off:** remove `arcade` from the `<html>` className in `layout.tsx`. The previous skin
-(`design-system.css`) is untouched underneath.
+The obsolete, unreferenced `web/src/app/arcade.css` stylesheet was removed.
+Do not reintroduce it as a second competing theme layer.
 
-## Open-source ingredients
+## Typography and visual ingredients
 
 | Ingredient | License | How it is used |
 | --- | --- | --- |
-| [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38 | SIL OFL 1.1 | Headings and buttons, via the `@fontsource/press-start-2p` npm package |
-| [VT323](https://fonts.google.com/specimen/VT323) by Peter Hull | SIL OFL 1.1 | Labels, navigation, chips, via `@fontsource/vt323` |
-| Hard-offset pixel borders, press-down keys | Technique only | Written from scratch, in the spirit of [NES.css](https://github.com/nostalgic-css/NES.css) (MIT) and 8bitcn. No code copied. |
+| Geist | SIL OFL 1.1 | Primary readable interface and body typography. |
+| Press Start 2P | SIL OFL 1.1 | Sparse display/brand moments only. |
+| VT323 | SIL OFL 1.1 | Short arcade labels and supporting display text. |
+| Synthwave gradients, borders and glow | Project-authored CSS | Visual framing, never a substitute for status text. |
 
-Fonts are bundled and served from the app's own origin, so the existing `font-src 'self'`
-Content-Security-Policy is unchanged and no third-party font CDN is contacted at runtime.
+Fonts are bundled and served from the app's own origin. No third-party font
+CDN is required at runtime.
 
-## Guard rails (kept on purpose)
+## Guard rails
 
-- **Readable body copy.** Paragraphs, tables, evidence and code stay in Geist / Geist Mono. Pixel
-  fonts are for headings, buttons and short labels only.
-- **Accessibility.** `tests/browser-smoke.mjs` runs axe on every route at desktop and mobile
-  viewports and passes with the theme on. Focus rings are a thick yellow outline.
-- **Motion is optional.** The floor scroll, blinking cursor and button pulse exist only inside
-  `prefers-reduced-motion: no-preference`; with reduced motion nothing animates and hover does
-  not shift layout.
-- **High contrast.** `prefers-contrast: more` removes the scanlines and floor grid.
-- **Scanlines never block input** (`pointer-events: none`) and are hidden when printing.
-- **No pretend controls.** The theme adds no fake scores, credits, lives or progress bars. The
-  repository's design principle "no pretend controls" still applies: segmented bars only ever
-  render real values.
-- **No horizontal overflow.** Checked at 360 px on every primary route.
+- **Readable body copy.** Paragraphs, tables, evidence and code use Geist /
+  Geist Mono. Pixel fonts are reserved for short display moments.
+- **Accessible state.** Risk and integrity states use text labels as well as
+  color. Focus indicators must remain visible.
+- **Motion is optional.** The WebGL atmosphere pauses when the tab is hidden,
+  uses a low-power context, and respects `prefers-reduced-motion`.
+- **Decorative layers do not intercept input.** The atmosphere canvas is
+  `pointer-events: none` and hidden from assistive technology.
+- **No pretend controls.** Scores, progress, provider status and response
+  controls must reflect real state.
+- **Responsive layouts.** Browser smoke coverage targets desktop, tablet,
+  mobile and narrow mobile widths. A production visual review remains a
+  separate acceptance step.
+- **No horizontal overflow.** Route-level browser checks guard against
+  viewport overflow; manual device QA is still required before release.
