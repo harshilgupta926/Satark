@@ -421,6 +421,24 @@ class Case(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CaseTask(Base):
+    __tablename__ = "satark_case_tasks"
+    __table_args__ = (UniqueConstraint("tenant_id", "case_id", "id", name="uq_satark_task_tenant_case_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("satark_tenants.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("satark_cases.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(240))
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    priority: Mapped[str] = mapped_column(String(16), default="normal")
+    assigned_to: Mapped[str | None] = mapped_column(ForeignKey("satark_users.id", ondelete="SET NULL"), nullable=True, index=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(ForeignKey("satark_users.id", ondelete="RESTRICT"))
+    updated_by: Mapped[str] = mapped_column(ForeignKey("satark_users.id", ondelete="RESTRICT"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class CaseNote(Base):
     __tablename__ = "satark_case_notes"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -828,6 +846,24 @@ class NoteInput(BaseModel):
     tenant_id: str
     case_id: str
     body: str = Field(min_length=1, max_length=4000)
+
+
+class TaskInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tenant_id: str
+    case_id: str
+    title: str = Field(min_length=1, max_length=240)
+    description: str = Field(default="", max_length=4000)
+    priority: str = "normal"
+    assigned_to: str | None = None
+    due_at: datetime | None = None
+
+    @field_validator("due_at")
+    @classmethod
+    def validate_due_at_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("due_at must include an explicit timezone.")
+        return value
 
 
 class FindingInput(BaseModel):
@@ -1710,6 +1746,126 @@ def create_note(body: NoteInput, user: User = Depends(current_user), db: Session
     audit(db, body.tenant_id, user.id, "case.note.created", {"case_id": body.case_id, "note_id": row.id})
     db.commit()
     return {"note": {"id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id, "body": row.body, "created_by": row.created_by, "created_at": row.created_at.isoformat()}}
+
+
+@router.get("/tasks")
+def list_case_tasks(tenant_id: str, case_id: str, user: User = Depends(current_user), db: Session = Depends(db_session)):
+    require_membership(db, user, tenant_id)
+    if not db.scalar(select(Case.id).where(Case.id == case_id, Case.tenant_id == tenant_id)):
+        raise HTTPException(404, "Case not found.")
+    rows = db.scalars(
+        select(CaseTask).where(CaseTask.tenant_id == tenant_id, CaseTask.case_id == case_id)
+        .order_by(CaseTask.created_at.desc()).limit(200)
+    ).all()
+    return {"tasks": [{
+        "id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id,
+        "title": row.title, "description": row.description, "status": row.status,
+        "priority": row.priority, "assigned_to": row.assigned_to,
+        "due_at": row.due_at.isoformat() if row.due_at else None,
+        "created_by": row.created_by, "updated_by": row.updated_by,
+        "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
+    } for row in rows]}
+
+
+@router.post("/tasks", status_code=201)
+def create_case_task(body: TaskInput, user: User = Depends(current_user), db: Session = Depends(db_session)):
+    require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
+    if not db.scalar(select(Case.id).where(Case.id == body.case_id, Case.tenant_id == body.tenant_id)):
+        raise HTTPException(404, "Case not found.")
+    if body.priority not in {"low", "normal", "high", "urgent"}:
+        raise HTTPException(400, "Invalid task priority.")
+    if body.assigned_to:
+        membership = db.scalar(select(Membership).where(
+            Membership.tenant_id == body.tenant_id, Membership.user_id == body.assigned_to
+        ))
+        if not membership or membership.role not in {"owner", "responder", "analyst"}:
+            raise HTTPException(400, "The task assignee must be an active workspace member.")
+    row = CaseTask(
+        tenant_id=body.tenant_id, case_id=body.case_id, title=body.title.strip(),
+        description=body.description.strip(), priority=body.priority,
+        assigned_to=body.assigned_to, due_at=body.due_at,
+        created_by=user.id, updated_by=user.id,
+    )
+    db.add(row)
+    db.flush()
+    audit(db, body.tenant_id, user.id, "case.task.created", {"case_id": body.case_id, "task_id": row.id})
+    db.commit()
+    return {"task": {
+        "id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id,
+        "title": row.title, "description": row.description, "status": row.status,
+        "priority": row.priority, "assigned_to": row.assigned_to,
+        "due_at": row.due_at.isoformat() if row.due_at else None,
+        "created_by": row.created_by, "updated_by": row.updated_by,
+        "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
+    }}
+
+
+@router.patch("/tasks")
+def update_case_task(body: dict, user: User = Depends(current_user), db: Session = Depends(db_session)):
+    tenant_id, case_id, task_id = body.get("tenant_id"), body.get("case_id"), body.get("task_id") or body.get("id")
+    membership = require_membership(db, user, str(tenant_id), {"owner", "responder", "analyst"})
+    row = db.scalar(select(CaseTask).where(
+        CaseTask.id == task_id, CaseTask.tenant_id == tenant_id, CaseTask.case_id == case_id
+    ))
+    if not row:
+        raise HTTPException(404, "Task not found.")
+    allowed = {"title", "description", "status", "priority", "assigned_to", "due_at"}
+    changed = sorted(key for key in allowed if key in body)
+    if not changed:
+        raise HTTPException(400, "At least one task field must be provided for update.")
+    if "title" in body:
+        if not isinstance(body["title"], str) or not body["title"].strip() or len(body["title"]) > 240:
+            raise HTTPException(400, "Task title is invalid.")
+        row.title = body["title"].strip()
+    if "description" in body:
+        if not isinstance(body["description"], str) or len(body["description"]) > 4000:
+            raise HTTPException(400, "Task description is invalid.")
+        row.description = body["description"].strip()
+    if "status" in body:
+        if body["status"] not in {"open", "in_progress", "blocked", "done", "cancelled"}:
+            raise HTTPException(400, "Invalid task status.")
+        row.status = body["status"]
+    if "priority" in body:
+        if body["priority"] not in {"low", "normal", "high", "urgent"}:
+            raise HTTPException(400, "Invalid task priority.")
+        row.priority = body["priority"]
+    if "assigned_to" in body:
+        if membership.role not in {"owner", "responder"}:
+            raise HTTPException(403, "Only workspace owners and responders can assign tasks.")
+        assignee = body["assigned_to"]
+        if assignee is not None:
+            target = db.scalar(select(Membership).where(
+                Membership.tenant_id == tenant_id, Membership.user_id == assignee
+            ))
+            if not target or target.role not in {"owner", "responder", "analyst"}:
+                raise HTTPException(400, "The task assignee must be an active workspace member.")
+        row.assigned_to = assignee
+    if "due_at" in body:
+        value = body["due_at"]
+        if value is None:
+            row.due_at = None
+        elif isinstance(value, str):
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                raise HTTPException(400, "due_at must be an ISO-8601 timestamp.") from None
+            if parsed.tzinfo is None:
+                raise HTTPException(400, "due_at must include an explicit timezone.")
+            row.due_at = parsed
+        else:
+            raise HTTPException(400, "due_at must be an ISO-8601 timestamp or null.")
+    row.updated_by = user.id
+    row.updated_at = utcnow()
+    audit(db, str(tenant_id), user.id, "case.task.updated", {"case_id": case_id, "task_id": row.id, "fields": changed})
+    db.commit()
+    return {"task": {
+        "id": row.id, "tenant_id": row.tenant_id, "case_id": row.case_id,
+        "title": row.title, "description": row.description, "status": row.status,
+        "priority": row.priority, "assigned_to": row.assigned_to,
+        "due_at": row.due_at.isoformat() if row.due_at else None,
+        "created_by": row.created_by, "updated_by": row.updated_by,
+        "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
+    }}
 
 
 @router.get("/findings")
