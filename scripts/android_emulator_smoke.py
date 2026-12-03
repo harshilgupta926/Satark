@@ -46,6 +46,36 @@ def visible_node_bounds(xml_text: str, label: str) -> tuple[int, int] | None:
     return None
 
 
+def resource_id_bounds(xml_text: str, resource_id: str) -> tuple[int, int] | None:
+    """Locate a node by Android resource id (stable across themes, unlike button text casing)."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return None
+    for node in root.iter("node"):
+        if node.attrib.get("resource-id") != resource_id:
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+        if match:
+            left, top, right, bottom = map(int, match.groups())
+            if bottom > top and right > left:
+                return (left + right) // 2, (top + bottom) // 2
+    return None
+
+
+def tap_dialog_positive(xml_path: Path, label: str) -> bool:
+    """Tap an AlertDialog positive button by label, case-insensitively, falling back to android:id/button1."""
+    xml_text = xml_path.read_text(encoding="utf-8")
+    bounds = visible_node_bounds(xml_text, label) or visible_node_bounds(xml_text, label.upper()) \
+        or resource_id_bounds(xml_text, "android:id/button1")
+    if bounds is None:
+        print("=== dialog hierarchy at failure ===")
+        print(xml_text[-6000:])
+        return False
+    run("adb", "shell", "input", "tap", str(bounds[0]), str(bounds[1]), timeout=20)
+    return True
+
+
 def tap_visible_text(xml_path: Path, label: str) -> bool:
     bounds = visible_node_bounds(xml_path.read_text(encoding="utf-8"), label)
     if bounds is None:
@@ -264,7 +294,7 @@ def main() -> int:
     # dialog action even though it is visible on screen.
     time.sleep(0.4)
     dump_hierarchy(xml_path)
-    if not tap_visible_text(xml_path, "Search"):
+    if not tap_dialog_positive(xml_path, "Search"):
         failure_diagnostics(start_output, args.artifact_dir)
         raise SystemExit("SATARK history filter dialog did not expose its Search action")
     result_deadline = time.monotonic() + 30
