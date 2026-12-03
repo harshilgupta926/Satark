@@ -42,3 +42,14 @@ test('mobile navigation closes on Escape and restores focus to its toggle', () =
 test('global content stacking does not turn the fixed route veil into a flow element', () => {
   assert.match(css, /body\s*>\s*:not\(\.arcade-atmosphere\):not\(\.route-veil\)\s*\{\s*position:\s*relative/);
 });
+
+
+test('OSDHack-inspired CRT finish is decorative, restrained and reduced-motion safe', () => {
+  const finish = fs.readFileSync(new URL('../src/app/satark-arcade-finish.css', import.meta.url), 'utf8');
+  assert.match(finish, /body::after[\\s\\S]*pointer-events:\\s*none/);
+  assert.match(finish, /satark-sync-roll/);
+  assert.match(finish, /satark-hero-glint/);
+  assert.match(finish, /pipeline-node:hover/);
+  assert.match(finish, /prefers-reduced-motion:\\s*reduce/);
+  assert.match(finish, /@media \\(max-width:\\s*760px\\)/);
+});
