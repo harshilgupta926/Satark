@@ -64,6 +64,11 @@ specific acceptance tests provide deeper interaction coverage where noted.
    release-evidence records, test fixtures and deployment files. Their
    presence is not evidence of dead code: they are referenced by active
    application paths, CI or documented release/restore workflows.
+6. Scanned the tracked tree for generated outputs and private local artifacts.
+   No tracked `node_modules`, Next build directory, Python bytecode/cache,
+   APK, database, archive, log or backup artifact was found. The small
+   `web/tests/synthetic-scanned.pdf` is an intentional deterministic browser
+   test fixture and was retained.
 
 ## Existing automated evidence reviewed
 
