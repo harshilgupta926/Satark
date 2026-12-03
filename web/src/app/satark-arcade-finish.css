@@ -183,3 +183,35 @@ body::before {
     transform: none !important;
   }
 }
+
+
+/* FIRSTLIGHT investigation task board */
+.case-task-form {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem;
+  margin-block: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--arcade-violet, #a78bfa) 24%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, #120d25 86%, transparent);
+}
+.case-task {
+  display: grid;
+  gap: 0.65rem;
+}
+.case-task .panel-heading {
+  align-items: center;
+  gap: 0.75rem;
+}
+.case-task .panel-heading > strong {
+  overflow-wrap: anywhere;
+}
+.case-task .form-grid select {
+  width: 100%;
+}
+@media (max-width: 560px) {
+  .case-task-form,
+  .case-task {
+    padding: 0.8rem;
+  }
+}
