@@ -154,13 +154,13 @@ def validate_rule_registry() -> None:
     """Raise if rule identifiers or metadata are incomplete or malformed."""
     if len(_RULES_BY_ID) != len(_RULES):
         raise ValueError("FIRSTLIGHT rule IDs must be unique")
-    if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", RULE_REVIEW_DATE):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", RULE_REVIEW_DATE):
         raise ValueError("Rule review date must be ISO-8601")
     date.fromisoformat(RULE_REVIEW_DATE)
     allowed_severities = {"info", "low", "medium", "high", "critical"}
     required_fields = {"description", "severity", "logic_type", "limitations", "false_positive_notes", "test_fixture_refs"}
     for title, entry in _RULES.items():
-        if not title or not re.fullmatch(r"FL-[A-Z]+-\\d{3}", entry["rule_id"]):
+        if not title or not re.fullmatch(r"FL-[A-Z]+-\d{3}", entry["rule_id"]):
             raise ValueError(f"Invalid FIRSTLIGHT rule entry: {title!r}")
         if not required_fields.issubset(entry):
             raise ValueError(f"Incomplete FIRSTLIGHT rule metadata: {title!r}")
@@ -169,5 +169,5 @@ def validate_rule_registry() -> None:
         if not entry["description"].strip() or not entry["limitations"] or not entry["false_positive_notes"]:
             raise ValueError(f"Missing explanation or limitations for FIRSTLIGHT rule: {title!r}")
         for technique in entry["attack_techniques"]:
-            if not re.fullmatch(r"T\\d{4}(?:\\.\\d{3})?", technique):
+            if not re.fullmatch(r"T\d{4}(?:\.\d{3})?", technique):
                 raise ValueError(f"Invalid ATT&CK technique ID: {technique}")
