@@ -1,0 +1,83 @@
+name: Security DAST Baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: satark-dast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zap-passive-baseline:
+    name: ZAP passive baseline against ephemeral Next.js build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build production application
+        run: npm run build
+
+      - name: Start isolated production server
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/satark-dast-server.log 2>&1 &
+          echo $! > /tmp/satark-dast-server.pid
+          for i in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/satark-dast-server.log
+          exit 1
+
+      - name: Record ZAP scanner version
+        run: docker run --rm ghcr.io/zaproxy/zaproxy:stable zap.sh -version
+
+      - name: Run passive ZAP baseline
+        run: |
+          mkdir -p artifacts/zap
+          docker run --rm --network host \
+            -v "$PWD/artifacts/zap:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+              -t http://127.0.0.1:3000 \
+              -m 5 \
+              -J satark-zap.json \
+              -r satark-zap.html \
+              -w satark-zap.md
+
+      - name: Upload DAST report and server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: satark-zap-passive-baseline-${{ github.sha }}
+          path: |
+            web/artifacts/zap/
+            /tmp/satark-dast-server.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop isolated production server
+        if: always()
+        run: |
+          if [ -f /tmp/satark-dast-server.pid ]; then
+            kill "$(cat /tmp/satark-dast-server.pid)" || true
+          fi
