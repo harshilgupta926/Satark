@@ -23,6 +23,9 @@ type Task = {
 
 const statuses: Task['status'][] = ['open', 'in_progress', 'blocked', 'done', 'cancelled'];
 const priorities: Task['priority'][] = ['low', 'normal', 'high', 'urgent'];
+type PlaybookTask = { title: string; description: string; priority: Task['priority'] };
+type InvestigationTemplate = { id: string; title: string; description: string; evidenceToCollect: string[]; tasks: PlaybookTask[] };
+const investigationTemplates = INVESTIGATION_TEMPLATES as InvestigationTemplate[];
 
 export default function CaseTaskBoard({
   tenantId, caseId, role, members, localOnly,
@@ -123,7 +126,7 @@ export default function CaseTaskBoard({
   }
 
   async function createTemplateTasks() {
-    const template = getInvestigationTemplate(templateId);
+    const template = getInvestigationTemplate(templateId) as InvestigationTemplate | null;
     if (!template || !canCreate || busy) return;
     const existingTitles = new Set(tasks.map(task => task.title.trim().toLocaleLowerCase()));
     const pending = template.tasks.filter(task => !existingTitles.has(task.title.toLocaleLowerCase()));
@@ -191,7 +194,7 @@ export default function CaseTaskBoard({
         <div>
           <label className="field-label" htmlFor="case-task-template">Playbook</label>
           <select id="case-task-template" value={templateId} onChange={event => setTemplateId(event.target.value)} disabled={busy}>
-            {INVESTIGATION_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}
+            {investigationTemplates.map(template => <option key={template.id} value={template.id}>{template.title}</option>)}
           </select>
         </div>
       </div>
