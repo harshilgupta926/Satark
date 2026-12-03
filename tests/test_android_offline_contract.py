@@ -168,8 +168,8 @@ class AndroidOfflineContractTests(unittest.TestCase):
         cancellation = worker[stopped_guard:persisted_timestamp]
         self.assertIn('putLong("last_folder_scan_cancelled_ms"', cancellation)
         self.assertIn('"status" to "cancelled"', cancellation)
-        self.assertIn("PARTIAL RESULTS NOT PUBLISHED", cancellation)
         self.assertIn("LAST FOLDER SCAN CANCELLED", activity)
+        self.assertIn("PARTIAL RESULTS NOT PUBLISHED", activity)
         self.assertIn("RUN AGAIN TO COMPLETE", activity)
 
     def test_abandoned_scan_temp_files_are_cleaned_on_app_and_worker_start(self):
