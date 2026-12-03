@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { authenticatedFetch } from '../../lib/satark-auth';
 
 type Member = { user_id: string; email?: string; role: string };
@@ -66,7 +66,7 @@ export default function CaseTaskBoard({
 
   useEffect(() => { void load(); }, [load]);
 
-  async function createTask(event: React.FormEvent<HTMLFormElement>) {
+  async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canCreate || !title.trim() || busy) return;
     setBusy(true); setError(''); setNotice('');
