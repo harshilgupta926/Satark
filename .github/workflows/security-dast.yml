@@ -58,6 +58,7 @@ jobs:
       - name: Run passive ZAP baseline
         run: |
           mkdir -p artifacts/zap
+          chmod 777 artifacts/zap
           docker run --rm --network host \
             -v "$PWD/artifacts/zap:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
