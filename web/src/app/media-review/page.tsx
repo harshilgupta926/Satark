@@ -1,7 +1,7 @@
 'use client';
 
 import SiteHeader from '../site-header';
-import { useEffect, useRef, useState } from 'react';
+import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import { Activity, AlertTriangle, Download, Fingerprint, LockKeyhole, RotateCcw, ScanSearch, ShieldCheck, Video } from '../../components/icons';
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
