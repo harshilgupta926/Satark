@@ -259,6 +259,11 @@ def main() -> int:
     if not tap_visible_text(xml_path, "Suspicious"):
         failure_diagnostics(start_output, args.artifact_dir)
         raise SystemExit("SATARK history verdict selector did not expose the Suspicious filter")
+    # Selecting a Spinner item changes the accessibility hierarchy. Refresh
+    # before locating Search; using the pre-selection dropdown XML misses the
+    # dialog action even though it is visible on screen.
+    time.sleep(0.4)
+    dump_hierarchy(xml_path)
     if not tap_visible_text(xml_path, "Search"):
         failure_diagnostics(start_output, args.artifact_dir)
         raise SystemExit("SATARK history filter dialog did not expose its Search action")
