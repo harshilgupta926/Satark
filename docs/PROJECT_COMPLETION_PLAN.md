@@ -4,6 +4,8 @@
 **Baseline reviewed:** `main` at `fbd000c7cb8b52db9dcb62a47a9d4e3e30dc52a8`; the acceptance changes documented below were then made in the working tree.
 **Purpose:** define what “complete” means for the features shown in the product status screenshot and for a release of the whole platform.
 
+**Execution ledger:** use [`100_POINT_COMPLETION_TRACKER.md`](100_POINT_COMPLETION_TRACKER.md) for the 100-point repository mapping, current conservative status, test references and external closure evidence. The tracker is the operational checklist; this document remains the release-scope and definition-of-done reference.
+
 This is a code-and-document review, not a penetration test, mobile-device certification, or fresh production deployment audit. The production snapshot in `PRODUCT_COMPLETION_AUDIT.md` is dated 2026-11-12 and is stale. A newer production smoke run for the baseline commit passed on 2026-11-29. It verified public routes, baseline headers, configuration, and synthetic local analysis. The hosted-authenticated persistence check was skipped because the deployment was detected in browser-only mode. The run confirms the baseline SHA is deployed, not that hosted case persistence or Wazuh is live.
 
 ## Completion definition
