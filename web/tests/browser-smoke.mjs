@@ -68,6 +68,7 @@ const routes = [
   { path: '/accept-invitation', heading: /work together|workspace invitation/i },
   { path: '/verify-email', heading: /confirm your|account verification/i },
   { path: '/native-sensor', heading: /inspect endpoint logs/i },
+  { path: '/file-guard', heading: /check a file before you open it/i },
 ];
 
 async function inspectViewport(viewport, label) {
