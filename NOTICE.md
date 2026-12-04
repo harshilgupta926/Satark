@@ -18,7 +18,7 @@ Only derived weight tables are shipped (`ml/models/`, `web/src/lib/models/`); th
 | Android File Guard | EMBER2024 (Elastic) subset | see the EMBER2024 repository licence |
 
 Where terms are unstated, treat the model as research-grade and do not rely on it commercially without checking the
-original data licence. See `docs/MODEL_CARDS.md`.
+original data licence. Each model file in `ml/models` records its held-out metrics.
 
 ## Third-party software
 

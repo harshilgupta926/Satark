@@ -27,8 +27,6 @@ RUNTIME_FILES = [
     ROOT / "firstlight_wazuh_worker.py",
     ROOT / "firstlight_investigation_worker.py",
     ROOT / "requirements.txt",
-    ROOT / "Dockerfile.streamlit",
-    ROOT / "ui",
     ROOT / "firstlight-api-requirements.txt",
     ROOT / "scripts" / "satark_track1_acceptance_preflight.py",
     ROOT / ".github" / "workflows",
