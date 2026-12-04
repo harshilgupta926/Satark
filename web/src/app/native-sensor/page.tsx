@@ -150,7 +150,7 @@ export default function NativeSensorPage() {
         <section className="form-panel" aria-labelledby="browser-sensor-title">
           <div className="panel-kicker">Works in-browser</div>
           <h2 id="browser-sensor-title">Linux Auth-Log &amp; Sensor Journal Analyzer</h2>
-          <p className="muted">Upload or paste `/var/log/auth.log` or `native-events.jsonl`. SATARK’s own rule engine ({RULES.length} rules) flags brute force, root logins, privilege changes and persistence locally, then exports FIRSTLIGHT-ready JSON.</p>
+          <p className="muted">Upload or paste <code>/var/log/auth.log</code> or <code>native-events.jsonl</code>. SATARK’s own rule engine ({RULES.length} rules) flags brute force, root logins, privilege changes and persistence locally, then exports FIRSTLIGHT-ready JSON.</p>
           <label className="field-label" htmlFor="sensor-log-file">Upload log or JSONL file (max 2 MiB)</label>
           <input id="sensor-log-file" type="file" accept=".log,.txt,.jsonl,.json" onChange={e => { void handleLogUpload(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
           <label className="field-label" htmlFor="sensor-log-text" style={{ marginTop: '12px' }}>Or paste log lines</label>

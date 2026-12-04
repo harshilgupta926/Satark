@@ -22,7 +22,7 @@ original data licence. Each model file in `ml/models` records its held-out metri
 
 ## Third-party software
 
-Runtime dependencies keep their own licences (React, Next.js, jsQR, pdf.js, Geist, Fontsource fonts, FastAPI,
+Runtime dependencies keep their own licences (React, Next.js, jsQR, pdf.js, Fontsource fonts (Press Start 2P, VT323, Pixelify Sans; SIL OFL), FastAPI,
 SQLAlchemy and others), all permissive or compatible with AGPL-3.0. The report PDF bundle includes pdfmake under
 MIT and the Roboto font under SIL OFL 1.1; the Roboto notice and full font licence are in
 `web/public/licenses/OFL-Roboto.txt`. SATARK's icons are drawn in-house

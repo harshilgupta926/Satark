@@ -25,9 +25,10 @@ export default function FileGuardPage() {
   const [error, setError] = useState('');
   const [report, setReport] = useState<Report | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   async function inspect(file?: File) {
-    setError(''); setReport(null); setCopied(false);
+    setError(''); setCopyError(''); setReport(null); setCopied(false);
     if (!file) return;
     if (file.size === 0) { setError('This file is empty, so there is nothing to inspect.'); return; }
     if (file.size > MAX_BYTES) { setError(`Files are limited to 64 MiB. This one is ${formatSize(file.size)}.`); return; }
@@ -58,7 +59,8 @@ export default function FileGuardPage() {
 
   async function copyHash() {
     if (!report) return;
-    try { await navigator.clipboard.writeText(report.sha256); setCopied(true); } catch { setError('Copy is blocked by this browser. Select the hash and copy it by hand.'); }
+    setCopyError('');
+    try { await navigator.clipboard.writeText(report.sha256); setCopied(true); } catch { setCopyError('Copy is blocked by this browser. Select the hash and copy it by hand.'); }
   }
 
   const risky = report && (report.risk_level === 'high' || report.risk_level === 'critical');
@@ -124,6 +126,7 @@ export default function FileGuardPage() {
             )}
 
             <p className="hint">Known-bad hash lookup is not loaded in the browser, so a clean result never means the hash is known safe. Paste the SHA-256 into a trusted checker such as VirusTotal if the file matters.</p>
+            {copyError && <p className="error-message" role="alert">{copyError}</p>}
             <div className="actions">
               <button type="button" className="btn btn-primary" onClick={copyHash}><Fingerprint aria-hidden="true" /> {copied ? 'Copied' : 'Copy SHA-256'}</button>
               <button type="button" className="btn btn-secondary" onClick={exportJson}><Download aria-hidden="true" /> Save report</button>
