@@ -145,7 +145,6 @@ export default function NativeSensorPage() {
         <p className="lead">Analyze Linux auth logs or sensor JSONL journals right in your browser, or run SATARK’s first-party Python collector on your host.</p>
         <div className="actions">
           <a className="btn btn-primary" href="https://github.com/kaustubhdua/Satark/blob/main/satark_native_sensor.py">View sensor source <span aria-hidden="true">↗</span></a>
-          <a className="btn btn-secondary" href="https://github.com/kaustubhdua/Satark/blob/main/docs/NATIVE_ENDPOINT_SENSOR.md">Read operator guide <span aria-hidden="true">↗</span></a>
         </div>
 
         <section className="form-panel" aria-labelledby="browser-sensor-title">

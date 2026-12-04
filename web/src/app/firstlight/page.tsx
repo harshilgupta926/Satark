@@ -408,6 +408,6 @@ export default function FirstlightPage() {
         })()}</div>}
         {selected==='audit'&&<div className="panel"><div className="panel-kicker">Session activity</div><h2>Activity log</h2><p>This view is not the authoritative server audit ledger. Use the saved-case workspace to verify durable audit history and response records.</p>{!audit.length?<p className="empty-state">No activity recorded in this browser session yet.</p>:<div className="audit-list">{audit.map((item,i)=><div key={i} className="audit-row"><span className="audit-dot"/><div><strong>{item.action}</strong><p>{item.detail}</p><small>{new Date(item.time).toLocaleString('en-IN')}</small></div></div>)}</div>}</div>}
       </section></div>
-      <section className="more-tools"><div><div className="eyebrow">Supporting workflow</div><h2>Analyze suspicious content</h2><p className="lead">Use SATARK's active same-site analysis workflow for messages and URLs. The separate legacy Streamlit deployment is not linked here because it is currently inactive.</p></div><div className="actions"><a className="btn btn-primary" href="/investigate">Open SATARK analysis →</a></div></section>
+      <section className="more-tools"><div><div className="eyebrow">Supporting workflow</div><h2>Analyze suspicious content</h2><p className="lead">Paste a suspicious message or link and get the signals behind it before you add it to a case.</p></div><div className="actions"><a className="btn btn-primary" href="/investigate">Open SATARK analysis →</a></div></section>
     </div></main>;
 }

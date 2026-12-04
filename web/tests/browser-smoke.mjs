@@ -352,7 +352,6 @@ async function inspectViewport(viewport, label) {
       await page.getByRole('heading', { name: /inspect endpoint logs/i }).waitFor();
       await page.getByText(/first-party Python collector/i).waitFor();
       await page.getByRole('link', { name: /view sensor source/i }).waitFor();
-      await page.getByRole('link', { name: /read operator guide/i }).waitFor();
       await page.getByRole('heading', { name: /limitations/i }).waitFor();
     const sample = Array.from({ length: 6 }, (_, i) => `Nov 20 10:00:${String(10 + i).padStart(2, '0')} host sshd[1]: Failed password for admin from 203.0.113.9 port 22 ssh2`).join('\n');
     await page.getByLabel(/or paste log lines/i).fill(sample);

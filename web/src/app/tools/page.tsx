@@ -32,12 +32,6 @@ export default function ToolsPage() {
             </article>
           ))}
         </div>
-        <section className="panel" aria-labelledby="migration-heading">
-          <div className="eyebrow">Engineering reference</div>
-          <h2 id="migration-heading">Security-tool parity matrix</h2>
-          <p>The feature-by-feature matrix lists implementation boundaries, required security controls, dependencies and acceptance tests for each workflow.</p>
-          <a className="btn btn-primary" href="https://github.com/kaustubhdua/Satark/blob/main/docs/SECURITY_TOOL_PARITY_MATRIX.md">Read the security-tool parity matrix <span aria-hidden="true">↗</span></a>
-        </section>
       </div>
     </main>
   );
