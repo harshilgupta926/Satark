@@ -63,7 +63,7 @@ class DatasetPreparationTests(unittest.TestCase):
                 self.assertNotIn(row["File name"], names)
                 names.add(row["File name"])
                 counts[row["Class"]] += 1
-        self.assertEqual(len(names), 10026)
+        self.assertEqual(len(names), 10025)
         self.assertEqual(counts, {"Malicious": 5557, "Benign": 4468})
 
 
