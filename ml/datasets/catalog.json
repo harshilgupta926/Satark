@@ -317,6 +317,34 @@
       },
       "recommended": true,
       "notes": "Use raw URL column only; derive hostnames locally; ignore precomputed features for this model."
+    },
+    {
+      "id": "zenodo-phishing-email-detection-2025",
+      "task": "email-phishing-spam",
+      "provider": "Zenodo / Alhuzali et al.",
+      "url": "https://zenodo.org/records/17314806",
+      "license": "CC-BY-4.0",
+      "samples": null,
+      "counts": {
+        "merged_csv_bytes": 410000000,
+        "balanced_csv_bytes": 376000000
+      },
+      "recommended": true,
+      "notes": "Merged nine public corpora; CSV schema body,label; label 0 safe and 1 phishing (authors group spam/scam/phishing under phishing). Download to ignored cache; sanitize and deduplicate before training. Zenodo reports 749.8 MB total files and MD5 checksums."
+    },
+    {
+      "id": "aigc-detection-benchmark-125k",
+      "task": "image-external-evaluation",
+      "provider": "TheKernel01 / Ekko-zn",
+      "url": "https://huggingface.co/datasets/TheKernel01/AIGC-Detection-Benchmark",
+      "license": "Apache-2.0",
+      "samples": 125026,
+      "labels": {
+        "0": "real",
+        "1": "AI-generated"
+      },
+      "recommended": false,
+      "notes": "Strictly test-only benchmark (single test split). Do not train on it; reserve for independent external evaluation of the image detector."
     }
   ],
   "last_reviewed": "2026-12-06"
