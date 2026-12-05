@@ -464,11 +464,9 @@ class MainActivity : ComponentActivity() {
                         filter.isNotBlank() -> "No local scan history matches: " + filter
                         else -> "No local scan history yet."
                     }
-                    statusText = "LOCAL HISTORY · " + lines.size + " MATCHING RECORD(S)" +
-                        if (filter.isBlank()) " · EVIDENCE REPORTS SAVED" else " · FILTER: " + filter
                 }
             } catch (error: Exception) {
-                mainHandler.post { statusText = "HISTORY UNAVAILABLE · " + error.javaClass.simpleName }
+                mainHandler.post { resultsText = "HISTORY UNAVAILABLE · " + error.javaClass.simpleName }
             }
         }
     }
