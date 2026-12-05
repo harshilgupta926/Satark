@@ -1,5 +1,6 @@
 import ast
 import csv
+import json
 import re
 import unittest
 from collections import Counter
@@ -66,6 +67,13 @@ class DatasetPreparationTests(unittest.TestCase):
                 counts[row["Class"]] += 1
         self.assertEqual(len(names), 10025)
         self.assertEqual(counts, {"Malicious": 5557, "Benign": 4468})
+
+    def test_pdf_catalogue_matches_the_sanitized_committed_corpus(self):
+        catalogue = json.loads((ROOT / "ml" / "datasets" / "catalog.json").read_text(encoding="utf-8"))
+        source = next(item for item in catalogue["sources"] if item["id"] == "cic-evasive-pdfmal-2022")
+        self.assertEqual(source["samples"], 10025)
+        self.assertIn("10,025 labelled feature rows", source["notes"])
+        self.assertNotIn("10,026-row", source["notes"])
 
 
 if __name__ == "__main__":
