@@ -315,6 +315,15 @@ def main() -> int:
     if any(marker in logs for marker in fatal):
         (args.artifact_dir / "satark-emulator-logcat.txt").write_text(logs, encoding="utf-8")
         raise SystemExit("SATARK crashed during emulator launch; inspect satark-emulator-logcat.txt")
+    # Keep a reproducible visual artifact from successful runs, not only failures.
+    for _ in range(3):
+        run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.22)),
+            str(x), str(int(height * 0.88)), "350")
+        time.sleep(0.3)
+    run("adb", "shell", "screencap", "-p", "/sdcard/satark-screen.png", timeout=30)
+    run("adb", "pull", "/sdcard/satark-screen.png", str(args.artifact_dir / "satark-screen.png"), timeout=30)
+    dump_hierarchy(xml_path)
+
     print("SATARK emulator smoke passed: app launch, file/folder actions, scan-history filters and empty state verified")
     return 0
 
