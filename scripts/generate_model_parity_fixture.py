@@ -6,7 +6,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from ml import train_url_model as U, train_message_model as M, train_pdf_model as P, train_image_model as I  # noqa: E402
-from ml.train_email_model import email_text  # noqa: E402
 
 HOSTS = ["google.com", "paypal.com", "github.com", "paypa1-secure-login.000webhostapp.com", "secure-update-account.xyz",
          "login-microsoftonline.verify-id.top", "192.168.1.10", "203.0.113.7", "a.b.c.d.e.f.g.example.org", "xn--80ak6aa92e.com",
