@@ -53,9 +53,9 @@ def compute_features_from_pil(img) -> dict[str, float]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=Path("ml/.datasets/image_forensics_zitacron.csv"))
-    ap.add_argument("--per-class", type=int, default=3000)
-    ap.add_argument("--per-source-per-class", type=int, default=750)
-    ap.add_argument("--max-scan", type=int, default=300000)
+    ap.add_argument("--per-class", type=int, default=5000)
+    ap.add_argument("--per-source-per-class", type=int, default=1000)
+    ap.add_argument("--max-scan", type=int, default=500000)
     ap.add_argument("--seed", type=int, default=20261206)
     args = ap.parse_args()
     if min(args.per_class, args.per_source_per_class, args.max_scan) < 1:
