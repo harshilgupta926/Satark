@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import re
 from datetime import datetime, timezone
@@ -24,19 +25,42 @@ def sha256(path: Path) -> str:
 
 
 def hostname(raw: object) -> str | None:
+    """Normalize a URL or host to a validated ASCII hostname/IP literal."""
     value = str(raw or "").strip()
     if not value:
         return None
     candidate = value if "://" in value else "http://" + value
     try:
-        host = (urlsplit(candidate).hostname or "").lower().strip(".")
+        parsed = urlsplit(candidate)
+        # Accessing .port validates malformed and out-of-range port values.
+        _ = parsed.port
+        raw_host = parsed.hostname
     except ValueError:
         return None
-    if not host or len(host) > 253 or not re.fullmatch(r"[a-z0-9.-]+", host):
+    if not raw_host:
         return None
-    if "." not in host and not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", host):
+
+    host = raw_host.rstrip(".").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    try:
+        return ipaddress.ip_address(host).compressed
+    except ValueError:
+        pass
+
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
         return None
-    return host.removeprefix("www.")
+    if not host or len(host) > 253:
+        return None
+    labels = host.split(".")
+    if len(labels) < 2 or any(
+        len(label) > 63 or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+        for label in labels
+    ):
+        return None
+    return host
 
 
 def write_lines(path: Path, values: set[str]) -> None:
