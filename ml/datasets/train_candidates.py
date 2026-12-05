@@ -38,11 +38,14 @@ def main() -> None:
         combined = sorted(set(phish_file.read_text(encoding="utf-8").splitlines()) |
                           set(feed_file.read_text(encoding="utf-8").splitlines()))
         phish_file.write_text("".join(host + "\n" for host in combined), encoding="utf-8")
+    phish_source = "UCI PhiUSIIL (ID 967), CC BY 4.0; original label 0 = phishing"
+    if args.include_phishtank:
+        phish_source += " + PhishTank verified-online host feed; user-keyed provider feed, local-only"
     run(py, "ml/train_url_model.py",
         "--phish", "ml/.datasets/uci/phiusiil_phishing_hosts.txt",
         "--benign", "ml/.datasets/uci/phiusiil_benign_hosts.txt",
         "--out", "ml/models/url-host-v2-candidate.json",
-        "--phish-source", "UCI PhiUSIIL (ID 967), CC BY 4.0; original label 0 = phishing",
+        "--phish-source", phish_source,
         "--benign-source", "UCI PhiUSIIL (ID 967), CC BY 4.0; original label 1 = legitimate")
     run(py, "ml/train_message_model.py",
         "--data", "ml/datasets/raw/uci_sms_spam_collection.tsv",
