@@ -79,7 +79,7 @@ def main() -> None:
 
     if not args.skip_image:
         run(py, "ml/datasets/prepare_image_corpus.py",
-            "--per-class", "3000", "--max-scan", "300000")
+            "--per-class", "5000", "--per-source-per-class", "1000", "--max-scan", "500000")
         run(py, "ml/train_image_model.py",
             "--cache", "ml/.datasets/image_forensics_zitacron.csv",
             "--out", "ml/models/image-v2-candidate.json")
