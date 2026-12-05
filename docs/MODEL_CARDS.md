@@ -66,7 +66,7 @@ preprocessing parity on raw files, or real-world detection performance.
 
 ## Dataset expansion / candidate retraining status
 
-A new research branch adds a rights-aware 29-source dataset registry, committed SMS and PDF training data, verified Zenodo email acquisition, UCI PhiUSIIL URL preparation, and a streaming source-aware image preparation/training pipeline. Candidate model artifacts are written separately and are not production weights. The old `satark-image-v1` remains the shipped experimental model with its original unverified dataset provenance until a candidate passes independent external evaluation and browser parity tests.
+A new research branch adds a rights-aware 31-source dataset registry, committed SMS and PDF training data, verified Zenodo email acquisition, UCI PhiUSIIL URL preparation, and a streaming source-aware image preparation/training pipeline. Candidate model artifacts are written separately and are not production weights. The old `satark-image-v1` remains the shipped experimental model with its original unverified dataset provenance until a candidate passes independent external evaluation and browser parity tests.
 
 ## Notes & remaining rule-based workflows
 
