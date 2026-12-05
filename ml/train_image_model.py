@@ -140,11 +140,13 @@ def main() -> None:
     weights = {inverse[int(i)]: round(float(clf.coef_[0][i]), 6)
                for i in np.nonzero(clf.coef_[0])[0]}
     source_counts = {}
+    source_licenses = {}
     for source in sorted(set(groups)):
         source_counts[source] = {
             "real": int(sum(1 for _, label, group, _ in rows if group == source and label == 0)),
             "ai": int(sum(1 for _, label, group, _ in rows if group == source and label == 1)),
         }
+        source_licenses[source] = sorted({license_id for _, _, group, license_id in rows if group == source})
     model = {
         "name": "satark-image-v2",
         "kind": "binary-token-logistic-regression",
@@ -157,6 +159,7 @@ def main() -> None:
             "seed": SEED,
             "split": "StratifiedGroupKFold 5-fold; disjoint upstream source groups for train/validation/test",
             "source_groups": source_counts,
+            "source_licenses": source_licenses,
             "cache_sha256": hashlib.sha256(Path(a.cache).read_bytes()).hexdigest(),
         },
         "metrics": {
