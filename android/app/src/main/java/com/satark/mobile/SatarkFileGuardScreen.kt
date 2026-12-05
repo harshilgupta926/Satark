@@ -177,7 +177,7 @@ fun SatarkFileGuardScreen(
                 StatusLine(datasetStatusText, Amber)
                 PrimaryAction("Import snapshot CSV + manifests", "VERIFY & IMPORT", onImportSnapshot)
                 SecondaryAction("View dataset coverage", onClick = onDatasetCoverage)
-                SecondaryAction("Restore bundled EMBER2024 starter", accent = Amber, onClick = onRestoreSnapshot)
+                SecondaryAction("Restore bundled EMBER2024 APK starter", accent = Amber, onClick = onRestoreSnapshot)
                 SecondaryAction("Clear local threat dataset", accent = Rose, onClick = onClearDataset)
             }
             SectionPanel(
