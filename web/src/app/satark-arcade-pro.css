@@ -444,3 +444,7 @@ html body ::placeholder { font-family: var(--font); opacity: .6; }
 html body .ledger-text { white-space: normal; overflow: visible; text-overflow: clip; }
 html body .ledger-hash { display: none; }
 html body .ledger-row { align-items: center; }
+
+/* Sticky header must hide what scrolls beneath it; command blocks use the arcade terminal face */
+html body .topbar { background: rgba(9, 7, 20, .96) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+html body pre, html body pre code, html body .code-block, html body .code-block code { font-family: var(--mono) !important; font-size: 1.2rem; line-height: 1.35; }
