@@ -1,10 +1,8 @@
 # Model training and evaluation
 
-The JSON files in `ml/models/` are the shipped weight artifacts. Training inputs
-are not committed. Each artifact records the SHA-256 of the input bytes used for
+The JSON files in `ml/models/` are the shipped weight artifacts. Some reviewed, redistributable feature/text datasets are now committed under `ml/datasets/raw/`; larger corpora are acquired into the ignored `ml/.datasets/` cache. Each artifact records the SHA-256 of the input bytes used for
 that run, but the exact inputs for every shipped model are not retained here.
-Running a trainer with a newly downloaded dataset creates a new model; it does
-not reproduce the shipped weights or validate their reported metrics.
+Running a trainer with new data creates a candidate model; it does not reproduce the shipped weights or validate their reported metrics. Keep candidate weights separate until external validation and JS/Python parity checks pass.
 
 The parity fixture checks that JavaScript and Python inference agree for saved
 feature examples. It does not validate dataset rights, raw-file preprocessing
@@ -22,7 +20,7 @@ python ml/train_url_model.py --phish <reviewed-phishing-host-list> --benign <rev
 python ml/train_message_model.py --data <reviewed-message-dataset>
 python ml/train_email_model.py --data <reviewed-email-dataset>
 python ml/train_pdf_model.py --data <reviewed-pdf-feature-dataset.csv>
-python ml/train_image_model.py --cache <reviewed-image-feature-cache.csv>
+python ml/train_image_model.py --cache <reviewed-image-feature-cache.csv> --out ml/models/image-v2-candidate.json
 ```
 
 Each trainer now rejects an empty or single-class train/validation/test split
