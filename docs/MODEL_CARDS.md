@@ -4,9 +4,7 @@ SATARK ships five local learned models next to its deterministic rules. All mode
 signal to an analysis, they never produce a verdict, and the rules and the analyst's judgment stay authoritative.
 All five run entirely locally (in the browser or the web server's analysis route; no third-party API) as plain JSON weight tables.
 
-The Python training scripts and shipped JSON weight tables are versioned, but training datasets are not committed.
-The source hashes identify the bytes used for each artifact; the exact image, email, PDF and current URL-list inputs
-are not all retained, so independent retraining of the shipped artifacts and their metrics is not currently possible.
+The Python training scripts and shipped JSON weight tables are versioned. This repository now includes a privacy-minimized UCI SMS dataset and a feature-only CIC PDF dataset under `ml/datasets/raw/`; larger email, URL and image corpora are acquired into an ignored local cache. The existing shipped weights have not been replaced by the new candidate pipelines. Source hashes identify bytes used for each candidate, but not every historical input used to build the currently shipped artifacts is retained.
 The parity fixture checks Python/JavaScript inference parity for saved examples; it does not validate dataset rights,
 preprocessing parity on raw files, or real-world detection performance.
 
@@ -65,6 +63,10 @@ preprocessing parity on raw files, or real-world detection performance.
 | Model | L2 logistic regression, 31 weighted tokens (1.5 KB), class-balanced |
 | Split | random 80/10/10; no image-hash, near-duplicate, generator, or source holdout |
 | Held-out result | ROC-AUC **0.866** on only 30 test images; at "high": recall **45.5 %**, precision **83.3 %**, false-positive rate **5.26 %**. These results do not establish general AI-image, manipulation, or deepfake detection. |
+
+## Dataset expansion / candidate retraining status
+
+A new research branch adds a rights-aware 29-source dataset registry, committed SMS and PDF training data, verified Zenodo email acquisition, UCI PhiUSIIL URL preparation, and a streaming source-aware image preparation/training pipeline. Candidate model artifacts are written separately and are not production weights. The old `satark-image-v1` remains the shipped experimental model with its original unverified dataset provenance until a candidate passes independent external evaluation and browser parity tests.
 
 ## Notes & remaining rule-based workflows
 
