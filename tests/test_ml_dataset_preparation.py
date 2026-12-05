@@ -24,6 +24,15 @@ class DatasetPreparationTests(unittest.TestCase):
         self.assertEqual(hostname("example.org"), "example.org")
         self.assertIsNone(hostname(""))
         self.assertIsNone(hostname("not a valid host !"))
+        self.assertEqual(hostname("https://WWW.Example.com./path"), "example.com")
+        self.assertEqual(hostname("https://bücher.example/path"), "xn--bcher-kva.example")
+        self.assertEqual(hostname("http://192.0.2.10:8080/a"), "192.0.2.10")
+        self.assertEqual(hostname("http://[2001:db8::1]/a"), "2001:db8::1")
+        self.assertIsNone(hostname("http://999.999.999.999/"))
+        self.assertIsNone(hostname("http://example..com/"))
+        self.assertIsNone(hostname("http://-bad.example/"))
+        self.assertIsNone(hostname("http://bad-.example/"))
+        self.assertIsNone(hostname("http://example.com:99999/"))
 
     def test_email_sanitizer_neutralizes_links_and_personal_identifiers(self):
         text, counts = sanitize(
