@@ -1,94 +1,183 @@
 #!/usr/bin/env python3
-"""Train SATARK's email-length wording model (same binary word n-gram + logistic regression design as the SMS model).
+"""Train SATARK's email text model from labelled email CSV corpora.
 
-Data: CEAS 2008 Live Spam Challenge corpus as redistributed in GitHub repo PHP4Life/Phishing-Email-Dataset
-(CEAS_08.csv; columns sender,receiver,date,subject,body,label,urls; label 1 = spam/phishing, 0 = legitimate).
-It is a single month (Aug 2008) of one honeypot-style collection, so it is old, mostly bulk spam rather than
-targeted phishing, and its legitimate mail comes from one research mailbox. Licence terms of the redistribution are
-not stated; only the derived weight table is shipped, never the emails.
-Split: by sender domain 80/10/10 so a spammer/campaign never straddles train and test.
+Accepted schemas:
+- body,label (Zenodo 2025 merged corpus; label 0 safe, 1 spam/scam/phishing)
+- sender,subject,body,label (legacy corpora)
+- Email Text,Email Type (Safe Email / Phishing Email)
+
+Sender/source groups are kept in one split when present. Body-only datasets have
+no sender or source identifiers, so exact deduplication is followed by a seeded
+random split and this limitation is recorded in the model metadata.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, json, random, re, sys
+
+import argparse
+import csv
+import hashlib
+import json
+import random
+import re
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ml.train_message_model import feature_tokens  # noqa: E402  (shared tokenizer, mirrored in JS)
+from ml.train_message_model import feature_tokens  # noqa: E402
 from ml.training_validation import validate_binary_splits  # noqa: E402
 
-SEED = 20261127
-MAX_FEATURES = 8000
+SEED = 20261206
+MAX_FEATURES = 16000
 MAX_CHARS = 3000
 
 
 def sender_domain(sender: str) -> str:
-    m = re.search(r"@([A-Za-z0-9.\-]+)", sender or "")
-    return (m.group(1).lower() if m else (sender or "unknown").lower())
+    match = re.search(r"@([A-Za-z0-9.\-]+)", sender or "")
+    return match.group(1).lower() if match else (sender or "unknown").lower()
 
 
-def email_text(subject: str, body: str) -> str:
-    return (subject.strip() + "\n" + body.strip())[:MAX_CHARS]
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def main():
+def main() -> None:
     import numpy as np
     from sklearn.feature_extraction.text import CountVectorizer
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
-    ap = argparse.ArgumentParser(); ap.add_argument("--data", required=True); ap.add_argument("--out", default="ml/models/email-v1.json")
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--out", default="ml/models/email-v1.json")
     a = ap.parse_args()
-    csv.field_size_limit(10**9)
-    rows, seen = [], set()
-    with open(a.data, encoding="utf-8", errors="ignore", newline="") as f:
+    csv.field_size_limit(2**31 - 1)
+
+    rows: list[tuple[str, int, str | None]] = []
+    seen: set[str] = set()
+    schema = "unknown"
+    with open(a.data, encoding="utf-8", errors="replace", newline="") as f:
         reader = csv.DictReader(f)
-        fields = set(reader.fieldnames or [])
-        is_modern = "Email Text" in fields and "Email Type" in fields
-        for i, r in enumerate(reader):
-            if is_modern:
-                etype = (r.get("Email Type") or "").strip()
-                if etype not in ("Safe Email", "Phishing Email"):
+        original_fields = reader.fieldnames or []
+        fields = {str(name).strip().lower(): name for name in original_fields}
+        if "email text" in fields and "email type" in fields:
+            schema = "Email Text/Email Type"
+        elif "body" in fields and "label" in fields:
+            schema = "body/label"
+        elif "label" in fields and ("subject" in fields or "body" in fields):
+            schema = "subject/body/label"
+        else:
+            raise SystemExit(f"Unsupported email CSV schema: {original_fields}")
+
+        for row in reader:
+            if schema == "Email Text/Email Type":
+                kind = str(row.get(fields["email type"], "")).strip().lower()
+                if kind not in ("safe email", "phishing email"):
                     continue
-                text = (r.get("Email Text") or "").strip()[:MAX_CHARS]
-                label = 1 if etype == "Phishing Email" else 0
-                group = f"row_{i // 5}"  # group nearby rows when sender is absent
+                label = 1 if kind == "phishing email" else 0
+                text = str(row.get(fields["email text"], "") or "")
             else:
-                if r.get("label") not in ("0", "1"): continue
-                text = email_text(r.get("subject", ""), r.get("body", ""))
-                label = int(r["label"])
-                group = sender_domain(r.get("sender", ""))
-            key = re.sub(r"\s+", " ", text.lower())[:400]
-            if len(text) < 30 or key in seen: continue
-            seen.add(key); rows.append((text, label, group))
-    source_desc = "sahith002/phishing-email-dataset Phishing_Email.csv (multi-corpus Enron + Nazario + phishing)" if is_modern else "CEAS 2008 Live Spam Challenge corpus via PHP4Life/Phishing-Email-Dataset CEAS_08.csv"
-    print("unique emails", len(rows), "spam share", sum(l for _, l, _ in rows) / len(rows))
+                raw_label = str(row.get(fields["label"], "")).strip()
+                if raw_label not in ("0", "1"):
+                    continue
+                label = int(raw_label)
+                subject = str(row.get(fields.get("subject", ""), "") or "")
+                body = str(row.get(fields.get("body", ""), "") or "")
+                text = subject + "\n" + body
+
+            text = re.sub(r"\s+", " ", text).strip()[:MAX_CHARS]
+            if len(text) < 30:
+                continue
+            key = hashlib.sha256(normalize(text).encode("utf-8")).hexdigest()
+            if key in seen:
+                continue
+            seen.add(key)
+
+            sender_key = fields.get("sender")
+            source_key = fields.get("source")
+            group = None
+            if sender_key:
+                sender = str(row.get(sender_key, "") or "").strip()
+                if sender:
+                    group = "sender:" + sender_domain(sender)
+            if group is None and source_key:
+                source = str(row.get(source_key, "") or "").strip()
+                if source:
+                    group = "source:" + source
+            rows.append((text, label, group))
+
+    if len(rows) < 30 or len({label for _, label, _ in rows}) != 2:
+        raise SystemExit(f"Insufficient labelled email rows after cleaning: {len(rows)}")
+    grouped = all(group is not None for _, _, group in rows)
     rng = random.Random(SEED)
-    doms = sorted({d for *_, d in rows}); rng.shuffle(doms)
-    part_of = {d: (0 if i % 10 < 8 else 1 if i % 10 == 8 else 2) for i, d in enumerate(doms)}
-    parts = {k: [r for r in rows if part_of[r[2]] == i] for k, i in (("train", 0), ("val", 1), ("test", 2))}
-    cv = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=5)
-    y = {k: np.array([l for _, l, _ in v]) for k, v in parts.items()}
+
+    if grouped:
+        groups = sorted({group for _, _, group in rows if group is not None})
+        rng.shuffle(groups)
+        part_of = {group: (0 if i % 10 < 8 else 1 if i % 10 == 8 else 2)
+                   for i, group in enumerate(groups)}
+        partitions = {i: [r for r in rows if part_of[r[2]] == i] for i in (0, 1, 2)}
+        split_description = "80/10/10 by sender-domain or source groups"
+    else:
+        rng.shuffle(rows)
+        n = len(rows)
+        tr, va = int(.8 * n), int(.9 * n)
+        partitions = {0: rows[:tr], 1: rows[tr:va], 2: rows[va:]}
+        split_description = "seeded random 80/10/10; source/sender IDs unavailable"
+
+    parts = {name: partitions[i] for name, i in (("train", 0), ("val", 1), ("test", 2))}
+    y = {name: np.asarray([label for _, label, _ in values], dtype=int)
+         for name, values in parts.items()}
     validate_binary_splits(y)
-    cv.fit([t for t, _, _ in parts["train"]])
-    X = {k: cv.transform([t for t, _, _ in v]) for k, v in parts.items()}
-    clf = LogisticRegression(C=1.0, max_iter=800, solver="liblinear", class_weight="balanced").fit(X["train"], y["train"])
-    vs = clf.decision_function(X["val"]); ham = np.sort(vs[y["val"] == 0])
-    thr_high = float(ham[int(0.99 * len(ham))]); thr_elev = float(ham[int(0.95 * len(ham))])
-    ts, ty = clf.decision_function(X["test"]), y["test"]
-    def rate(thr):
-        p = ts >= thr; tp = int((p & (ty == 1)).sum()); fp = int((p & (ty == 0)).sum()); fn = int((~p & (ty == 1)).sum()); tn = int((~p & (ty == 0)).sum())
-        return {"threshold": thr, "recall": tp / max(tp + fn, 1), "false_positive_rate": fp / max(fp + tn, 1), "precision": tp / max(tp + fp, 1), "tp": tp, "fp": fp, "fn": fn, "tn": tn}
-    metrics = {"test_roc_auc": float(roc_auc_score(ty, ts)), "test_examples": int(len(ty)), "test_spam": int(ty.sum()), "at_high_threshold": rate(thr_high), "at_elevated_threshold": rate(thr_elev)}
-    inv = {i: t for t, i in cv.vocabulary_.items()}
-    weights = {inv[int(i)]: round(float(clf.coef_[0][i]), 6) for i in np.nonzero(clf.coef_[0])[0]}
-    model = {"name": "satark-email-v1", "kind": "binary-token-logistic-regression", "bias": round(float(clf.intercept_[0]), 6),
-             "thresholds": {"elevated": round(thr_elev, 6), "high": round(thr_high, 6)}, "weights": weights, "max_chars": MAX_CHARS,
-             "training": {"source": source_desc, "examples": len(rows), "seed": SEED,
-                          "split": ("80/10/10 by adjacent five-row blocks after prefix deduplication; not source/campaign isolated"
-                                    if is_modern else "80/10/10 by sender-domain groups after prefix deduplication"),
-                          "file_sha256": hashlib.sha256(open(a.data, "rb").read()).hexdigest()},
-             "metrics": metrics}
-    json.dump(model, open(a.out, "w"), separators=(",", ":"), sort_keys=True)
-    print(json.dumps(metrics, indent=1)); print("features", len(weights))
+
+    cv = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=2)
+    cv.fit([text for text, _, _ in parts["train"]])
+    X = {name: cv.transform([text for text, _, _ in values]) for name, values in parts.items()}
+    clf = LogisticRegression(C=1.0, max_iter=1000, solver="liblinear", class_weight="balanced")
+    clf.fit(X["train"], y["train"])
+
+    val_scores = clf.decision_function(X["val"])
+    benign = np.sort(val_scores[y["val"] == 0])
+    high = float(benign[min(int(.99 * len(benign)), len(benign) - 1)])
+    elevated = float(benign[min(int(.95 * len(benign)), len(benign) - 1)])
+    test_scores, test_y = clf.decision_function(X["test"]), y["test"]
+
+    def rate(threshold: float) -> dict:
+        pred = test_scores >= threshold
+        tp = int((pred & (test_y == 1)).sum())
+        fp = int((pred & (test_y == 0)).sum())
+        fn = int((~pred & (test_y == 1)).sum())
+        tn = int((~pred & (test_y == 0)).sum())
+        return {"threshold": threshold, "recall": tp / max(tp + fn, 1),
+                "false_positive_rate": fp / max(fp + tn, 1),
+                "precision": tp / max(tp + fp, 1), "tp": tp, "fp": fp, "fn": fn, "tn": tn}
+
+    inverse = {index: token for token, index in cv.vocabulary_.items()}
+    weights = {inverse[int(i)]: round(float(clf.coef_[0][i]), 6)
+               for i in np.nonzero(clf.coef_[0])[0]}
+    model = {
+        "name": "satark-email-v1",
+        "kind": "binary-token-logistic-regression",
+        "bias": round(float(clf.intercept_[0]), 6),
+        "thresholds": {"elevated": round(elevated, 6), "high": round(high, 6)},
+        "weights": weights,
+        "max_chars": MAX_CHARS,
+        "training": {
+            "source": schema,
+            "examples": len(rows),
+            "seed": SEED,
+            "split": split_description,
+            "file_sha256": hashlib.sha256(Path(a.data).read_bytes()).hexdigest(),
+        },
+        "metrics": {
+            "test_roc_auc": float(roc_auc_score(test_y, test_scores)),
+            "test_examples": int(len(test_y)),
+            "test_phishing": int(test_y.sum()),
+            "at_high_threshold": rate(high),
+            "at_elevated_threshold": rate(elevated),
+        },
+    }
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(model, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    print(json.dumps(model["metrics"], indent=2))
 
 
 if __name__ == "__main__":
