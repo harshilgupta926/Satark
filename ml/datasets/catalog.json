@@ -357,8 +357,8 @@
         "benign": 100000,
         "phishing": 11660
       },
-      "recommended": true,
-      "notes": "111,660 unique URLs; 100,000 benign and 11,660 phishing according to NLM dataset catalog. Verify schema/download and deduplicate by registered domain before combining with PhiUSIIL."
+      "recommended": false,
+      "notes": "111,660 unique URLs; 100,000 benign / 11,660 phishing according to NLM dataset catalogue. Candidate only: verify downloadable schema and terms, then deduplicate by registered domain before combining with PhiUSIIL."
     },
     {
       "id": "phishtank-verified-online-feed",
