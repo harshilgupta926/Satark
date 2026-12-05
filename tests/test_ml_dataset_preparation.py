@@ -1,3 +1,4 @@
+import ast
 import csv
 import re
 import unittest
@@ -12,6 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DatasetPreparationTests(unittest.TestCase):
+    def test_all_dataset_pipeline_scripts_parse(self):
+        for script in (ROOT / "ml" / "datasets").glob("*.py"):
+            with self.subTest(script=script.name):
+                ast.parse(script.read_text(encoding="utf-8"), filename=str(script))
+
     def test_url_host_normalization_is_offline_and_rejects_invalid_inputs(self):
         self.assertEqual(hostname("https://WWW.Example.com/path?q=1"), "example.com")
         self.assertEqual(hostname("example.org"), "example.org")
