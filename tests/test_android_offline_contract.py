@@ -52,8 +52,9 @@ class AndroidOfflineContractTests(unittest.TestCase):
         theme = styles.find("./style[@name='AppTheme']")
         self.assertIsNotNone(theme)
         values = {item.attrib.get("name"): item.text for item in theme.findall("item")}
-        self.assertEqual(values.get("android:colorAccent"), "#78E0C1")
-        self.assertEqual(values.get("android:statusBarColor"), "#08101B")
+        self.assertEqual(values.get("android:colorAccent"), "#8CF5D4")
+        self.assertEqual(values.get("android:statusBarColor"), "#080A10")
+        self.assertEqual(values.get("android:navigationBarColor"), "#080A10")
 
     def test_android_16_target_and_edge_to_edge_insets(self):
         gradle = (ANDROID / "app/build.gradle.kts").read_text(encoding="utf-8")
