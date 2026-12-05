@@ -90,7 +90,7 @@ Install dependencies:
 
 Then run:
 
-    python ml/datasets/train_candidates.py --include-phishtank
+    python ml/datasets/train_candidates.py
 
 This prepares UCI URL hosts, trains URL/SMS/PDF candidates, downloads and sanitizes the Zenodo email corpus, and streams a bounded image sample before training image candidates. Use \`--skip-email\` or \`--skip-image\` to omit the large downloads.
 
