@@ -46,7 +46,9 @@ def hostname(raw: object) -> str | None:
     try:
         return ipaddress.ip_address(host).compressed
     except ValueError:
-        pass
+        # Do not reinterpret malformed dotted-quad IPv4 literals as DNS names.
+        if re.fullmatch(r"\d+(?:\.\d+){3}", host):
+            return None
 
     try:
         host = host.encode("idna").decode("ascii")
