@@ -34,6 +34,18 @@ class DatasetPreparationTests(unittest.TestCase):
         self.assertIsNone(hostname("http://bad-.example/"))
         self.assertIsNone(hostname("http://example.com:99999/"))
 
+    def test_image_corpus_dimension_guard_rejects_tiny_and_decompression_bomb_sizes(self):
+        from ml.datasets.image_safety import MAX_IMAGE_PIXELS, safe_image_dimensions
+
+        self.assertTrue(safe_image_dimensions(128, 128))
+        self.assertTrue(safe_image_dimensions(4000, 4000))
+        self.assertFalse(safe_image_dimensions(31, 128))
+        self.assertFalse(safe_image_dimensions(128, 31))
+        self.assertFalse(safe_image_dimensions(8192, 8192))
+        self.assertFalse(safe_image_dimensions(0, 128))
+        self.assertFalse(safe_image_dimensions(-1, 128))
+        self.assertEqual(MAX_IMAGE_PIXELS, 16_000_000)
+
     def test_email_sanitizer_neutralizes_links_and_personal_identifiers(self):
         text, counts = sanitize(
             "Contact jane@example.com at +1 (212) 555-0199 or 8.8.8.8; "
