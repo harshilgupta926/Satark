@@ -67,7 +67,7 @@ The raw 391 MB CSV is deleted after successful conversion unless \`--keep-raw\` 
 The image preparer streams a bounded subset, allows only CC BY 4.0 / Apache 2.0 / MIT rows, deduplicates image pixels, caps samples per source and stores compact feature rows plus source/licence/hash metadata. It does not download or commit the full 1.79 TB corpus.
 
     python -m pip install "datasets[vision]" pillow numpy scikit-learn
-    python ml/datasets/prepare_image_corpus.py --per-class 3000 --per-source-per-class 750 --max-scan 300000
+    python ml/datasets/prepare_image_corpus.py --per-class 5000 --per-source-per-class 1000 --max-scan 500000
     python ml/train_image_model.py --cache ml/.datasets/image_forensics_zitacron.csv --out ml/models/image-v2-candidate.json
 
 The image trainer uses \`StratifiedGroupKFold\` with upstream source groups kept disjoint across train/validation/test. This is still an experimental low-dimensional ELA/pixel-feature model, not a state-of-the-art forensic detector. The external 125k AIGC benchmark must remain untouched until final evaluation.
