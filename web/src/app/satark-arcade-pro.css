@@ -438,3 +438,9 @@ html body .btn, html body button, html body .nav a, html body header a { font-fa
 html body .field-label { font-family: var(--font); font-weight: 500; }
 html body .eyebrow, html body .panel-kicker { font-family: var(--pro-pixel); font-size: 10px; font-weight: 400; letter-spacing: .08em; line-height: 1.6; }
 html body ::placeholder { font-family: var(--font); opacity: .6; }
+
+/* Status card: descriptions wrap instead of being cut off */
+
+html body .ledger-text { white-space: normal; overflow: visible; text-overflow: clip; }
+html body .ledger-hash { display: none; }
+html body .ledger-row { align-items: center; }
