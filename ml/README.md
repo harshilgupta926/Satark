@@ -31,3 +31,13 @@ python ml/train_image_model.py --cache <feature-csv>
 
 A retrain on the current Phishing.Database (300,000 hosts per class) gave ROC-AUC 0.956 against the shipped 0.949 but
 lower recall at the high threshold (0.66 against 0.78), so the shipped URL model was kept.
+
+## Checks run on 2026-12-05
+
+- **Unseen data, e-mail/message model.** 3,000 spam and 3,000 legitimate e-mails from the public Enron-Spam corpus
+  (`MWiechmann/enron_spam_data`), none used in training: ROC-AUC 0.9975. 98.7% of the spam scored elevated or high,
+  and 2.9% of legitimate mail scored elevated or high (0.8% high). Enron is bulk spam from 2005, not modern phishing,
+  so this shows the model generalises across corpora, not that it catches current campaigns.
+- **URL features.** Adding eight richer host features (character runs, vowel ratio, label length, credential and brand
+  keywords) to the same data and the same domain-level split moved ROC-AUC from 0.9672 to 0.9683. That is within noise,
+  so the model was not changed: the limit is the training data, not the features.
