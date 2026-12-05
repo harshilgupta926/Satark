@@ -186,7 +186,7 @@
         "Benign": "benign"
       },
       "recommended": true,
-      "notes": "Use extracted feature CSV only; never execute samples."
+      "notes": "10,026-row feature CSV committed at ml/datasets/raw/PDFMalware2022.csv; 5,557 malicious / 4,468 benign. CIC explicitly permits mirroring with citation."
     },
     {
       "id": "rit-pdfmal-2026",
@@ -262,7 +262,7 @@
         "spam": "spam"
       },
       "recommended": true,
-      "notes": "Historical English SMS baseline; not modern smishing."
+      "notes": "5,574 records; 4,827 ham / 747 spam. Privacy-minimized CC BY 4.0 copy is committed at ml/datasets/raw/uci_sms_spam_collection.tsv."
     },
     {
       "id": "hf-bengali-smishing",
@@ -345,6 +345,20 @@
       },
       "recommended": false,
       "notes": "Strictly test-only benchmark (single test split). Do not train on it; reserve for independent external evaluation of the image detector."
+    },
+    {
+      "id": "mendeley-url-phish-2025",
+      "task": "url-raw-url",
+      "provider": "Mendeley Data / Dam Minh & Tran Cong",
+      "url": "https://data.mendeley.com/datasets/65z9twcx3r",
+      "license": "CC-BY-4.0",
+      "samples": 111660,
+      "counts": {
+        "benign": 100000,
+        "phishing": 11660
+      },
+      "recommended": true,
+      "notes": "111,660 unique URLs; 100,000 benign and 11,660 phishing according to NLM dataset catalog. Verify schema/download and deduplicate by registered domain before combining with PhiUSIIL."
     }
   ],
   "last_reviewed": "2026-12-06"
