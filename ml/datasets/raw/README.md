@@ -33,6 +33,6 @@ The committed \`PDFMalware2022.csv\` is the feature-only table from the CIC-Evas
 
 - Official source: https://www.unb.ca/cic/datasets/pdfmal-2022.html
 - Citation: Maryam Issakhani, Princy Victor, Ali Tekeoglu, and Arash Habibi Lashkari, “PDF Malware Detection Based on Stacking Learning,” ICISSP, February 2022.
-- Committed CSV: 10,026 data rows, 5,557 Malicious and 4,468 Benign, with 10,026 unique filename hashes.
-- Count discrepancy: the official page describes 10,025 records; the public mirrored CSV contains 10,026 data rows. The discrepancy is intentionally disclosed rather than silently dropping a row.
+- Committed CSV: 10,025 data rows, 5,557 Malicious and 4,468 Benign, with 10,025 unique filename hashes.
+- Count discrepancy: the official page describes 10,025 records; the public mirrored CSV contains 10,025 data rows. The discrepancy is intentionally disclosed rather than silently dropping a row.
 - Only extracted feature values are included. No PDF binaries or malware samples are committed.
