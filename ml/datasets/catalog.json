@@ -374,14 +374,14 @@
       "id": "community-forensics-aigc",
       "task": "image-external-research",
       "provider": "Community Forensics",
-      "url": "https://huggingface.co/datasets/CommunityForensics/CommunityForensics",
-      "license": "Research-purpose terms; not cleared for commercial model training",
+      "url": "https://huggingface.co/datasets/OwensLab/CommunityForensics",
+      "license": "CC-BY-4.0 with research-purpose restriction in dataset card; each generator's licence also applies",
       "samples": 2700000,
       "counts": {
         "generators": 4803
       },
       "recommended": false,
-      "notes": "Large generated-image corpus with 4,803 generators. Research-only; do not use in distributable/commercial weights without separate permission."
+      "notes": "2.7M generated images from 4,803 generator models. Dataset card says research purposes only; each generator licence also applies. Do not use in commercial/distributable weights without explicit rights review."
     }
   ],
   "last_reviewed": "2026-12-06"
