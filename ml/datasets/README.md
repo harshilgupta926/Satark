@@ -72,6 +72,15 @@ The image preparer streams a bounded subset, allows only CC BY 4.0 / Apache 2.0 
 
 The image trainer uses \`StratifiedGroupKFold\` with upstream source groups kept disjoint across train/validation/test. This is still an experimental low-dimensional ELA/pixel-feature model, not a state-of-the-art forensic detector. The external 125k AIGC benchmark must remain untouched until final evaluation.
 
+### Optional current PhishTank feed
+
+PhishTank publishes verified-and-online phishing URLs in an hourly feed. Automated bulk download requires your own application key and a descriptive User-Agent. The optional SATARK downloader keeps only hostnames and never stores or visits active URL strings:
+
+    # Set PHISHTANK_APP_KEY in your shell/session; do not commit it.
+    python ml/datasets/download_phishtank.py
+
+Use the resulting `ml/.datasets/phishtank/phishtank_phishing_hosts.txt` as an additional phishing-host source. The provider's terms and download limits apply; do not redistribute the feed or derived lists unless permitted. You can pass `--include-phishtank` to the candidate orchestrator to add these hosts to the UCI phishing list before URL training.
+
 ## One-command candidate training
 
 Install dependencies:
@@ -81,7 +90,7 @@ Install dependencies:
 
 Then run:
 
-    python ml/datasets/train_candidates.py
+    python ml/datasets/train_candidates.py --include-phishtank
 
 This prepares UCI URL hosts, trains URL/SMS/PDF candidates, downloads and sanitizes the Zenodo email corpus, and streams a bounded image sample before training image candidates. Use \`--skip-email\` or \`--skip-image\` to omit the large downloads.
 
