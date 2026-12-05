@@ -1,24 +1,36 @@
 # Notices
 
-SATARK is licensed under the GNU Affero General Public License v3.0 only (see `LICENSE`). If you run a modified
-version as a network service, the AGPL requires you to offer its source to that service's users.
+SATARK application source code is licensed under the GNU Affero General Public License v3.0 only (see `LICENSE`).
+`web/package.json` declares the same `AGPL-3.0-only` identifier. There is no separate MIT licence grant for SATARK
+in this repository. References to MIT below apply only to identified third-party datasets or dependencies; they do not
+change the licence of SATARK code. If you run a modified version as a network service, AGPL-3.0 section 13 applies.
+
+Dataset licences are independent of the application licence. A dataset's licence does not automatically grant rights
+to the source code, and the AGPL notice does not relicense third-party data.
 
 ## Data used to train the shipped models
 
-Only derived weight tables are shipped (`ml/models/`, `web/src/lib/models/`); the source data is not redistributed.
+Derived weight tables are shipped in `ml/models/` and `web/src/lib/models/`. The research branch also commits two
+source datasets under `ml/datasets/raw/`: a privacy-minimized UCI SMS derivative (CC BY 4.0) and the feature-only
+CIC-Evasive-PDFMal2022 table (redistribution permitted by CIC when the dataset and paper are cited). These datasets
+are separately attributed in `ml/datasets/raw/README.md`. Other candidate corpora are acquired into ignored local
+caches and are not redistributed by this repository.
 
 | Model | Source | Terms |
 |---|---|---|
 | satark-url-host-v1 | `mitchellkrogza/Phishing.Database` (phishing URLs) | MIT |
 | satark-url-host-v1 | `zer0h/top-1000000-domains` (popularity-ranked domains) | no licence stated in the repository |
-| satark-message-v1 | SMS Spam Collection v.1, Almeida & Hidalgo (UCI), via `justmarkham/pycon-2016-tutorial` | research use; cite the authors |
+| satark-message-v1 | Historical SMS Spam Collection v.1 (UCI) plus a third-party phishing-email corpus | UCI derivative: CC BY 4.0; the additional historical corpus has separate provenance and terms to verify |
 | satark-email-v1 | CEAS 2008 Live Spam Challenge corpus via `PHP4Life/Phishing-Email-Dataset` | redistribution terms not stated |
-| satark-pdf-v1 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity), via `arcofiero/PDF_Malware_Detection` | research use; cite the authors |
+| satark-pdf-v1 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
 | satark-image-v1 | `Hemg/AI-vs-Real-images` (Hugging Face), 300-image subset | see the dataset card |
 | Android File Guard | EMBER2024 (Elastic) subset | see the EMBER2024 repository licence |
 
-Where terms are unstated, treat the model as research-grade and do not rely on it commercially without checking the
-original data licence. See `docs/MODEL_CARDS.md`.
+Where terms are unstated or mixed, treat the affected model as research-grade and do not rely on it commercially
+without checking the original data licence. In particular, the legacy URL model includes a source whose repository
+has no stated licence, the legacy email corpus has unstated redistribution terms, and the image model's 300-image
+source has no verified licence. The expanded candidate registry is not blanket approval for every listed source. See
+`docs/MODEL_CARDS.md` and `ml/datasets/catalog.json`.
 
 ## Third-party software
 
