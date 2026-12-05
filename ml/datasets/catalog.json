@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "generated_for": "SATARK",
+  "policy": "Metadata and preparation code only; raw datasets remain in ignored local cache.",
+  "sources": [
+    {
+      "id": "uci-phiusiil-967",
+      "task": "url-host",
+      "provider": "UCI Machine Learning Repository",
+      "url": "https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset",
+      "license": "CC-BY-4.0",
+      "samples": 235795,
+      "labels": {
+        "0": "phishing",
+        "1": "legitimate"
+      },
+      "recommended": true,
+      "notes": "Use raw URL column only; derive hostnames locally; ignore precomputed features for this model."
+    },
+    {
+      "id": "uci-phishing-websites-327",
+      "task": "url-feature-benchmark",
+      "provider": "UCI Machine Learning Repository",
+      "url": "https://archive.ics.uci.edu/dataset/327/phishing+websites",
+      "license": "CC-BY-4.0",
+      "samples": 11055,
+      "labels": {
+        "1": "legitimate",
+        "-1": "phishing"
+      },
+      "recommended": true,
+      "notes": "Feature-only benchmark; not compatible with hostname-token trainer."
+    },
+    {
+      "id": "uci-sms-spam-228",
+      "task": "sms",
+      "provider": "UCI Machine Learning Repository",
+      "url": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
+      "license": "CC-BY-4.0",
+      "samples": 5574,
+      "labels": {
+        "ham": "legitimate",
+        "spam": "spam"
+      },
+      "recommended": true,
+      "notes": "Historical English SMS baseline; not modern smishing."
+    },
+    {
+      "id": "cic-evasive-pdfmal-2022",
+      "task": "pdf-structure",
+      "provider": "Canadian Institute for Cybersecurity",
+      "url": "https://www.unb.ca/cic/datasets/pdfmal-2022.html",
+      "license": "Redistribution permitted with citation (official page)",
+      "samples": 10025,
+      "labels": {
+        "Malicious": "malicious",
+        "Benign": "benign"
+      },
+      "recommended": true,
+      "notes": "Use extracted feature CSV only; never execute samples."
+    },
+    {
+      "id": "zitacron-real-vs-ai-corpus",
+      "task": "image-ai-vs-real",
+      "provider": "Hugging Face",
+      "url": "https://huggingface.co/datasets/Zitacron/real-vs-ai-corpus",
+      "license": "CC-BY-4.0 (dataset card; verify upstream component terms)",
+      "samples": null,
+      "labels": {
+        "0": "real",
+        "1": "AI-generated"
+      },
+      "recommended": true,
+      "notes": "Stream bounded subset; preserve source_dataset/source_license; source-held-out evaluation required."
+    },
+    {
+      "id": "luckycow-ai-vs-real-web-images",
+      "task": "image-ai-vs-real",
+      "provider": "Hugging Face",
+      "url": "https://huggingface.co/datasets/LuckyCow/Ai_vs_real_web_images",
+      "license": "CC0-1.0 (dataset card)",
+      "samples": 59872,
+      "labels": null,
+      "recommended": false,
+      "notes": "Secondary candidate; audit provenance and labels."
+    },
+    {
+      "id": "phish360",
+      "task": "phishing-screenshot",
+      "provider": "Hacettepe University",
+      "url": "https://web.cs.hacettepe.edu.tr/~selman/phish360-dataset/",
+      "license": "Not clearly stated; obtain permission/terms",
+      "samples": 10748,
+      "labels": null,
+      "recommended": false,
+      "notes": "Do not mirror until licence is confirmed."
+    },
+    {
+      "id": "lnu-phish",
+      "task": "phishing-multimodal",
+      "provider": "LNU/Northwestern research team",
+      "url": "https://lnu-phish.github.io/",
+      "license": "Research access by request; confirm terms",
+      "samples": 23364,
+      "labels": null,
+      "recommended": false,
+      "notes": "Request access from authors; no automatic download."
+    },
+    {
+      "id": "rit-pdfmal-2026",
+      "task": "pdf-structure",
+      "provider": "RIT",
+      "url": "https://github.com/Mo-Alani/RIT-PDFMal-2026",
+      "license": "Verify repository LICENSE and dataset conditions before use",
+      "samples": 24337,
+      "labels": {
+        "benign": 13235,
+        "malicious": 11102
+      },
+      "recommended": false,
+      "notes": "Promising benchmark; do not assume repository code and dataset share identical terms."
+    }
+  ]
+}
