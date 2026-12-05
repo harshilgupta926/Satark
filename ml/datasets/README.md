@@ -62,7 +62,7 @@ The raw 391 MB CSV is deleted after successful conversion unless \`--keep-raw\` 
 
 - **Zitacron/real-vs-ai-corpus:** 12,336,207 rows (~1.79 TB), CC BY 4.0 dataset card; each row includes \`label\`, \`source_dataset\` and \`source_license\`. The card identifies 17 upstream sources and row-level licence metadata.
 - **TheKernel01/AIGC-Detection-Benchmark:** 125,026 images, Apache 2.0, but it is a single test split explicitly intended only for external evaluation. Do not train on it.
-- Community Forensics: 2.7M generated images from 4,803 generators, but its dataset is research-purpose only. Do not use it for a commercial model without additional rights.
+- [Community Forensics](https://huggingface.co/datasets/OwensLab/CommunityForensics): 2.7M generated images from 4,803 generators, CC BY 4.0 with a research-purpose restriction in its card and per-generator licences. Do not use it for a commercial model without additional rights.
 
 The image preparer streams a bounded subset, allows only CC BY 4.0 / Apache 2.0 / MIT rows, deduplicates image pixels, caps samples per source and stores compact feature rows plus source/licence/hash metadata. It does not download or commit the full 1.79 TB corpus.
 
