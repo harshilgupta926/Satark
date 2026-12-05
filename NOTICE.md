@@ -32,6 +32,18 @@ has no stated licence, the legacy email corpus has unstated redistribution terms
 source has no verified licence. The expanded candidate registry is not blanket approval for every listed source. See
 `docs/MODEL_CARDS.md` and `ml/datasets/catalog.json`.
 
+
+## Additional datasets mirrored for candidate retraining
+
+The following data files are included for reproducible candidate training. They are **not** the source-data record for the already-shipped model weights above, and adding them does not promote any candidate model into production.
+
+| Dataset file | Source and attribution | Terms and modifications |
+|---|---|---|
+| `ml/datasets/raw/uci_sms_spam_collection.tsv` | Almeida, T. A. and Hidalgo, J. M., *SMS Spam Collection*, UCI Machine Learning Repository, DOI: 10.24432/C5CC84. [Official dataset page](https://archive.ics.uci.edu/dataset/228/sms+spam+collection). | CC BY 4.0. The committed derivative redacts phone-like identifiers, email addresses and live URLs; the original labels and message text are retained where not redacted. Attribute the original authors and identify these modifications when redistributing. |
+| `ml/datasets/raw/PDFMalware2022.csv` | Issakhani, M., Victor, P., Tekeoglu, A. and Lashkari, A. H., *PDF Malware Detection Based on Stacking Learning*, ICISSP 2022. [Official CIC dataset page](https://www.unb.ca/cic/datasets/pdfmal-2022.html). | The CIC page permits redistribution with citation. The committed file contains derived feature rows only, not PDF or malware binaries. One malformed row with an unlabeled `NaN` class was excluded; 10,025 labelled rows remain (5,557 malicious / 4,468 benign). |
+
+The dataset catalogue and `ml/datasets/raw/README.md` record source URLs, label semantics, acquisition notes and additional caveats. Candidate training is opt-in and writes candidate artifacts; it does not overwrite production model files.
+
 ## Third-party software
 
 Runtime dependencies keep their own licences (React, Next.js, jsQR, pdf.js, Geist, Fontsource fonts, FastAPI,
