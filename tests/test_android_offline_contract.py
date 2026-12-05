@@ -141,6 +141,13 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn('audit?.optString("entry_sha256")', activity)
         self.assertIn("not a digital signature or remote proof of authenticity", activity)
 
+    def test_android_history_results_do_not_overwrite_scan_status(self):
+        source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        history = source.split("private fun showHistory", 1)[1].split("private fun exportLatestEvidenceReport", 1)[0]
+        self.assertIn("resultsText = when", history)
+        self.assertIn('resultsText = "HISTORY UNAVAILABLE · "', history)
+        self.assertNotIn("statusText = \"LOCAL HISTORY", history)
+
     def test_android_history_exposes_search_and_exact_verdict_filter(self):
         activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
         compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
