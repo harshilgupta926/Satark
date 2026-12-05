@@ -94,9 +94,9 @@ def main() -> None:
         label: len({source for _, y, source, _ in rows if y == label})
         for label in (0, 1)
     }
-    if min(unique_by_class.values()) < 3:
+    if min(unique_by_class.values()) < 5:
         raise SystemExit(
-            f"Need at least three distinct source datasets per class for source-held-out splits; got {unique_by_class}"
+            f"Need at least five distinct source datasets per class for five-fold source-held-out splits; got {unique_by_class}"
         )
 
     splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
