@@ -77,7 +77,16 @@ The email trainer now supports the Zenodo `body,label` schema. It groups by send
 
 ## Reproducible setup
 
-Install optional acquisition dependencies:
+## Data committed in this PR
+
+| File | Actual records | Labels | Licence / handling |
+|---|---:|---|---|
+| `raw/uci_sms_spam_collection.tsv` | 5,574 | 4,827 ham / 747 spam | UCI CC BY 4.0; phone-like strings, emails and active URLs redacted |
+| `raw/PDFMalware2022.csv` | 10,026 | 5,557 malicious / 4,468 benign | CIC permits redistribution with citation; feature-only CSV, no malware binaries |
+
+Attribution and privacy notes for SMS are in [raw/README.md](raw/README.md). The PDF dataset must be cited as Maryam Issakhani, Princy Victor, Ali Tekeoglu, and Arash Habibi Lashkari, “PDF Malware Detection Based on Stacking Learning,” ICISSP, February 2022.
+
+## Install optional acquisition dependencies:
 
     python -m pip install ucimlrepo pandas
 
@@ -88,21 +97,26 @@ Prepare UCI URL and SMS datasets:
 This writes phiusiil_phishing_hosts.txt, phiusiil_benign_hosts.txt, uci_sms.tsv and provenance.json. Then run:
 
     python ml/train_url_model.py --phish ml/.datasets/uci/phiusiil_phishing_hosts.txt --benign ml/.datasets/uci/phiusiil_benign_hosts.txt
-    python ml/train_message_model.py --data ml/.datasets/uci/uci_sms.tsv
+    python ml/train_message_model.py --data ml/datasets/raw/uci_sms_spam_collection.tsv
 
 The script normalizes labels, removes invalid URLs and duplicate host/message entries, records source metadata and hashes prepared outputs. The URL trainer performs its own registered-domain split. The SMS trainer's existing random split is not campaign-aware; treat it as a historical baseline and do not claim modern smishing generalization.
 
 ### PDF acquisition
 
-Download the feature CSV from the official CIC-Evasive-PDFMal2022 page, verify any published checksum, and place it under ml/.datasets/pdf/. Then run:
+The CIC-Evasive-PDFMal2022 feature CSV is already committed at `ml/datasets/raw/PDFMalware2022.csv` (10,026 rows; 5,557 malicious / 4,468 benign). Train directly:
 
-    python ml/train_pdf_model.py --data ml/.datasets/pdf/PDFMalware2022.csv
+    python ml/train_pdf_model.py --data ml/datasets/raw/PDFMalware2022.csv
 
 Keep the official CIC citation with any derived model. Do not execute malware PDFs; training uses extracted tabular features only.
 
 ### Image acquisition and training gate
 
-The recommended Hugging Face source is Zitacron/real-vs-ai-corpus. Its card exposes label, source_dataset and source_license. Stream only a bounded subset into a local cache, hash/deduplicate images, retain source metadata, and split by upstream source and generator—not random row. The current image trainer does not yet support source-grouped splits. Do not replace ml/models/image-v1.json until that split and independent evaluation are implemented.
+The training source is [Zitacron/real-vs-ai-corpus](https://huggingface.co/datasets/Zitacron/real-vs-ai-corpus), a 12.3M-row CC BY 4.0 stream with per-row source and licence fields. Stream a bounded sample; no image binaries are committed. Prepare and train:
+
+    python ml/datasets/prepare_image_corpus.py --per-class 3000 --max-scan 300000
+    python ml/train_image_model.py --cache ml/.datasets/image_forensics_zitacron.csv --out ml/models/image-v2-candidate.json
+
+The preparer retains source IDs/licences, hashes pixels, filters unapproved licences and caps samples per source. The trainer uses StratifiedGroupKFold so upstream source groups do not cross train/validation/test. The separate [AIGC Detection Benchmark](https://huggingface.co/datasets/TheKernel01/AIGC-Detection-Benchmark) is test-only; reserve it for independent external evaluation, never training.
 
 ## Safety, licensing and governance
 
