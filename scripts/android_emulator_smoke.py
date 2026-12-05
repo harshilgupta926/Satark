@@ -316,7 +316,7 @@ def main() -> int:
         (args.artifact_dir / "satark-emulator-logcat.txt").write_text(logs, encoding="utf-8")
         raise SystemExit("SATARK crashed during emulator launch; inspect satark-emulator-logcat.txt")
     # Keep a reproducible visual artifact from successful runs, not only failures.
-    for _ in range(3):
+    for _ in range(8):
         run("adb", "shell", "input", "swipe", str(x), str(int(height * 0.22)),
             str(x), str(int(height * 0.88)), "350")
         time.sleep(0.3)
