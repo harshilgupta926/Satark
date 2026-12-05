@@ -44,6 +44,7 @@ def main() -> None:
     from sklearn.feature_extraction.text import CountVectorizer
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
+    from sklearn.model_selection import StratifiedGroupKFold
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
@@ -110,12 +111,26 @@ def main() -> None:
     rng = random.Random(SEED)
 
     if grouped:
-        groups = sorted({group for _, _, group in rows if group is not None})
-        rng.shuffle(groups)
-        part_of = {group: (0 if i % 10 < 8 else 1 if i % 10 == 8 else 2)
-                   for i, group in enumerate(groups)}
-        partitions = {i: [r for r in rows if part_of[r[2]] == i] for i in (0, 1, 2)}
-        split_description = "80/10/10 by sender-domain or source groups"
+        labels = np.asarray([label for _, label, _ in rows], dtype=int)
+        group_ids = np.asarray([group for _, _, group in rows])
+        splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
+        folds = list(splitter.split(np.zeros(len(labels)), labels, group_ids))
+        test_indices = folds[0][1]
+        val_indices = folds[1][1]
+        test_groups = set(group_ids[test_indices])
+        val_groups = set(group_ids[val_indices])
+        if test_groups & val_groups:
+            raise SystemExit("Sender/source leakage between validation and test groups")
+        train_indices = np.asarray([
+            i for i, group in enumerate(group_ids)
+            if group not in test_groups and group not in val_groups
+        ])
+        partitions = {
+            0: [rows[i] for i in train_indices],
+            1: [rows[i] for i in val_indices],
+            2: [rows[i] for i in test_indices],
+        }
+        split_description = "StratifiedGroupKFold 5-fold; disjoint sender-domain/source groups"
     else:
         rng.shuffle(rows)
         n = len(rows)
