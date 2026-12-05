@@ -11,7 +11,6 @@ import argparse
 import csv
 import hashlib
 import json
-import random
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -68,7 +67,7 @@ def main() -> None:
         raise SystemExit("Install image acquisition dependencies: pip install 'datasets[vision]' pillow") from exc
 
     stream = load_dataset(DATASET_ID, split="train", streaming=True)
-    stream = stream.shuffle(seed=args.seed, buffer_size=50000)
+    stream = stream.shuffle(seed=args.seed, buffer_size=5000)
 
     rows: list[dict] = []
     seen_hashes: set[str] = set()
