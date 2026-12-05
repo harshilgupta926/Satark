@@ -60,7 +60,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default="ml/.datasets/image_forensics_zitacron.csv")
-    ap.add_argument("--out", default="ml/models/image-v1.json")
+    ap.add_argument("--out", default="ml/models/image-v2-candidate.json")
     a = ap.parse_args()
 
     rows = []
