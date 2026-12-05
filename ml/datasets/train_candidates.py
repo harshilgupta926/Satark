@@ -26,10 +26,18 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-email", action="store_true")
     ap.add_argument("--skip-image", action="store_true")
+    ap.add_argument("--include-phishtank", action="store_true", help="Use a user-keyed PhishTank verified-online feed")
     args = ap.parse_args()
     py = sys.executable
 
     run(py, "ml/datasets/prepare_uci.py", "--out-dir", "ml/.datasets/uci")
+    if args.include_phishtank:
+        run(py, "ml/datasets/download_phishtank.py")
+        phish_file = ROOT / "ml/.datasets/uci/phiusiil_phishing_hosts.txt"
+        feed_file = ROOT / "ml/.datasets/phishtank/phishtank_phishing_hosts.txt"
+        combined = sorted(set(phish_file.read_text(encoding="utf-8").splitlines()) |
+                          set(feed_file.read_text(encoding="utf-8").splitlines()))
+        phish_file.write_text("".join(host + "\n" for host in combined), encoding="utf-8")
     run(py, "ml/train_url_model.py",
         "--phish", "ml/.datasets/uci/phiusiil_phishing_hosts.txt",
         "--benign", "ml/.datasets/uci/phiusiil_benign_hosts.txt",
