@@ -16,10 +16,39 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ml.train_image_model import compute_features_from_pil
+import io
+
+import numpy as np
+from PIL import Image
 
 DATASET_ID = "Zitacron/real-vs-ai-corpus"
 ALLOWED_LICENSES = {"cc-by-4.0", "apache-2.0", "mit"}
+
+
+def compute_features_from_pil(img) -> dict[str, float]:
+    width, height = img.size
+    rgb = img.convert("RGB").resize((128, 128), Image.Resampling.BILINEAR)
+    arr = np.asarray(rgb, dtype=np.float32)
+    buffer = io.BytesIO()
+    rgb.save(buffer, format="JPEG", quality=90)
+    buffer.seek(0)
+    recompressed = np.asarray(Image.open(buffer).convert("RGB"), dtype=np.float32)
+    diff = np.abs(arr - recompressed)
+    ela_mean, ela_std = float(diff.mean()), float(diff.std())
+    ela_high_ratio = float((diff.mean(axis=2) > 12.0).mean())
+    luminance = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    center = luminance[1:-1, 1:-1]
+    lap = np.abs(4.0 * center - luminance[:-2, 1:-1] - luminance[2:, 1:-1]
+                 - luminance[1:-1, :-2] - luminance[1:-1, 2:])
+    cmax, cmin = arr.max(axis=2), arr.min(axis=2)
+    saturation = np.where(cmax > 0, (cmax - cmin) / np.maximum(cmax, 1.0), 0.0)
+    dx = np.abs(luminance[:, 1:] - luminance[:, :-1])
+    return {
+        "width": float(width), "height": float(height),
+        "ela_mean": ela_mean, "ela_std": ela_std, "ela_high_ratio": ela_high_ratio,
+        "lap_mean": float(lap.mean()), "lap_std": float(lap.std()),
+        "flat_ratio": float((dx < 2.0).mean()), "sat_mean": float(saturation.mean()),
+    }
 
 
 def main() -> None:
