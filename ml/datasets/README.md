@@ -9,7 +9,7 @@ This directory is the source of truth for training-data provenance, acquisition 
 | File | Records in committed file | Label distribution | Use |
 |---|---:|---|---|
 | [raw/uci_sms_spam_collection.tsv](raw/uci_sms_spam_collection.tsv) | 5,574 | 4,827 ham / 747 spam | Existing SMS/message trainer |
-| [raw/PDFMalware2022.csv](raw/PDFMalware2022.csv) | 10,026 | 5,557 malicious / 4,468 benign | Existing PDF structural trainer |
+| [raw/PDFMalware2022.csv](raw/PDFMalware2022.csv) | 10,025 | 5,557 malicious / 4,468 benign | Existing PDF structural trainer |
 
 ### SMS provenance
 
@@ -21,7 +21,7 @@ Train it directly:
 
 ### PDF provenance
 
-CIC-Evasive-PDFMal2022, from the Canadian Institute for Cybersecurity. CIC explicitly permits redistribution, republication and mirroring when the dataset and paper are cited. The committed CSV is a feature table only; no PDF binaries or malware samples are included. The official page reports 10,025 records; the mirror committed here contains 10,026 data rows (5,557 malicious / 4,468 benign), so this one-row count discrepancy is documented for review. The trainer deduplicates by filename; the committed file currently has 10,026 unique filenames.
+CIC-Evasive-PDFMal2022, from the Canadian Institute for Cybersecurity. CIC explicitly permits redistribution, republication and mirroring when the dataset and paper are cited. The committed CSV is a feature table only; no PDF binaries or malware samples are included. The official page reports 10,025 records; the public mirror contained one unlabeled `NaN` row in its final label column. That malformed row was excluded; the committed feature table contains 10,025 labelled rows (5,557 malicious / 4,468 benign) with 10,025 unique filename hashes, matching the official record count.
 
 Citation: Maryam Issakhani, Princy Victor, Ali Tekeoglu, and Arash Habibi Lashkari, “PDF Malware Detection Based on Stacking Learning,” ICISSP, February 2022. Official source: https://www.unb.ca/cic/datasets/pdfmal-2022.html.
 
