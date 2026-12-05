@@ -252,12 +252,12 @@ async function inspectViewport(viewport, label) {
         `${label}: Escape should return keyboard focus to the mobile navigation toggle`);
     }
     if (route.path === '/firstlight') {
-      assert.match(bodyText, /Configuration is not proof of operation\./,
-        `${label}: FIRSTLIGHT must distinguish configured integrations from verified operation`);
+      assert.match(bodyText, /What this workspace can use right now\./,
+        `${label}: FIRSTLIGHT must show service status in plain words`);
       const readiness = page.locator('.fl-readiness');
       await readiness.waitFor({ state: 'visible' });
       const readinessState = await readiness.locator('.fl-readiness-state').innerText();
-      assert.match(readinessState, /STATUS UNAVAILABLE|CHECKING…|PROBE REPORTED · VERIFY RESULT|CONFIGURATION ONLY/,
+      assert.match(readinessState, /STATUS UNAVAILABLE|CHECKING…|HEALTH CHECKED|FROM SETTINGS/,
         `${label}: readiness badge must not imply an unverified provider is healthy`);
       // Do not let the route-scoped fixture affect the later sign-in smoke test.
       await page.evaluate(() => localStorage.removeItem('satark:auth-session:v1'));
