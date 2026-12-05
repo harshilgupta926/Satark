@@ -41,7 +41,8 @@ class DatasetPreparationTests(unittest.TestCase):
             self.assertTrue(message.strip())
             counts[label] += 1
             self.assertIsNone(re.search(r"https?://(?!redacted\.invalid)", message, re.I))
-            self.assertIsNone(re.search(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", message, re.I))
+            email_values = re.findall(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", message, re.I)
+            self.assertTrue(set(email_values).issubset({"redacted@example.invalid"}))
             self.assertIsNone(re.search(r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)", message))
         self.assertEqual(len(lines), 5574)
         self.assertEqual(counts, {"ham": 4827, "spam": 747})
