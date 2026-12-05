@@ -359,6 +359,29 @@
       },
       "recommended": true,
       "notes": "111,660 unique URLs; 100,000 benign and 11,660 phishing according to NLM dataset catalog. Verify schema/download and deduplicate by registered domain before combining with PhiUSIIL."
+    },
+    {
+      "id": "phishtank-verified-online-feed",
+      "task": "url-phishing-feed",
+      "provider": "PhishTank / Cisco Talos",
+      "url": "https://phishtank.org/developer_info.php",
+      "license": "Provider terms; verify before redistribution. Automated bulk download requires application key and descriptive User-Agent.",
+      "samples": null,
+      "recommended": true,
+      "notes": "Hourly verified-and-online phishing feed in CSV/JSON/XML. Acquisition script stores hostnames only, never active URL strings; user must supply PHISHTANK_APP_KEY."
+    },
+    {
+      "id": "community-forensics-aigc",
+      "task": "image-external-research",
+      "provider": "Community Forensics",
+      "url": "https://huggingface.co/datasets/CommunityForensics/CommunityForensics",
+      "license": "Research-purpose terms; not cleared for commercial model training",
+      "samples": 2700000,
+      "counts": {
+        "generators": 4803
+      },
+      "recommended": false,
+      "notes": "Large generated-image corpus with 4,803 generators. Research-only; do not use in distributable/commercial weights without separate permission."
     }
   ],
   "last_reviewed": "2026-12-06"
