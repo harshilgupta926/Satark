@@ -33,7 +33,9 @@ def main() -> None:
     run(py, "ml/train_url_model.py",
         "--phish", "ml/.datasets/uci/phiusiil_phishing_hosts.txt",
         "--benign", "ml/.datasets/uci/phiusiil_benign_hosts.txt",
-        "--out", "ml/models/url-host-v2-candidate.json")
+        "--out", "ml/models/url-host-v2-candidate.json",
+        "--phish-source", "UCI PhiUSIIL (ID 967), CC BY 4.0; original label 0 = phishing",
+        "--benign-source", "UCI PhiUSIIL (ID 967), CC BY 4.0; original label 1 = legitimate")
     run(py, "ml/train_message_model.py",
         "--data", "ml/datasets/raw/uci_sms_spam_collection.tsv",
         "--out", "ml/models/message-v2-candidate.json")
@@ -45,7 +47,8 @@ def main() -> None:
         run(py, "ml/datasets/download_zenodo_email.py")
         run(py, "ml/train_email_model.py",
             "--data", "ml/.datasets/email/email_zenodo_sanitized.csv",
-            "--out", "ml/models/email-v2-candidate.json")
+            "--out", "ml/models/email-v2-candidate.json",
+            "--source", "Zenodo Phishing-Email-Detection-Dataset 2025, DOI 10.5281/zenodo.17314806, CC BY 4.0; body,label; positive combines spam/scam/phishing")
 
     if not args.skip_image:
         run(py, "ml/datasets/prepare_image_corpus.py",
