@@ -98,33 +98,21 @@ def prepare(out_dir: Path) -> dict:
         "note": "Multiple URLs on one host collapse to one hostname; path-level signals are discarded.",
     }
 
-    # SMS Spam Collection: official UCI dataset 228.
-    sms = fetch_ucirepo(id=228)
-    sms_features = sms.data.features
-    sms_targets = sms.data.targets
-    message_col = sms_features.columns[0]
-    category_col = sms_targets.columns[0]
-    seen: set[str] = set()
-    messages: list[tuple[str, str]] = []
-    for raw_message, raw_label in zip(sms_features[message_col], sms_targets[category_col]):
-        message = str(raw_message or "").replace("\r", " ").replace("\n", " ").strip()
-        label = str(raw_label or "").strip().lower()
-        if not message or label not in ("ham", "spam"):
-            continue
-        key = re.sub(r"\s+", " ", message.lower())
-        if key in seen:
-            continue
-        seen.add(key)
-        messages.append((label, message))
+    # SMS: use the privacy-minimized, CC BY 4.0 dataset committed with attribution.
+    bundled_sms = Path(__file__).resolve().parent / "raw" / "uci_sms_spam_collection.tsv"
+    if not bundled_sms.is_file():
+        raise FileNotFoundError(f"Committed SMS dataset is missing: {bundled_sms}")
     sms_path = out_dir / "uci_sms.tsv"
-    sms_path.write_text("".join(f"{label}\t{message}\n" for label, message in messages), encoding="utf-8")
+    sms_path.write_bytes(bundled_sms.read_bytes())
+    sms_rows = [line for line in sms_path.read_text(encoding="utf-8").splitlines() if "\t" in line]
     provenance["sources"]["uci_sms_spam_228"] = {
         "url": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
         "doi": "10.24432/C5CC84",
         "license": "CC BY 4.0",
         "label_mapping": {"ham": "legitimate", "spam": "spam"},
-        "unique_messages": len(messages),
-        "note": "Historical SMS benchmark; not representative of modern targeted smishing or multilingual fraud.",
+        "rows": len(sms_rows),
+        "bundled_copy": "ml/datasets/raw/uci_sms_spam_collection.tsv",
+        "note": "Privacy-minimized committed copy; phone-like strings, email addresses and active URLs redacted. Historical English SMS benchmark, not modern smishing.",
     }
 
     for path in (phish_path, benign_path, sms_path):
