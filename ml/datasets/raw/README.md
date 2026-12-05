@@ -25,3 +25,14 @@ The resulting file contains 5,574 rows. Redaction counts during preparation: 447
 Almeida, T. & Hidalgo, J. (2011). SMS Spam Collection [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CC84.
 
 Please retain this attribution when using or redistributing the dataset or derived materials.
+
+
+## CIC-Evasive-PDFMal2022
+
+The committed \`PDFMalware2022.csv\` is the feature-only table from the CIC-Evasive-PDFMal2022 dataset, mirrored from a public GitHub copy of the CIC dataset. The official CIC page explicitly permits redistribution, republication and mirroring provided the dataset and paper are cited.
+
+- Official source: https://www.unb.ca/cic/datasets/pdfmal-2022.html
+- Citation: Maryam Issakhani, Princy Victor, Ali Tekeoglu, and Arash Habibi Lashkari, “PDF Malware Detection Based on Stacking Learning,” ICISSP, February 2022.
+- Committed CSV: 10,026 data rows, 5,557 Malicious and 4,468 Benign, with 10,026 unique filename hashes.
+- Count discrepancy: the official page describes 10,025 records; the public mirrored CSV contains 10,026 data rows. The discrepancy is intentionally disclosed rather than silently dropping a row.
+- Only extracted feature values are included. No PDF binaries or malware samples are committed.
