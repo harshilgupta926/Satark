@@ -251,7 +251,7 @@ private fun Header() {
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp
                 )
-                Text("FILE GUARD", color = TextMuted, fontSize = 9.sp, letterSpacing = 2.sp)
+                Text("File Guard", color = TextMuted, fontSize = 10.sp, letterSpacing = 1.8.sp)
             }
             Spacer(Modifier.weight(1f))
             NoticePill("OFFLINE", Mint)
