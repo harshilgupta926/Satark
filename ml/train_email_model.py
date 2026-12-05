@@ -109,6 +109,16 @@ def main() -> None:
         raise SystemExit(f"Insufficient labelled email rows after cleaning: {len(rows)}")
     grouped = all(group is not None for _, _, group in rows)
     rng = random.Random(SEED)
+    if grouped:
+        group_labels = {}
+        for _, label, group in rows:
+            group_labels.setdefault(group, set()).add(label)
+        for label in (0, 1):
+            count = sum(1 for labels in group_labels.values() if label in labels)
+            if count < 5:
+                raise SystemExit(
+                    f"Need at least five distinct sender/source groups containing class {label}; got {count}"
+                )
 
     if grouped:
         labels = np.asarray([label for _, label, _ in rows], dtype=int)
@@ -168,6 +178,11 @@ def main() -> None:
     inverse = {index: token for token, index in cv.vocabulary_.items()}
     weights = {inverse[int(i)]: round(float(clf.coef_[0][i]), 6)
                for i in np.nonzero(clf.coef_[0])[0]}
+    file_hash = hashlib.sha256()
+    with open(a.data, "rb") as data_file:
+        for chunk in iter(lambda: data_file.read(1024 * 1024), b""):
+            file_hash.update(chunk)
+
     model = {
         "name": "satark-email-v1",
         "kind": "binary-token-logistic-regression",
@@ -180,7 +195,7 @@ def main() -> None:
             "examples": len(rows),
             "seed": SEED,
             "split": split_description,
-            "file_sha256": hashlib.sha256(Path(a.data).read_bytes()).hexdigest(),
+            "file_sha256": file_hash.hexdigest(),
         },
         "metrics": {
             "test_roc_auc": float(roc_auc_score(test_y, test_scores)),
