@@ -9,6 +9,8 @@ remain under ml/.datasets/ (gitignored). Install:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +40,20 @@ def main() -> None:
         combined = sorted(set(phish_file.read_text(encoding="utf-8").splitlines()) |
                           set(feed_file.read_text(encoding="utf-8").splitlines()))
         phish_file.write_text("".join(host + "\n" for host in combined), encoding="utf-8")
+        provenance_path = ROOT / "ml/.datasets/uci/provenance.json"
+        provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+        provenance["sources"]["phishtank_verified_online"] = {
+            "provider_documentation": "https://phishtank.org/developer_info.php",
+            "license": "Provider terms; review before redistribution",
+            "rows_retained_as_hosts": len(feed_file.read_text(encoding="utf-8").splitlines()),
+            "raw_url_values_retained": False,
+            "separate_provenance": "ml/.datasets/phishtank/provenance.json",
+        }
+        provenance["outputs"][phish_file.name] = {
+            "bytes": phish_file.stat().st_size,
+            "sha256": hashlib.sha256(phish_file.read_bytes()).hexdigest(),
+        }
+        provenance_path.write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     phish_source = "UCI PhiUSIIL (ID 967), CC BY 4.0; original label 0 = phishing"
     if args.include_phishtank:
         phish_source += " + PhishTank verified-online host feed; user-keyed provider feed, local-only"
