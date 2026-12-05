@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         // Defer Chaquopy startup and snapshot verification until an engine-backed action.
         val localSnapshot = File(filesDir, "file_guard_intelligence.sqlite3")
+        restoreLastScanStatus()
         datasetStatusText = if (localSnapshot.isFile) {
             "LOCAL HISTORICAL SNAPSHOT PRESENT · ENGINE STARTS ON FIRST USE"
         } else {
@@ -101,6 +102,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Restore the last completed/cancelled scan summary after process recreation. */
+    private fun restoreLastScanStatus() {
+        val foregroundScanAt = prefs.getLong("last_scan_ms", 0L)
+        val folderScanAt = prefs.getLong("last_folder_scan_ms", 0L)
+        val lastScanAt = maxOf(foregroundScanAt, folderScanAt)
+        val folderCancelledAt = prefs.getLong("last_folder_scan_cancelled_ms", 0L)
+        statusText = when {
+            folderCancelledAt > lastScanAt -> {
+                val scanned = prefs.getInt("last_folder_scan_cancelled_scanned", 0)
+                val examined = prefs.getInt("last_folder_scan_cancelled_examined", 0)
+                val skipped = prefs.getInt("last_folder_scan_cancelled_skipped", 0)
+                "LAST FOLDER SCAN CANCELLED · " + scanned + " COMPLETED · " + examined +
+                    " EXAMINED · " + skipped + " SKIPPED · PARTIAL RESULTS NOT PUBLISHED · RUN AGAIN TO COMPLETE"
+            }
+            lastScanAt > 0L -> {
+                val folderWasLatest = folderScanAt >= foregroundScanAt
+                val count = if (folderWasLatest) prefs.getInt("last_folder_scan_files", 0) else prefs.getInt("last_scan_files", 0)
+                val skipped = if (folderWasLatest) prefs.getInt("last_folder_scan_skipped", 0) else prefs.getInt("last_scan_failed", 0)
+                val notStarted = if (folderWasLatest) 0 else prefs.getInt("last_scan_not_started", 0) + prefs.getInt("last_scan_cancelled", 0)
+                val alerts = if (folderWasLatest) prefs.getInt("last_folder_scan_alerts", 0) else 0
+                val limitNote = if (folderWasLatest && prefs.getBoolean("last_folder_scan_limit_reached", false)) " · LIMIT REACHED — RUN AGAIN TO CONTINUE" else ""
+                "LAST LOCAL SCAN · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastScanAt)) +
+                    " · " + count + " SCANNED · " + skipped + " SKIPPED · " + notStarted + " NOT STARTED · " + alerts + " ALERTS" + limitNote
+            }
+            !prefs.getString(KEY_TREE_URI, null).isNullOrBlank() -> "FOLDER ACCESS GRANTED · READY TO SCAN"
+            else -> "READY · OFFLINE ENGINE STARTS ON FIRST USE"
+        }
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
