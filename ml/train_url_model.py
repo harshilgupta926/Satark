@@ -191,7 +191,7 @@ def main():
         "weights": weights,
         "training": {"phishing_source": a.phish_source,
                      "benign_source": a.benign_source, "benign_popularity_ranked": bool(a.benign_ranked),
-                     "per_class": a.per_class, "seed": SEED,
+                     "per_class_requested": a.per_class, "actual_phishing_hosts": len(P), "actual_benign_hosts": len(B), "seed": SEED,
                      "split": "by registered domain 80/10/10 (train/threshold/test)",
                      "phish_file_sha256": hashlib.sha256(open(a.phish, "rb").read()).hexdigest(),
                      "benign_file_sha256": hashlib.sha256(open(a.benign, "rb").read()).hexdigest()},
