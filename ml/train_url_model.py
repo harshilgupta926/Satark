@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Train SATARK's lexical URL-host risk model.
 
-Data (downloaded at train time, never committed):
-  phishing: mitchellkrogza/Phishing.Database  phishing-links-ACTIVE.txt  (MIT)
-  benign:   zer0h/top-1000000-domains          popularity-ranked domains
+Data: two reviewed host-list inputs supplied by the caller. The recommended
+retraining path prepares UCI PhiUSIIL (CC BY 4.0) with ml/datasets/prepare_uci.py.
+Source names are recorded from CLI arguments; the trainer never assumes every
+benign list is popularity-ranked.
 Model: binary character n-grams + structural tokens of the URL *host only* -> L2 logistic regression.
 Exported as plain JSON (token -> weight) so the browser and Python score identically.
 Split by registered domain so no domain appears in both train and test.
