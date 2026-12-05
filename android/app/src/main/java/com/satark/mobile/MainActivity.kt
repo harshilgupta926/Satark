@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.TextView
 import android.widget.LinearLayout
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.setContent
@@ -378,6 +379,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Small native text helpers remain for the platform AlertDialog used by history filters.
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun text(value: String, size: Float, color: Int, bold: Boolean): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setLineSpacing(dp(2).toFloat(), 1.04f)
+            setPadding(0, dp(5), 0, dp(8))
+        }
     private fun chooseHistoryFilters() {
         val choices = listOf(
             "All verdicts", "Known threat", "Signature match", "Suspicious",
