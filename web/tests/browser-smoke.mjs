@@ -252,7 +252,7 @@ async function inspectViewport(viewport, label) {
         `${label}: Escape should return keyboard focus to the mobile navigation toggle`);
     }
     if (route.path === '/firstlight') {
-      assert.match(bodyText, /What this workspace can use right now\./,
+      assert.match(bodyText, /what this workspace can use right now\./i,
         `${label}: FIRSTLIGHT must show service status in plain words`);
       const readiness = page.locator('.fl-readiness');
       await readiness.waitFor({ state: 'visible' });

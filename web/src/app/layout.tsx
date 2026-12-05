@@ -10,6 +10,7 @@ import './arcade-refresh.css';
 import './satark-redesign.css';
 import './satark-arcade-finish.css';
 import './satark-arcade-pro.css';
+import './satark-arcade-reboot.css';
 import RouteExperience from './route-experience';
 import ArcadeAtmosphere from '../components/arcade-atmosphere';
 import { ArcadeCabinetBack, ArcadeCabinetFront } from '../components/arcade-cabinet';
