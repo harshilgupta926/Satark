@@ -122,8 +122,8 @@ def main() -> None:
 
     val_scores = clf.decision_function(X["val"])
     real_scores = np.sort(val_scores[y["val"] == 0])
-    high = float(real_scores[min(int(.95 * len(real_scores)), len(real_scores) - 1)])
-    elevated = float(real_scores[min(int(.85 * len(real_scores)), len(real_scores) - 1)])
+    high = float(real_scores[min(int(.99 * len(real_scores)), len(real_scores) - 1)])
+    elevated = float(real_scores[min(int(.95 * len(real_scores)), len(real_scores) - 1)])
     test_scores, test_y = clf.decision_function(X["test"]), y["test"]
 
     def rate(threshold: float) -> dict:
