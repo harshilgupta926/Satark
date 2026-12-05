@@ -1,0 +1,64 @@
+import csv
+import re
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from ml.datasets.download_zenodo_email import sanitize
+from ml.datasets.prepare_uci import hostname
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class DatasetPreparationTests(unittest.TestCase):
+    def test_url_host_normalization_is_offline_and_rejects_invalid_inputs(self):
+        self.assertEqual(hostname("https://WWW.Example.com/path?q=1"), "example.com")
+        self.assertEqual(hostname("example.org"), "example.org")
+        self.assertIsNone(hostname(""))
+        self.assertIsNone(hostname("not a valid host !"))
+
+    def test_email_sanitizer_neutralizes_links_and_personal_identifiers(self):
+        text, counts = sanitize(
+            "Contact jane@example.com at +1 (212) 555-0199 or 8.8.8.8; "
+            "verify at https://bank-login.example/path"
+        )
+        self.assertNotIn("jane@example.com", text)
+        self.assertNotIn("+1 (212) 555-0199", text)
+        self.assertNotIn("8.8.8.8", text)
+        self.assertNotIn("https://bank-login.example", text)
+        self.assertIn("https://redacted.invalid", text)
+        self.assertEqual(counts, {"urls": 1, "emails": 1, "phones": 1, "ips": 1})
+
+    def test_committed_sms_dataset_has_expected_labels_and_no_active_links(self):
+        path = ROOT / "ml" / "datasets" / "raw" / "uci_sms_spam_collection.tsv"
+        counts = Counter()
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for line in lines:
+            label, sep, message = line.partition("\t")
+            self.assertTrue(sep)
+            self.assertIn(label, {"ham", "spam"})
+            self.assertTrue(message.strip())
+            counts[label] += 1
+            self.assertIsNone(re.search(r"https?://(?!redacted\.invalid)", message, re.I))
+            self.assertIsNone(re.search(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", message, re.I))
+            self.assertIsNone(re.search(r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)", message))
+        self.assertEqual(len(lines), 5574)
+        self.assertEqual(counts, {"ham": 4827, "spam": 747})
+
+    def test_committed_pdf_feature_dataset_has_unique_rows_and_expected_classes(self):
+        path = ROOT / "ml" / "datasets" / "raw" / "PDFMalware2022.csv"
+        counts = Counter()
+        names = set()
+        with path.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                self.assertIn(row["Class"], {"Malicious", "Benign"})
+                self.assertNotIn(row["File name"], names)
+                names.add(row["File name"])
+                counts[row["Class"]] += 1
+        self.assertEqual(len(names), 10026)
+        self.assertEqual(counts, {"Malicious": 5557, "Benign": 4468})
+
+
+if __name__ == "__main__":
+    unittest.main()
