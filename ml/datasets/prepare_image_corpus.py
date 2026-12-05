@@ -72,6 +72,7 @@ def main() -> None:
     rows: list[dict] = []
     seen_hashes: set[str] = set()
     source_counts: Counter[tuple[str, int]] = Counter()
+    source_license_counts: Counter[tuple[str, str]] = Counter()
     class_counts = Counter()
     skipped = Counter()
 
@@ -115,6 +116,7 @@ def main() -> None:
             })
             class_counts[label] += 1
             source_counts[(source, label)] += 1
+            source_license_counts[(source, license_id)] += 1
         except Exception:
             skipped["decode_or_feature_error"] += 1
 
@@ -149,6 +151,7 @@ def main() -> None:
             "per_source_per_class_cap": args.per_source_per_class,
             "class_counts": dict(class_counts),
             "source_counts": {f"{source}|{label}": count for (source, label), count in source_counts.items()},
+            "source_license_counts": {f"{source}|{license_id}": count for (source, license_id), count in source_license_counts.items()},
             "skipped": dict(skipped),
         },
         "output_sha256": hashlib.sha256(args.out.read_bytes()).hexdigest(),
