@@ -29,7 +29,7 @@ The full workflow downloads a ~391 MB Zenodo email corpus and streams a bounded 
     python ml/train_email_model.py --data ml/.datasets/email/email_zenodo_sanitized.csv --out ml/models/email-v2-candidate.json
     python ml/train_pdf_model.py --data ml/datasets/raw/PDFMalware2022.csv --out ml/models/pdf-v2-candidate.json
 
-    python ml/datasets/prepare_image_corpus.py --per-class 3000 --max-scan 300000
+    python ml/datasets/prepare_image_corpus.py --per-class 5000 --per-source-per-class 1000 --max-scan 500000
     python ml/train_image_model.py --cache ml/.datasets/image_forensics_zitacron.csv --out ml/models/image-v2-candidate.json
 
 See [datasets/README.md](datasets/README.md) for data provenance, licensing, schemas, caveats and model promotion gates.
