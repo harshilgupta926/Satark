@@ -16,6 +16,39 @@ This directory records reproducible, rights-aware sources for retraining SATARK'
 | Phishing multimodal | [LNU-Phish](https://lnu-phish.github.io/) | 23,364 websites with URL, HTML, DNS and screenshots | Research access by request; follow the authors' terms. |
 | PDF newer candidate | [RIT-PDFMal-2026](https://github.com/Mo-Alani/RIT-PDFMal-2026) | 24,337 feature rows; 13,235 benign / 11,102 malicious | Promising benchmark. Verify exact LICENSE and dataset conditions before use; do not assume code and data share terms. |
 
+## Additional high-value sources
+
+These sources broaden the candidate pool. They are deliberately marked as candidates rather than automatically approved training inputs: a public download page does not itself grant redistribution or commercial-use rights.
+
+| Task | Source | Reported scale | Rights / decision |
+|---|---|---:|---|
+| phishing-multiformat | [cic-trap4phish-2025](https://www.unb.ca/cic/datasets/trap4phish2025.html) | 2,098,576; {"document_samples":80000,"qr_images":1000000,"url_strings":1048576} | Check dataset download terms and cite paper; page describes dataset, no blanket licence assumed |
+| email-phishing | [cambridge-phishing-emails](https://www.cambridgecybercrime.uk/datasets.html) | Not stated | Research access / terms by request; do not mirror without permission |
+| email-fraud | [cambridge-419-scam-emails](https://www.cambridgecybercrime.uk/datasets.html) | 75,000 | Research access / terms by request; do not mirror without permission |
+| email-spam | [cambridge-spam-email](https://www.cambridgecybercrime.uk/datasets.html) | Not stated | Research access / terms by request; do not mirror without permission |
+| email-phishing | [hf-phishing-dataset-ealvaradob](https://huggingface.co/datasets/ealvaradob/phishing-dataset) | Not stated | Verify dataset card and upstream component licences before use |
+| email-phishing | [hf-seven-phishing-email-datasets](https://huggingface.co/datasets/puyang2025/seven-phishing-email-datasets) | 203,000 | Verify dataset card and component licences |
+| email-sms-phishing | [hf-phishing-texts](https://huggingface.co/datasets/David-Egea/phishing-texts) | 20,300 | Verify dataset card and upstream terms |
+| sms-smishing | [hf-bengali-smishing](https://huggingface.co/datasets/shariul-islam/bengali-sms-smishing-dataset) | 7,010 | Verify dataset card and licence |
+| email-url-phishing | [hf-turkish-phishing](https://huggingface.co/datasets/OsmanCan/turkish_phishing_dataset) | Not stated | Verify dataset card and licence |
+| fraud-text-multimodal | [rockenzo-fraud-corpus](https://github.com/RockENZO/data) | 194,913; {"fraud":93196,"legitimate":101717} | Mixed upstream licences; redistribution and commercial rights not established |
+| spam-malware-mixed | [skibidibois-spam-malware-corpus](https://huggingface.co/datasets/Skibidibois2000/spam-malware-detection-dataset) | Not stated; {"spam_train_raw":232430,"spam_train_clean":87798,"malware_pe":39669} | Mixed licences; inspect each source INFO.md; some licences unknown |
+| security-scenarios | [open-malsec](https://huggingface.co/buckets/Sqlmyadmin/open-malsec-bucket) | 1,104 | Check bucket card and individual subset terms |
+| network-ids-code-security | [cyberset](https://huggingface.co/datasets/mvd001/cyberset) | Not stated | Mixed; NF-UQ-NIDS-v2 non-commercial restriction; GPL-3.0 applies to MegaVul-derived code subset |
+| network-intrusion | [cic-ids2017](https://www.unb.ca/cic/datasets/ids-2017.html) | 2,800,000 | Verify dataset terms; cite official paper and dataset |
+| network-intrusion | [cse-cic-ids2018](https://www.unb.ca/cic/datasets/ids-2018.html) | Not stated | Verify dataset terms; cite official paper and dataset |
+| android-malware | [cicmalDroid-2020](https://www.unb.ca/cic/datasets/maldroid-2020.html) | 17,000 | Verify dataset terms and Android sample access conditions |
+| android-malware | [cccs-cic-andmal2020](https://www.unb.ca/cic/datasets/andmal2020.html) | Not stated | Verify dataset terms and sample access conditions |
+
+### Dataset selection notes
+
+- **CIC-Trap4Phish 2025 is the largest immediate opportunity:** the official page describes 20,000 examples for each of DOC/DOCX, XLS/XLSX, PDF and HTML, plus 1,000,000 QR images and 1,048,576 URL strings. It can materially expand quishing and attachment coverage. Acquire from the official CIC page, inspect format-specific schemas and terms, and use static feature data where possible. Never execute malicious samples. See [official dataset description](https://www.unb.ca/cic/datasets/trap4phish2025.html).
+- **Email:** Cambridge Cybercrime Centre offers historical phishing, advance-fee fraud and spam collections, but access/terms must be arranged. Hugging Face aggregations are leads, not automatically cleared sources. Deduplicate and split by campaign/source; scrub personal data.
+- **Multilingual SMS:** the Bengali smishing corpus is a useful candidate. Preserve language metadata and evaluate each language separately rather than assuming English-trained thresholds transfer.
+- **Network / Android:** CIC IDS and Android malware corpora could support future defensive telemetry and APK risk features. They do not directly improve the existing URL, message, email, PDF or image classifiers without new feature pipelines. Use isolated analysis environments for APKs and malware.
+- **Mixed-license aggregations:** RockENZO's 194,913-row fraud corpus, Skibidibois' multi-corpus spam/malware data and Cyberset contain useful leads, but their own documentation flags mixed or restricted source rights. Do not redistribute or train production models from them until each component is cleared.
+- **Synthetic security scenarios:** Open-MalSec's 1,104 curated/synthetic examples can support regression and scenario tests, not headline model performance.
+
 ## Fit with SATARK's current trainers
 
 - URL: ml/train_url_model.py accepts one host per line for phishing and benign classes. prepare_uci.py converts PhiUSIIL raw URLs into that format and ignores precomputed features.
@@ -64,4 +97,4 @@ The recommended Hugging Face source is Zitacron/real-vs-ai-corpus. Its card expo
 7. Report class-wise precision, recall, F1, PR-AUC, ROC-AUC, confusion matrix, calibration and false-positive rates at chosen thresholds. Maintain source/time-held-out tests.
 8. Never treat a model score as a calibrated probability or safety verdict.
 
-See docs/MODEL_CARDS.md and ml/README.md.
+See docs/MODEL_CARDS.md and ml/README.md. The machine-readable inventory is ml/datasets/catalog.json.
