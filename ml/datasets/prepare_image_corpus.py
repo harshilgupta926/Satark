@@ -16,9 +16,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import io
+import warnings
 
 import numpy as np
 from PIL import Image
+
+from ml.datasets.image_safety import MAX_IMAGE_PIXELS, safe_image_dimensions
 
 DATASET_ID = "Zitacron/real-vs-ai-corpus"
 ALLOWED_LICENSES = {"cc-by-4.0", "apache-2.0", "mit"}
@@ -66,6 +69,9 @@ def main() -> None:
     except ImportError as exc:
         raise SystemExit("Install image acquisition dependencies: pip install 'datasets[vision]' pillow") from exc
 
+    # Treat oversized image decode warnings as errors before touching untrusted corpus records.
+    Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+    warnings.simplefilter("error", Image.DecompressionBombWarning)
     stream = load_dataset(DATASET_ID, split="train", streaming=True)
     stream = stream.shuffle(seed=args.seed, buffer_size=5000)
 
@@ -94,10 +100,11 @@ def main() -> None:
                 skipped["source_quota"] += 1
                 continue
 
-            image = item["image"].convert("RGB")
-            if image.width < 32 or image.height < 32:
-                skipped["tiny_image"] += 1
+            source_image = item["image"]
+            if not safe_image_dimensions(*source_image.size):
+                skipped["unsafe_image_dimensions"] += 1
                 continue
+            image = source_image.convert("RGB")
             pixel_hash = hashlib.sha256(
                 f"{image.width}x{image.height}:".encode("ascii") + image.tobytes()
             ).hexdigest()
