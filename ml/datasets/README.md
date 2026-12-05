@@ -49,6 +49,24 @@ These sources broaden the candidate pool. They are deliberately marked as candid
 - **Mixed-license aggregations:** RockENZO's 194,913-row fraud corpus, Skibidibois' multi-corpus spam/malware data and Cyberset contain useful leads, but their own documentation flags mixed or restricted source rights. Do not redistribute or train production models from them until each component is cleared.
 - **Synthetic security scenarios:** Open-MalSec's 1,104 curated/synthetic examples can support regression and scenario tests, not headline model performance.
 
+## Actual data committed to this repository
+
+- `raw/uci_sms_spam_collection.tsv`: 5,574 privacy-minimized SMS records (4,827 ham / 747 spam), CC BY 4.0. Phone-like strings, email addresses and active URLs were redacted; attribution and exact preparation counts are in [raw/README.md](raw/README.md).
+- Train the existing message classifier directly from the committed file:
+
+      python ml/train_message_model.py --data ml/datasets/raw/uci_sms_spam_collection.tsv
+
+## Larger email corpus acquisition
+
+The [Zenodo Phishing-Email-Detection-Dataset](https://zenodo.org/records/17314806) is CC BY 4.0 and includes a 391 MB merged CSV covering nine public email corpora. Its published MD5 is checked before use. Run:
+
+      python ml/datasets/download_zenodo_email.py
+      python ml/train_email_model.py --data ml/.datasets/email/email_zenodo_sanitized.csv
+
+The downloader redacts URLs, email addresses, phone-like strings and IPv4 addresses, removes exact duplicates, records provenance, and deletes the raw upstream CSV by default. The corpus groups spam, scams and phishing under its positive label; do not interpret the resulting score as phishing-only detection.
+
+The email trainer now supports the Zenodo `body,label` schema. It groups by sender domain or source when those fields exist; for body-only data, it uses a seeded random split and records that source/campaign isolation was unavailable.
+
 ## Fit with SATARK's current trainers
 
 - URL: ml/train_url_model.py accepts one host per line for phishing and benign classes. prepare_uci.py converts PhiUSIIL raw URLs into that format and ignores precomputed features.
