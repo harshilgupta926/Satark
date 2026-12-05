@@ -208,14 +208,14 @@
       "provider": "Canadian Institute for Cybersecurity",
       "url": "https://www.unb.ca/cic/datasets/trap4phish2025.html",
       "license": "Check dataset download terms and cite paper; page describes dataset, no blanket licence assumed",
-      "samples": 2098576,
+      "samples": 2128576,
       "counts": {
         "document_samples": 80000,
         "qr_images": 1000000,
         "url_strings": 1048576
       },
       "recommended": false,
-      "notes": "High-value multimodal benchmark: 20k each DOC/DOCX, XLS/XLSX, PDF and HTML; one million QR images and 1,048,576 URL strings. Obtain official files; inspect per-format schema and labels. Do not execute malicious files. QR images are directly relevant to quishing detection."
+      "notes": "High-value multimodal benchmark (80,000 document samples + 1,000,000 QR images + 1,048,576 URL strings = 2,128,576 records): 20k each DOC/DOCX, XLS/XLSX, PDF and HTML; one million QR images and 1,048,576 URL strings. Obtain official files; inspect per-format schema and labels. Do not execute malicious files. QR images are directly relevant to quishing detection."
     },
     {
       "id": "lnu-phish",
