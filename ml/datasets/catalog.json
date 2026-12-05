@@ -186,7 +186,7 @@
         "Benign": "benign"
       },
       "recommended": true,
-      "notes": "10,026-row feature CSV committed at ml/datasets/raw/PDFMalware2022.csv; 5,557 malicious / 4,468 benign. CIC explicitly permits mirroring with citation."
+      "notes": "10,025 labelled feature rows committed at ml/datasets/raw/PDFMalware2022.csv (5,557 malicious / 4,468 benign). One malformed unlabeled NaN row in the public mirror was excluded; the committed count matches the official 10,025 records. CIC permits mirroring with citation."
     },
     {
       "id": "rit-pdfmal-2026",
