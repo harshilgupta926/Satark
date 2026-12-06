@@ -732,17 +732,18 @@ def restore_backup(
         if ledger_temporary.exists() or ledger_temporary.is_symlink():
             raise FileExistsError("Temporary FIRSTLIGHT response ledger path already exists.")
         # Verify hard-link installation is supported before restoring the DB.
-        probe = response_target.with_name(response_target.name + ".satark-link-probe")
-        probe_link = response_target.with_name(response_target.name + ".satark-link-probe-link")
-        descriptor = os.open(
-            str(probe), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600
-        )
+        descriptor, probe_name = tempfile.mkstemp(prefix=".satark-link-probe-", dir=response_target.parent)
         os.close(descriptor)
+        probe = Path(probe_name)
+        probe_link = probe.with_name(probe.name + ".link")
+        probe_link_created = False
         try:
             os.link(probe, probe_link)
+            probe_link_created = True
         finally:
             probe.unlink(missing_ok=True)
-            probe_link.unlink(missing_ok=True)
+            if probe_link_created:
+                probe_link.unlink(missing_ok=True)
     target_url = make_url(target_database_url)
     if manifest["database_engine"] == "sqlite":
         target_db = _sqlite_target_path(target_url)
