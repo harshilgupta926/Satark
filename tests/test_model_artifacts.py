@@ -27,6 +27,18 @@ class ModelArtifactTests(unittest.TestCase):
             self.assertLessEqual(model["metrics"]["at_high_threshold"]["false_positive_rate"], 0.06, name)
             self.assertLessEqual(model["thresholds"]["elevated"], model["thresholds"]["high"], name)
 
+    def test_model_registry_matches_production_artifacts(self):
+        import hashlib
+        reg_ml = (ROOT / "ml/models/registry.json").read_bytes()
+        reg_web = (ROOT / "web/src/lib/models/registry.json").read_bytes()
+        self.assertEqual(reg_ml, reg_web)
+        registry = json.loads(reg_ml)
+        prod_models = [m for m in registry["models"] if m["status"] == "production"]
+        self.assertEqual(len(prod_models), 5)
+        for entry in prod_models:
+            path = ROOT / entry["artifact"]
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry["sha256"], entry["name"])
+
 
 if __name__ == "__main__":
     unittest.main()

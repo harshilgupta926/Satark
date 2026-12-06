@@ -14,6 +14,7 @@ import json
 import uuid
 from typing import Any
 
+from firstlight_correlation import correlate_indicators
 from firstlight_rules import RULE_VERSION, rule_metadata
 
 
@@ -547,6 +548,7 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         "agents": agent_trace,
         "agent_trace": agent_trace,
         "findings": findings,
+        "correlations": correlate_indicators(records),
         "evidence_priorities": evidence_priorities,
         "timeline": timeline,
         "gaps": gaps,

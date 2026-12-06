@@ -1,4 +1,5 @@
 import SiteHeader from '../site-header';
+import modelRegistry from '../../lib/models/registry.json';
 
 const capabilities = [
   { id: 'text', number: '01', title: 'Text & message triage', status: 'Available · works without a backend', detail: 'The Next.js API runs deterministic local checks and can optionally use a self-hosted Ollama model. Without a shared rate limiter it applies a per-instance limit.', href: '/investigate', action: 'Open investigation' },
@@ -32,6 +33,23 @@ export default function ToolsPage() {
             </article>
           ))}
         </div>
+        <section className="panel" id="models" aria-labelledby="models-heading">
+          <div className="eyebrow">ML model registry</div>
+          <h2 id="models-heading">Local advisory models &amp; evaluation provenance</h2>
+          <p className="muted">All models run locally as plain JSON weight tables. They add labelled advisory signals and never issue a verdict without deterministic rules and analyst review.</p>
+          <div className="workspace-grid capability-grid">
+            {modelRegistry.models.map((model) => (
+              <article className="workspace-card" key={model.name}>
+                <h3>{model.name}</h3>
+                <p className="status-line"><strong>{model.status.toUpperCase()} · v{model.version}</strong></p>
+                <p>{model.architecture}</p>
+                <p className="hint">Dataset: {model.training_dataset}</p>
+                {model.sha256 && <p className="hint">SHA-256: <code>{model.sha256.slice(0, 16)}…</code> ({Math.round(model.artifact_bytes / 1024)} KB)</p>}
+                <p className="hint">Limitations: {model.limitations}</p>
+              </article>
+            ))}
+          </div>
+        </section>
         <section className="panel" aria-labelledby="migration-heading">
           <div className="eyebrow">Engineering reference</div>
           <h2 id="migration-heading">Security-tool parity matrix</h2>

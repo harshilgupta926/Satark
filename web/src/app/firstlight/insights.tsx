@@ -1,4 +1,6 @@
-type Ev = { id: string; time: string; kind: string; summary: string; tampered?: boolean };
+import { correlateEvidence } from '../../lib/firstlight-correlation.mjs';
+
+type Ev = { id: string; time: string; kind: string; source?: string; summary: string; tampered?: boolean; details?: Record<string, unknown> };
 type Fd = { title: string; severity: string; refs: string[] };
 
 /** Tremor-style summaries for the findings view: findings by severity and evidence integrity. */
@@ -10,6 +12,7 @@ export function FindingsInsights({ findings, evidence }: { findings: Fd[]; evide
   const verified = evidence.filter(e => !e.tampered).length;
   const quarantined = evidence.length - verified;
   const pct = (n: number) => (evidence.length ? (n / evidence.length) * 100 : 0);
+  const correlations = correlateEvidence(evidence);
   return (
     <div className="fl-insights">
       <section className="fl-insight" aria-label="Findings by severity">
@@ -34,6 +37,20 @@ export function FindingsInsights({ findings, evidence }: { findings: Fd[]; evide
         </div>
         <div className="category-bar-labels"><span>{verified} verified</span><span>{quarantined} quarantined</span></div>
       </section>
+      {correlations.length > 0 && (
+        <section className="fl-insight" aria-label="Indicator correlations">
+          <h3>Connected indicators ({correlations.length})</h3>
+          <ul className="result-list">
+            {correlations.slice(0, 6).map(item => (
+              <li key={item.indicator_type + ':' + item.indicator_value}>
+                <strong>{item.indicator_type.toUpperCase()}: {item.indicator_value}</strong>{' '}
+                <span className="pill">{item.cross_source ? 'CROSS-SOURCE' : 'MULTI-ITEM'}</span>
+                <p>{item.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

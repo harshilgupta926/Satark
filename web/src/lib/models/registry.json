@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-06",
+  "models": [
+    {
+      "name": "satark-url-host-v1",
+      "task": "url-hostname-lexical",
+      "version": "1.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-host-v1.json",
+      "sha256": "e02b2fd9a5e07bda5e313c913044a7d9ac6a0c977c7955e6027e471576491263",
+      "artifact_bytes": 346026,
+      "architecture": "L2 binary logistic regression (20,000 char 3-5-gram + structural host tokens)",
+      "training_dataset": "Phishing.Database + top-1000000-domains (240k hosts, reg-domain-disjoint 80/10/10)",
+      "thresholds": { "elevated": 0.268776, "high": 1.770792 },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "original_holdout": { "roc_auc": 0.949, "recall_high": 0.784, "fpr_high": 0.0086 },
+        "uci_phiusiil_holdout_18817": { "roc_auc": 0.7758, "pr_auc": 0.6942, "f1_high": 0.5722, "recall_high": 0.4258, "fpr_high": 0.0249, "brier": 0.1620 }
+      },
+      "previous_version": null,
+      "limitations": "Scores hostname text only; cannot inspect URL paths, query strings, or page content."
+    },
+    {
+      "name": "satark-url-host-v2-candidate",
+      "task": "url-hostname-lexical",
+      "version": "2.0.0-rc1",
+      "status": "candidate",
+      "artifact": "ml/.datasets/candidates/url-host-v2-candidate.json",
+      "sha256": null,
+      "artifact_bytes": 346990,
+      "architecture": "L2 binary logistic regression (20,000 char 3-5-gram + structural host tokens)",
+      "training_dataset": "UCI PhiUSIIL ID 967 (CC BY 4.0; 84,243 phish / 134,792 benign hosts, reg-domain-disjoint 80/10/10)",
+      "thresholds": { "elevated": 0.149764, "high": 1.472372 },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "uci_phiusiil_holdout_18817": { "roc_auc": 0.9181, "pr_auc": 0.8698, "f1_high": 0.6534, "recall_high": 0.4904, "fpr_high": 0.0043, "brier": 0.0912 }
+      },
+      "previous_version": "satark-url-host-v1",
+      "limitations": "Pending independent time-held-out evaluation before production promotion."
+    },
+    {
+      "name": "satark-message-v1",
+      "task": "short-message-phishing",
+      "version": "1.0.0",
+      "status": "production",
+      "artifact": "ml/models/message-v1.json",
+      "sha256": "5de341e2b6beb5d96e7a2b14e71b4a8f02d7e7bc38ace9557a95687f5b4dc435",
+      "artifact_bytes": 123701,
+      "architecture": "L2 binary logistic regression (6,000 word 1-2-gram + cue tokens)",
+      "training_dataset": "UCI SMS Spam Collection (CC BY 4.0) + short phishing emails (<400 chars)",
+      "thresholds": { "elevated": -1.023767, "high": 2.281708 },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "multi_corpus_holdout_910": { "roc_auc": 0.9942, "recall_high": 0.8170, "precision_high": 0.9946, "fpr_high": 0.0015 },
+        "uci_sms_holdout_515": { "roc_auc": 0.9999, "pr_auc": 0.9997, "f1_high": 0.9388, "fpr_high": 0.0000, "brier": 0.0050 }
+      },
+      "previous_version": null,
+      "limitations": "Advisory signal for short English text (<300 chars); not calibrated probability."
+    },
+    {
+      "name": "satark-email-v1",
+      "task": "email-phishing",
+      "version": "1.0.0",
+      "status": "production",
+      "artifact": "ml/models/email-v1.json",
+      "sha256": "b8b85f14b3f0093b971eb07f8519ca92deb2bd64abed1a8d49c651d1e496e3ef",
+      "artifact_bytes": 167887,
+      "architecture": "L2 binary logistic regression (8,000 word 1-2-gram + cue tokens, first 3,000 chars)",
+      "training_dataset": "Phishing_Email.csv (17,105 deduplicated emails, adjacent 5-row block 80/10/10 split)",
+      "thresholds": { "elevated": -0.968444, "high": 1.206231 },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "email_holdout_1694": { "roc_auc": 0.998, "recall_high": 0.971, "precision_high": 0.984, "fpr_high": 0.0094 }
+      },
+      "previous_version": null,
+      "limitations": "Does not isolate sender or campaign provenance; advisory signal only."
+    },
+    {
+      "name": "satark-pdf-v1",
+      "task": "pdf-structural-risk",
+      "version": "1.0.0",
+      "status": "production",
+      "artifact": "ml/models/pdf-v1.json",
+      "sha256": "f0453102c8c6c137266add9a659b127f9063d850591a20ba06a4c0674e76f8ae",
+      "artifact_bytes": 1716,
+      "architecture": "L2 binary logistic regression (41 PDF structural object/action tokens)",
+      "training_dataset": "CIC-Evasive-PDFMal2022 (10,025 unique feature rows: 5,557 malicious / 4,468 benign)",
+      "thresholds": { "elevated": -1.130683, "high": 0.541673 },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "cic_pdf_holdout_1003": { "roc_auc": 0.9941, "pr_auc": 0.9961, "f1_high": 0.9567, "recall_high": 0.9296, "fpr_high": 0.0190, "brier": 0.0284 }
+      },
+      "previous_version": null,
+      "limitations": "Structural cues only; does not execute JavaScript or inspect embedded payloads."
+    },
+    {
+      "name": "satark-image-v1",
+      "task": "image-forensic-experimental",
+      "version": "1.0.0-experimental",
+      "status": "production",
+      "artifact": "ml/models/image-v1.json",
+      "sha256": "b1fcce0d46ec93504af43f2eec9e2ec1d538add68e4392c5d4f0252719720670",
+      "artifact_bytes": 1507,
+      "architecture": "L2 binary logistic regression (31 ELA, Laplacian noise, flatness, and resolution tokens)",
+      "training_dataset": "300-row balanced subset of Hemg/AI-vs-Real-images (unverified upstream licence)",
+      "thresholds": { "elevated": 0.877556, "high": 0.877556 },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "small_holdout_30": { "roc_auc": 0.866, "recall_high": 0.455, "precision_high": 0.833, "fpr_high": 0.0526 }
+      },
+      "previous_version": null,
+      "limitations": "Experimental low-dimensional signal only; not a deepfake or authenticity detector."
+    }
+  ]
+}
