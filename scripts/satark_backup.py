@@ -13,7 +13,6 @@ import argparse
 from contextlib import closing
 from contextlib import contextmanager
 import hashlib
-import io
 import hmac
 import json
 import os
@@ -176,11 +175,10 @@ def _archive_evidence(
             name = item["archive_path"]
             if name in archived_names or not _safe_member_name(name):
                 raise ValueError("S3 evidence export path is unsafe or duplicated.")
-            raw = item["raw"]
-            info = tarfile.TarInfo(name)
-            info.size = len(raw)
-            info.mode = 0o600
-            archive.addfile(info, io.BytesIO(raw))
+            staged_path = Path(item["staged_path"])
+            if staged_path.is_symlink() or not staged_path.is_file():
+                raise ValueError("Staged S3 evidence object is missing or unsafe.")
+            archive.add(staged_path, arcname=name, recursive=False)
             archived_names.add(name)
 
 
@@ -204,7 +202,9 @@ def _copy_response_ledger(source_path: Path, destination: Path) -> bool:
     return True
 
 
-def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> list[dict[str, Any]]:
+def _validate_evidence_inventory(
+    database_url: str, evidence_dir: Path, s3_export_dir: Path
+) -> list[dict[str, Any]]:
     """Verify and export every database-referenced filesystem or S3 object.
 
     S3 evidence is copied into the encrypted backup archive under a canonical,
@@ -215,6 +215,8 @@ def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> list[
     if raw_root.is_symlink():
         raise ValueError("Evidence directory must not be a symbolic link.")
     root = raw_root.resolve()
+    s3_export_dir = s3_export_dir.resolve()
+    s3_export_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     engine = create_engine(database_url, pool_pre_ping=True)
     try:
         with engine.connect() as connection:
@@ -263,11 +265,21 @@ def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> list[
                     raise RuntimeError("Unable to export an S3 evidence object; backup aborted.") from exc
                 if not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), expected):
                     raise ValueError("An S3 evidence object failed SHA-256 verification.")
+                archive_path = f"_satark_s3_export/{tenant_id}/{case_id}/{evidence_id}"
+                staged_path = (s3_export_dir / tenant_id / case_id / evidence_id).resolve()
+                if s3_export_dir not in staged_path.parents:
+                    raise ValueError("S3 evidence export path escaped its staging directory.")
+                staged_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                with staged_path.open("xb") as handle:
+                    handle.write(raw)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.chmod(staged_path, 0o600)
                 inventory.append({
                     "id": evidence_id, "tenant_id": tenant_id, "case_id": case_id,
                     "object_key": object_key, "backend": "s3",
-                    "archive_path": f"_satark_s3_export/{tenant_id}/{case_id}/{evidence_id}",
-                    "sha256": expected, "size_bytes": len(raw), "raw": raw,
+                    "archive_path": archive_path, "staged_path": str(staged_path),
+                    "sha256": expected, "size_bytes": len(raw),
                 })
                 continue
             candidate = Path(object_key).expanduser()
@@ -312,7 +324,7 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
         database_file.rename(work / database_name)
         # The operator runbook requires writers to be quiesced during backup.
         # Validate the complete database-to-object mapping before archiving.
-        evidence_inventory = _validate_evidence_inventory(database_url, evidence_dir)
+        evidence_inventory = _validate_evidence_inventory(database_url, evidence_dir, work / "s3-export")
         evidence_objects_verified = len(evidence_inventory)
         s3_objects = [item for item in evidence_inventory if item["backend"] == "s3"]
         evidence_file = work / "evidence.tar.gz"
