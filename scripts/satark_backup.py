@@ -359,16 +359,28 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
         manifest_file.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         temporary_output = output.with_name(output.name + ".tmp")
         try:
-            with tarfile.open(temporary_output, "w:gz") as archive:
-                archive_names = [database_name, "evidence.tar.gz"]
-                if include_ledger:
-                    archive_names.append(ledger_name)
-                archive_names.append("manifest.json")
-                for name in archive_names:
-                    archive.add(work / name, arcname=name, recursive=False)
-            os.chmod(temporary_output, 0o600)
-            os.replace(temporary_output, output)
-            os.chmod(output, 0o600)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(str(temporary_output), flags, 0o600)
+            with os.fdopen(descriptor, "wb") as archive_handle:
+                with tarfile.open(fileobj=archive_handle, mode="w:gz") as archive:
+                    archive_names = [database_name, "evidence.tar.gz"]
+                    if include_ledger:
+                        archive_names.append(ledger_name)
+                    archive_names.append("manifest.json")
+                    for name in archive_names:
+                        archive.add(work / name, arcname=name, recursive=False)
+                archive_handle.flush()
+                os.fsync(archive_handle.fileno())
+            # Hard-link creation is atomic and refuses to overwrite an existing
+            # destination. Both files live in the same directory/filesystem.
+            os.link(temporary_output, output)
+            temporary_output.unlink()
+            if os.name != "nt":
+                directory_fd = os.open(str(output.parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
         finally:
             if temporary_output.exists():
                 temporary_output.unlink()
@@ -770,8 +782,22 @@ def restore_backup(
                     integrity = ledger_db.execute("PRAGMA integrity_check").fetchone()
                     if not integrity or integrity[0] != "ok":
                         raise ValueError("Restored FIRSTLIGHT response ledger failed integrity_check.")
-            os.chmod(staged_ledger, 0o600)
-            os.replace(staged_ledger, response_target)
+            ledger_temporary = response_target.with_name(response_target.name + ".satark-restore.tmp")
+            if ledger_temporary.exists() or ledger_temporary.is_symlink():
+                raise FileExistsError("Temporary FIRSTLIGHT response ledger path already exists.")
+            descriptor = os.open(
+                str(ledger_temporary),
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+            )
+            try:
+                with os.fdopen(descriptor, "wb") as handle, staged_ledger.open("rb") as source:
+                    shutil.copyfileobj(source, handle)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.link(ledger_temporary, response_target)
+            finally:
+                ledger_temporary.unlink(missing_ok=True)
             os.chmod(response_target, 0o600)
     source_root_value = manifest.get("evidence_root")
     source_root = Path(source_root_value) if source_root_value else None
