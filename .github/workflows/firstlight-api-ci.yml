@@ -194,8 +194,9 @@ jobs:
           PGDATABASE: satark_test
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE ROLE satark_runtime LOGIN PASSWORD 'runtime-test';
-          CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD 'backup-test';
+          ALTER ROLE satark_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'runtime-test';
+          ALTER ROLE satark_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'backup-test';
+          ALTER ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
           GRANT satark_runtime TO satark_backup;
           GRANT CREATE ON SCHEMA public TO satark_runtime;
           CREATE TABLE IF NOT EXISTS public.satark_memberships (tenant_id varchar NOT NULL, user_id varchar NOT NULL);
