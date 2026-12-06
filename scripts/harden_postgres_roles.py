@@ -129,6 +129,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text(f"REASSIGN OWNED BY satark_worker TO {migration_role}"))
             connection.execute(text(f"REASSIGN OWNED BY satark_ingest TO {migration_role}"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM PUBLIC"))
+            connection.execute(text(f"REVOKE TEMPORARY ON DATABASE {database_identifier} FROM PUBLIC, satark_runtime, satark_worker, satark_ingest"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_runtime"))
             connection.execute(text(f"REVOKE CREATE ON DATABASE {database_identifier} FROM PUBLIC"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_runtime"))
@@ -239,6 +240,10 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 connection.execute(text(
                     "ALTER FUNCTION public.satark_has_tenant_access(character varying) OWNER TO satark_rls_definer"
                 ))
+                connection.execute(text(
+                    "ALTER FUNCTION public.satark_has_tenant_access(character varying) "
+                    "SET search_path = pg_catalog, public, pg_temp"
+                ))
                 connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_rls_definer"))
                 function_owner = connection.execute(text("""
                     SELECT pg_get_userbyid(proowner)
@@ -290,9 +295,9 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             unsafe = connection.execute(text("""
                 SELECT
                     has_schema_privilege('satark_runtime', 'public', 'CREATE'),
-                    has_database_privilege('satark_runtime', current_database(), 'CREATE'),
+                    (has_database_privilege('satark_runtime', current_database(), 'CREATE') OR has_database_privilege('satark_runtime', current_database(), 'TEMP')),
                     has_schema_privilege('satark_worker', 'public', 'CREATE'),
-                    has_database_privilege('satark_worker', current_database(), 'CREATE'),
+                    (has_database_privilege('satark_worker', current_database(), 'CREATE') OR has_database_privilege('satark_worker', current_database(), 'TEMP')),
                     has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
                     (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'satark_rls_definer'),
                     (SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication
@@ -337,7 +342,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             ingest_unsafe = connection.execute(text("""
                 SELECT
                     has_schema_privilege('satark_ingest', 'public', 'CREATE'),
-                    has_database_privilege('satark_ingest', current_database(), 'CREATE'),
+                    (has_database_privilege('satark_ingest', current_database(), 'CREATE') OR has_database_privilege('satark_ingest', current_database(), 'TEMP')),
                     (SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication
                      FROM pg_roles WHERE rolname = 'satark_ingest'),
                     EXISTS (
