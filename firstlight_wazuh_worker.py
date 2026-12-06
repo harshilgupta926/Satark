@@ -122,7 +122,7 @@ class WazuhSatarkWorker:
         try:
             membership = db.scalar(select(Membership).where(
                 Membership.tenant_id == self.tenant_id, Membership.user_id == self.actor_id,
-            ).with_for_update())
+            ))
             case = db.scalar(select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id))
             if not case or not membership or membership.role not in {"owner", "responder", "analyst"}:
                 raise WorkerConfigurationError("Target case or actor membership is no longer authorized")
@@ -285,10 +285,23 @@ class WazuhSatarkWorker:
         db = SessionLocal()
         set_rls_user_context(db, self.actor_id)
         try:
-            case = db.scalar(select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id).with_for_update())
+            if db.bind is not None and db.bind.dialect.name == "postgresql":
+                lock_key = int.from_bytes(
+                    hashlib.sha256(
+                        f"wazuh-evidence:{self.tenant_id}:{self.case_id}:{source_hash}".encode("utf-8")
+                    ).digest()[:8],
+                    "big",
+                    signed=True,
+                )
+                db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": lock_key})
+                case = db.scalar(select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id))
+            else:
+                case = db.scalar(
+                    select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id).with_for_update()
+                )
             membership = db.scalar(select(Membership).where(
                 Membership.tenant_id == self.tenant_id, Membership.user_id == self.actor_id,
-            ).with_for_update())
+            ))
             if not case or not membership or membership.role not in {"owner", "responder", "analyst"}:
                 raise WorkerConfigurationError("Target case or actor membership is no longer authorized")
             existing = db.scalar(select(Evidence).where(
