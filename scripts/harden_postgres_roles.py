@@ -23,18 +23,26 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 for row in connection.execute(text("""
                     SELECT rolname, rolsuper, rolbypassrls
                     FROM pg_roles
-                    WHERE rolname IN ('satark_runtime', 'satark_backup', current_user)
+                    WHERE rolname IN ('satark_runtime', 'satark_backup', 'satark_rls_definer', current_user)
                 """)).all()
             }
             runtime = roles.get("satark_runtime")
             backup = roles.get("satark_backup")
+            rls_definer = roles.get("satark_rls_definer")
             migration = roles.get(current_user)
+            if rls_definer is None:
+                connection.execute(text(
+                    "CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS"
+                ))
+                rls_definer = {"superuser": False, "bypassrls": False}
             if runtime is None or backup is None or migration is None:
                 raise RuntimeError("Required PostgreSQL migration, runtime, or backup role is missing.")
             if runtime["superuser"] or runtime["bypassrls"]:
                 raise RuntimeError("satark_runtime must not be a superuser or have BYPASSRLS.")
             if not backup["bypassrls"] or backup["superuser"]:
                 raise RuntimeError("satark_backup must have BYPASSRLS but must not be a superuser.")
+            if rls_definer["superuser"] or rls_definer["bypassrls"]:
+                raise RuntimeError("satark_rls_definer must not be a superuser or have BYPASSRLS.")
             if not migration["superuser"]:
                 raise RuntimeError("SATARK_MIGRATION_DATABASE_URL must use the dedicated PostgreSQL admin role.")
 
@@ -57,6 +65,34 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO satark_runtime"
             ))
             connection.execute(text("GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO satark_runtime"))
+
+            # SECURITY DEFINER must never run as the superuser migration owner.
+            # This NOLOGIN role can read only membership rows visible under the
+            # caller's transaction-local satark.user_id RLS context.
+            membership_table = connection.execute(text(
+                "SELECT to_regclass('public.satark_memberships')"
+            )).scalar_one_or_none()
+            tenant_access_function = connection.execute(text(
+                "SELECT to_regprocedure('public.satark_has_tenant_access(character varying)')"
+            )).scalar_one_or_none()
+            if tenant_access_function is not None:
+                if membership_table is None:
+                    raise RuntimeError("satark_has_tenant_access exists without satark_memberships.")
+                connection.execute(text("GRANT USAGE, CREATE ON SCHEMA public TO satark_rls_definer"))
+                connection.execute(text(
+                    "GRANT SELECT ON TABLE public.satark_memberships TO satark_rls_definer"
+                ))
+                connection.execute(text(
+                    "ALTER FUNCTION public.satark_has_tenant_access(character varying) OWNER TO satark_rls_definer"
+                ))
+                connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_rls_definer"))
+                function_owner = connection.execute(text("""
+                    SELECT pg_get_userbyid(proowner)
+                    FROM pg_proc
+                    WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
+                """)).scalar_one()
+                if function_owner != "satark_rls_definer":
+                    raise RuntimeError("Tenant access SECURITY DEFINER function has an unsafe owner.")
 
             # pg_dump and the backup inventory need visibility across RLS tenants.
             connection.execute(text("GRANT SELECT ON ALL TABLES IN SCHEMA public TO satark_backup"))
@@ -100,10 +136,14 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             unsafe = connection.execute(text("""
                 SELECT
                     has_schema_privilege('satark_runtime', 'public', 'CREATE'),
-                    has_database_privilege('satark_runtime', current_database(), 'CREATE')
+                    has_database_privilege('satark_runtime', current_database(), 'CREATE'),
+                    has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
+                    (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'satark_rls_definer')
             """)).one()
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
+            if bool(unsafe[2]) or bool(unsafe[3]):
+                raise RuntimeError("satark_rls_definer must be NOLOGIN and must not have CREATE privileges.")
         return {"status": "hardened", "migration_role": current_user}
     finally:
         engine.dispose()
