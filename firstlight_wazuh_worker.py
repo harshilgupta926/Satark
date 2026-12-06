@@ -326,7 +326,17 @@ class WazuhSatarkWorker:
                 )
                 db.add(row)
             else:
-                row.last_event_timestamp = cursor
+                # Multiple worker replicas can finish overlapping polls out of
+                # order. A late completion must never move the durable cursor
+                # backwards and force an unnecessary historical replay.
+                previous_cursor = row.last_event_timestamp
+                if previous_cursor.tzinfo is None:
+                    previous_cursor = previous_cursor.replace(tzinfo=timezone.utc)
+                candidate_cursor = cursor
+                if candidate_cursor.tzinfo is None:
+                    candidate_cursor = candidate_cursor.replace(tzinfo=timezone.utc)
+                if candidate_cursor > previous_cursor:
+                    row.last_event_timestamp = candidate_cursor
                 row.last_batch_count = count
                 row.last_status = status
                 row.last_error = error
