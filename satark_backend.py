@@ -22,13 +22,12 @@ import ssl
 from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
 
 from argon2 import PasswordHasher
 from cryptography.fernet import Fernet, InvalidToken
 from argon2.exceptions import VerificationError, VerifyMismatchError
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, UploadFile, File, Form
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, create_engine, select, update, func, delete, text
 from sqlalchemy.exc import IntegrityError
@@ -231,6 +230,17 @@ def valid_email_address(value: str) -> bool:
     return True
 
 
+def default_state_dir() -> Path:
+    """Per-user, owner-only directory for local state (never a shared, world-writable /tmp path)."""
+    base = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "satark"
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        base.chmod(0o700)
+    except OSError:
+        pass
+    return base
+
+
 def database_url() -> str:
     value = os.getenv("SATARK_DATABASE_URL", "").strip()
     if value:
@@ -240,7 +250,7 @@ def database_url() -> str:
             if value.startswith(scheme):
                 return "postgresql+psycopg://" + value[len(scheme):]
         return value
-    path = Path(os.getenv("SATARK_SQLITE_PATH", "/tmp/satark/satark.db"))
+    path = Path(os.getenv("SATARK_SQLITE_PATH") or default_state_dir() / "satark.db")
     path.parent.mkdir(parents=True, exist_ok=True)
     return "sqlite:///" + str(path.resolve())
 
