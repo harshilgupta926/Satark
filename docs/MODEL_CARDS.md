@@ -66,7 +66,19 @@ preprocessing parity on raw files, or real-world detection performance.
 
 ## Dataset expansion / candidate retraining status
 
-A new research branch adds a rights-aware 31-source dataset registry, committed SMS and PDF training data, verified Zenodo email acquisition, UCI PhiUSIIL URL preparation, and a streaming source-aware image preparation/training pipeline. Candidate model artifacts are written separately and are not production weights. The old `satark-image-v1` remains the shipped experimental model with its original unverified dataset provenance until a candidate passes independent external evaluation and browser parity tests.
+A rights-aware 31-source dataset registry (`ml/datasets/catalog.json`), committed SMS and PDF training data, verified Zenodo email acquisition, UCI PhiUSIIL URL preparation (`ml/datasets/prepare_uci.py`, supporting both `ucimlrepo` and `--phiusiil-csv`), and a streaming source-aware image preparation/training pipeline are in place. Candidate model artifacts are written separately and are not production weights. The old `satark-image-v1` remains the shipped experimental model with its original unverified dataset provenance until a candidate passes independent external evaluation and browser parity tests.
+
+### Independent evaluation (`ml/evaluate_models.py`, 2026-12-06)
+
+Command: `python ml/evaluate_models.py` (evaluated at each model's `high` threshold on deterministic held-out splits):
+
+| Model / Artifact | Dataset & Split | Samples (Pos / Neg) | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | FPR | Brier | Median Latency |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ml/models/message-v1.json` | UCI SMS (`uci_sms_spam_collection.tsv`, 10% holdout) | 515 (78 / 437) | 0.9825 | 1.0000 | 0.8846 | 0.9388 | 0.9999 | 0.9997 | 0.0000 | 0.0050 | 0.064 ms |
+| `message-v2-candidate.json` (SMS-only) | UCI SMS (10% holdout) | 515 (78 / 437) | 0.9864 | 0.9733 | 0.9359 | 0.9542 | 0.9776 | 0.9645 | 0.0046 | 0.0131 | 0.064 ms |
+| `ml/models/pdf-v1.json` | CIC-Evasive-PDFMal2022 (10% holdout) | 1,003 (582 / 421) | 0.9511 | 0.9854 | 0.9296 | 0.9567 | 0.9941 | 0.9961 | 0.0190 | 0.0284 | 0.004 ms |
+| `ml/models/url-host-v1.json` | UCI PhiUSIIL (CC BY 4.0, reg-domain-disjoint 10%) | 18,817 (5,381 / 13,436) | 0.8180 | 0.8724 | 0.4258 | 0.5722 | 0.7758 | 0.6942 | 0.0249 | 0.1620 | 0.070 ms |
+| `url-host-v2-candidate.json` (PhiUSIIL) | UCI PhiUSIIL (CC BY 4.0, reg-domain-disjoint 10%) | 18,817 (5,381 / 13,436) | 0.8512 | 0.9785 | 0.4904 | 0.6534 | 0.9181 | 0.8698 | 0.0043 | 0.0912 | 0.055 ms |
 
 ## Notes & remaining rule-based workflows
 
