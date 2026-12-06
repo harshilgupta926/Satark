@@ -9,6 +9,7 @@ psql --dbname="${POSTGRES_DB:-satark}" --set ON_ERROR_STOP=1 \
   --set backup_password="$SATARK_BACKUP_DB_PASSWORD" <<'SQL'
 CREATE ROLE satark_runtime LOGIN PASSWORD :'runtime_password';
 CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD :'backup_password';
+CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT satark_runtime TO satark_backup;
 
 REVOKE CREATE ON DATABASE satark FROM PUBLIC;
