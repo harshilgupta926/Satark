@@ -101,15 +101,12 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
   let qrPayload: string | null = null;
   let qrUrlSummary: string | null = null;
   try {
-    const { default: jsQR } = await import('jsqr');
-    const qr = jsQR(pixels, width, height);
-    if (qr?.data) {
-      qrPayload = qr.data.slice(0, 512);
-      if (/^https?:\/\//i.test(qrPayload)) {
-        const { inspectUrl } = await import('../../lib/url-inspection.mjs');
-        const urlInfo = inspectUrl(qrPayload);
-        if (urlInfo.ok) qrUrlSummary = `${urlInfo.hostname} — ${urlInfo.summary}`;
-      }
+    const { scanAllQrCodes } = await import('../../lib/qr-scanner.mjs');
+    const matches = scanAllQrCodes(pixels, width, height, 4);
+    if (matches.length > 0) {
+      qrPayload = matches.map((m) => m.payload).join(' | ').slice(0, 512);
+      const summaries = matches.map((m) => m.urlSummary).filter(Boolean);
+      if (summaries.length > 0) qrUrlSummary = summaries.join(' | ').slice(0, 512);
     }
   } catch {
     qrPayload = null;

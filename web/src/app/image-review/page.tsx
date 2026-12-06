@@ -8,6 +8,14 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_PIXELS = 40_000_000;
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
+type QrDetection = {
+  payload: string;
+  bounds: { x: number; y: number; width: number; height: number } | null;
+  urlSummary: string | null;
+  schemeRisk: string | null;
+  hostBand: string | null;
+};
+
 type ImageInspection = {
   name: string;
   mime: string;
@@ -25,6 +33,7 @@ type ImageInspection = {
   modelResult: { band: string; score: number } | null;
   qrPayload: string | null;
   qrHostBand: string | null;
+  qrDetections: QrDetection[];
 };
 
 async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height: number) {
@@ -73,9 +82,10 @@ async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height:
   const features = extractImageFeatureStats(orig, recomp, grid);
   if (!features) return null;
 
-  // Bounded QR scan on up to 720px canvas
+  // Bounded multi-QR scan on up to 720px canvas
   let qrPayload: string | null = null;
   let qrHostBand: string | null = null;
+  let qrDetections: QrDetection[] = [];
   const scale = Math.min(1, 720 / Math.max(width, height));
   const qw = Math.max(1, Math.round(width * scale));
   const qh = Math.max(1, Math.round(height * scale));
@@ -86,18 +96,29 @@ async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height:
   if (qctx) {
     qctx.drawImage(bitmap, 0, 0, qw, qh);
     const qdata = qctx.getImageData(0, 0, qw, qh);
-    const { default: jsQR } = await import('jsqr');
+    const { scanAllQrCodes } = await import('../../lib/qr-scanner.mjs');
     const { scoreHost } = await import('../../lib/learned-models.mjs');
-    const decoded = jsQR(qdata.data, qw, qh);
-    if (decoded?.data) {
-      qrPayload = decoded.data.slice(0, 300);
+    const matches = scanAllQrCodes(qdata.data, qw, qh, 4);
+    qrDetections = matches.map((m) => {
+      let hostBand: string | null = null;
       try {
-        const u = new URL(decoded.data);
+        const u = new URL(m.payload);
         const scored = scoreHost(u.hostname);
-        if (scored) qrHostBand = scored.band;
+        if (scored) hostBand = scored.band;
       } catch {
         // non-URL QR payload
       }
+      return {
+        payload: m.payload.slice(0, 300),
+        bounds: m.bounds,
+        urlSummary: m.urlSummary,
+        schemeRisk: m.schemeRisk,
+        hostBand,
+      };
+    });
+    if (qrDetections.length > 0) {
+      qrPayload = qrDetections[0].payload;
+      qrHostBand = qrDetections[0].hostBand;
     }
   }
 
@@ -117,6 +138,7 @@ async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height:
     modelResult,
     qrPayload,
     qrHostBand,
+    qrDetections,
   };
 }
 
@@ -334,6 +356,7 @@ export default function ImageReviewPage() {
           modelResult: forensics?.modelResult ?? null,
           qrPayload: forensics?.qrPayload ?? null,
           qrHostBand: forensics?.qrHostBand ?? null,
+          qrDetections: forensics?.qrDetections ?? [],
         });
       } finally {
         bitmap.close();
@@ -417,10 +440,19 @@ export default function ImageReviewPage() {
               </div>
             )}
           </div>
-          {inspection.qrPayload && (
+          {inspection.qrDetections.length > 0 && (
             <div className="notice-panel" style={{ marginTop: '12px' }}>
-              <strong>Embedded QR code detected</strong>
-              <p>Decoded payload: <code>{inspection.qrPayload}</code>{inspection.qrHostBand ? ` · URL host risk: ${inspection.qrHostBand.toUpperCase()}` : ''}</p>
+              <strong>Embedded QR code{inspection.qrDetections.length > 1 ? `s (${inspection.qrDetections.length})` : ''} detected</strong>
+              <ul>
+                {inspection.qrDetections.map((qr, i) => (
+                  <li key={i}>
+                    <code>{qr.payload}</code>
+                    {qr.bounds && ` · Box (${qr.bounds.x}, ${qr.bounds.y}, ${qr.bounds.width}×${qr.bounds.height})`}
+                    {qr.hostBand && ` · URL host risk: ${qr.hostBand.toUpperCase()}`}
+                    {qr.urlSummary && ` · ${qr.urlSummary}`}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <div className="actions" style={{ marginTop: '14px' }}>
