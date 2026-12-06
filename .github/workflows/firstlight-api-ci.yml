@@ -204,6 +204,7 @@ jobs:
           SATARK_RUNTIME_DB_PASSWORD: test-only-runtime-password
           SATARK_BACKUP_DB_PASSWORD: test-only-backup-password
           SATARK_DATABASE_URL: postgresql+psycopg://satark_runtime:test-only-runtime-password@db:5432/satark
+          SATARK_MIGRATION_DATABASE_URL: postgresql+psycopg://satark_admin:test-only-admin-password@db:5432/satark
           SATARK_BACKUP_DATABASE_URL: postgresql+psycopg://satark_backup:test-only-backup-password@db:5432/satark
           SATARK_DOMAIN: satark.example.test
           ACME_EMAIL: ci@example.test
@@ -229,6 +230,7 @@ jobs:
           FIRSTLIGHT_WAZUH_ACTOR_ID: 00000000-0000-4000-8000-000000000003
         run: |
           sh -n deploy/postgres-init/01-create-roles.sh
+          sh -n scripts/start_firstlight_api.sh
           docker compose -f docker-compose.production.yml config --quiet
 
       - name: Build API and worker images
