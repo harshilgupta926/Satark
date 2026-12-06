@@ -32,6 +32,12 @@ test('session and workspace exist without any account', async () => {
   const login = await call(store, 'POST', '/api/auth/login', { body: { email: 'a@b.c', password: 'x' } });
   assert.equal(login.status, 400);
   assert.match(login.json.error, /browser-only/);
+  assert.ok(isLocalRoute('/api/auth/mfa/status'));
+  const mfaStatus = await call(store, 'GET', '/api/auth/mfa/status');
+  assert.equal(mfaStatus.status, 200);
+  assert.deepEqual(mfaStatus.json, { enabled: false, required: false, recovery_codes_remaining: 0 });
+  const mfaEnroll = await call(store, 'POST', '/api/auth/mfa/enroll/start');
+  assert.notEqual(mfaEnroll.status, 200);
 });
 
 test('cases: create, list, update, validation, wrong tenant', async () => {
