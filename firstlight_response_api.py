@@ -7,8 +7,10 @@ confirmation, a third execution identity, and a durable at-most-once ledger.
 from __future__ import annotations
 
 import os
+import tempfile
 from contextlib import contextmanager
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any, Iterator
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -70,7 +72,8 @@ class VerificationRequest(BaseModel):
 
 @contextmanager
 def _ledger_scope() -> Iterator[ResponseLedger]:
-    path = os.getenv("FIRSTLIGHT_RESPONSE_DB", "/tmp/satark/firstlight-response.sqlite3")
+    default_db = str(Path(tempfile.gettempdir()) / "satark" / "firstlight-response.sqlite3")
+    path = os.getenv("FIRSTLIGHT_RESPONSE_DB") or default_db
     ledger = ResponseLedger(path)
     try:
         yield ledger

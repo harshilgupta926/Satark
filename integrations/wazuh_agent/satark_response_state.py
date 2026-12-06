@@ -2,7 +2,10 @@
 """TTL-backed firewall blocks for SATARK's Wazuh 4.x Active Response agent."""
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows lacks fcntl
+    fcntl = None  # type: ignore[assignment]
 import ipaddress
 import json
 import os
@@ -82,11 +85,17 @@ def _load(path: Path) -> dict[str, float]:
     return result
 
 
+def _lock_fd(fd: int) -> None:
+    if fcntl is not None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+
 def _save(path: Path, state: dict[str, float]) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix="blocks.", dir=str(path.parent))
     try:
-        os.fchmod(fd, 0o600)
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(state, handle, sort_keys=True, separators=(",", ":"))
             handle.write("\n")
@@ -138,7 +147,7 @@ def add_block(ip_value: str, ttl_value: str | int, *, now: float | None = None) 
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock_path.open("a+", encoding="utf-8") as lock:
         os.chmod(lock_path, 0o600)
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        _lock_fd(lock.fileno())
         state = _load(state_path)
         expiry = current_time + ttl
         if ip in state:
@@ -169,7 +178,7 @@ def remove_block(ip_value: str) -> dict[str, Any]:
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock_path.open("a+", encoding="utf-8") as lock:
         os.chmod(lock_path, 0o600)
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        _lock_fd(lock.fileno())
         state = _load(state_path)
         if ip not in state:
             return {"status": "not_owned", "ip_address": ip}
@@ -186,7 +195,7 @@ def expire_due(*, now: float | None = None) -> list[str]:
     expired: list[str] = []
     with lock_path.open("a+", encoding="utf-8") as lock:
         os.chmod(lock_path, 0o600)
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        _lock_fd(lock.fileno())
         state = _load(state_path)
         for ip, expiry in list(state.items()):
             if expiry > current_time:

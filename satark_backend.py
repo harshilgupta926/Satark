@@ -15,6 +15,7 @@ import secrets
 import shutil
 import struct
 import subprocess
+import tempfile
 import time
 import uuid
 import smtplib
@@ -240,7 +241,8 @@ def database_url() -> str:
             if value.startswith(scheme):
                 return "postgresql+psycopg://" + value[len(scheme):]
         return value
-    path = Path(os.getenv("SATARK_SQLITE_PATH", "/tmp/satark/satark.db"))
+    default_sqlite = str(Path(tempfile.gettempdir()) / "satark" / "satark.db")
+    path = Path(os.getenv("SATARK_SQLITE_PATH") or default_sqlite)
     path.parent.mkdir(parents=True, exist_ok=True)
     return "sqlite:///" + str(path.resolve())
 
@@ -1668,7 +1670,7 @@ def list_cases(tenant_id: str, user: User = Depends(current_user), db: Session =
 @router.post("/cases", status_code=201)
 def create_case(body: CaseInput, user: User = Depends(current_user), db: Session = Depends(db_session)):
     require_membership(db, user, body.tenant_id, {"owner", "responder", "analyst"})
-    if body.status not in {"open", "contained", "resolved", "archived"} or body.severity not in {"unknown", "low", "medium", "high", "critical"}:
+    if body.status not in {"open", "contained", "resolved", "archived"} or body.severity not in {"unknown", "info", "low", "medium", "high", "critical"}:
         raise HTTPException(400, "Invalid case status or severity.")
     row = Case(tenant_id=body.tenant_id, title=body.title.strip(), status=body.status, severity=body.severity, created_by=user.id, metadata_json=body.metadata)
     db.add(row)
@@ -2230,7 +2232,10 @@ def investigate_persisted_case(body: dict, user: User = Depends(current_user), d
         actual = hashlib.sha256(raw).hexdigest()
         valid = hmac.compare_digest(actual, row.source_sha256)
         try:
-            details = json.loads(raw.decode("utf-8")) if row.content_type == "application/json" else {}
+            parsed = json.loads(raw.decode("utf-8")) if row.content_type == "application/json" else {}
+            details = row.metadata_json if isinstance(row.metadata_json, dict) and row.metadata_json else (parsed if isinstance(parsed, dict) else {})
+            if isinstance(details.get("source_details"), dict):
+                details = details["source_details"]
         except (ValueError, UnicodeDecodeError):
             details = {}
         record = {"event_id": row.id, "timestamp": row.observed_at.isoformat(), "source": row.source_label,

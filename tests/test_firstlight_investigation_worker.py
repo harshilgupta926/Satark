@@ -217,3 +217,43 @@ def test_worker_uses_expired_lease_for_recovery(database):
     db.commit()
     db.close()
     assert InvestigationJobWorker().run_once()["status"] == "succeeded"
+
+
+def test_worker_rerun_updates_existing_findings_without_unique_conflict(database):
+    tenant_id, case_id, user_id, _job_id = seed_job()
+    root = Path(os.environ["SATARK_EVIDENCE_DIR"])
+    object_dir = root / tenant_id / case_id / "web"
+    object_dir.mkdir(parents=True, exist_ok=True)
+    raw = b"{}"
+    object_path = object_dir / "web-record.json"
+    object_path.write_bytes(raw)
+    db = backend.SessionLocal()
+    db.add(backend.Evidence(
+        id="66666666-6666-4666-8666-666666666666", tenant_id=tenant_id, case_id=case_id, object_key=str(object_path),
+        source_label="EDR", event_kind="process", observed_at=backend.utcnow(), summary="Process started",
+        source_sha256=hashlib.sha256(raw).hexdigest(), size_bytes=len(raw), content_type="application/json",
+        original_filename="evidence.json", created_by=user_id,
+        metadata_json={"source_details": {"parent": "OUTLOOK.EXE", "process": "powershell.exe"}},
+    ))
+    db.commit()
+    db.close()
+
+    worker = InvestigationJobWorker()
+    assert worker.run_once()["status"] == "succeeded"
+
+    # Enqueue a second investigation job for the same case and verify upsert succeeds.
+    db = backend.SessionLocal()
+    second_job = backend.InvestigationJob(
+        tenant_id=tenant_id, case_id=case_id, requested_by=user_id,
+        idempotency_key="job-rerun-0002",
+    )
+    db.add(second_job)
+    db.commit()
+    db.close()
+
+    assert worker.run_once()["status"] == "succeeded"
+    db = backend.SessionLocal()
+    findings = db.scalars(select(backend.Finding).where(backend.Finding.case_id == case_id)).all()
+    db.close()
+    assert len(findings) >= 1
+    assert any("Unusual process ancestry" in row.title for row in findings)

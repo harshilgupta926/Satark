@@ -11,12 +11,14 @@ import os
 import time
 from datetime import timedelta, timezone
 
+from fastapi import HTTPException
 from sqlalchemy import or_, select
 
 from firstlight_engine import investigate_case, sha256_record
 from firstlight_agents import run_independent_agents
 from satark_backend import (
-    Case, Evidence, Finding, InvestigationJob, Report, SessionLocal, audit, set_rls_user_context, set_rls_worker_context, utcnow,
+    Case, Evidence, Finding, InvestigationJob, Report, SessionLocal, audit,
+    read_evidence_object, set_rls_user_context, set_rls_worker_context, utcnow,
 )
 
 MAX_EVIDENCE = 500
@@ -85,13 +87,13 @@ class InvestigationJobWorker:
             envelopes = []
             integrity = []
             total_evidence_bytes = 0
-            root = os.path.realpath(os.getenv("SATARK_EVIDENCE_DIR", "./data/evidence"))
             for item in evidence:
-                path = os.path.realpath(item.object_key)
-                if not path.startswith(root + os.sep) or not os.path.isfile(path):
+                try:
+                    raw = read_evidence_object(item.object_key)
+                except HTTPException:
                     raise ValueError("evidence_object_missing")
-                with open(path, "rb") as handle:
-                    raw = handle.read(4 * 1024 * 1024 + 1)
+                except OSError:
+                    raise ValueError("evidence_object_missing")
                 if len(raw) > 4 * 1024 * 1024:
                     raise ValueError("evidence_object_too_large")
                 total_evidence_bytes += len(raw)
@@ -160,20 +162,35 @@ class InvestigationJobWorker:
             report = Report(tenant_id=job.tenant_id, case_id=job.case_id,
                 title="FIRSTLIGHT investigation", snapshot=payload, snapshot_sha256=digest,
                 report_version=1, created_by=job.requested_by)
+            evidence_ids = {item.id for item in evidence}
             for index, finding in enumerate(result.get("findings", [])):
                 if not isinstance(finding, dict):
                     continue
+                finding_key = str(finding.get("finding_id") or f"finding-{index}")[:160]
                 refs = finding.get("evidence_ids", [])
-                refs = [value for value in refs if isinstance(value, str) and value in {item.id for item in evidence}]
-                db.add(Finding(
-                    tenant_id=job.tenant_id, case_id=job.case_id,
-                    finding_key=str(finding.get("finding_id") or f"finding-{index}")[:160],
-                    title=str(finding.get("title") or "Untitled finding")[:240],
-                    severity=str(finding.get("severity") or "unknown")[:16],
-                    detail=str(finding.get("explanation") or "")[:8192],
-                    evidence_refs=refs, source="FIRSTLIGHT deterministic rules",
-                    confidence=None, created_by=job.requested_by,
+                refs = [value for value in refs if isinstance(value, str) and value in evidence_ids]
+                title = str(finding.get("title") or "Untitled finding")[:240]
+                severity = str(finding.get("severity") or "unknown")[:16]
+                detail = str(finding.get("explanation") or "")[:8192]
+                existing = db.scalar(select(Finding).where(
+                    Finding.tenant_id == job.tenant_id,
+                    Finding.case_id == job.case_id,
+                    Finding.finding_key == finding_key,
                 ))
+                if existing:
+                    existing.title = title
+                    existing.severity = severity
+                    existing.detail = detail
+                    existing.evidence_refs = refs
+                    existing.source = "FIRSTLIGHT deterministic rules"
+                else:
+                    db.add(Finding(
+                        tenant_id=job.tenant_id, case_id=job.case_id,
+                        finding_key=finding_key, title=title, severity=severity,
+                        detail=detail, evidence_refs=refs,
+                        source="FIRSTLIGHT deterministic rules",
+                        confidence=None, created_by=job.requested_by,
+                    ))
             db.add(report)
             db.flush()
             job.status = "succeeded"
@@ -188,12 +205,12 @@ class InvestigationJobWorker:
             return {"status": "succeeded", "job_id": job.id, "result_sha256": digest}
         except Exception as exc:
             db.rollback()
+            code = str(exc) if str(exc) in {
+                "case_not_found", "evidence_limit_exceeded", "evidence_object_missing",
+                "evidence_object_too_large", "case_evidence_bytes_exceeded", "result_too_large",
+            } else "investigation_failed"
             job = db.get(InvestigationJob, job_id)
             if job:
-                code = str(exc) if str(exc) in {
-                    "case_not_found", "evidence_limit_exceeded", "evidence_object_missing",
-                    "evidence_object_too_large", "case_evidence_bytes_exceeded", "result_too_large",
-                } else "investigation_failed"
                 job.error_code = code
                 job.status = "queued" if job.attempts < job.max_attempts else "failed"
                 job.lease_until = None
