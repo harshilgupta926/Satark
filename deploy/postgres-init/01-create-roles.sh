@@ -12,15 +12,22 @@ CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD :'backup_password';
 GRANT satark_runtime TO satark_backup;
 
 GRANT CONNECT ON DATABASE satark TO satark_runtime;
-GRANT USAGE, CREATE ON SCHEMA public TO satark_runtime;
+GRANT USAGE ON SCHEMA public TO satark_runtime;
 
 GRANT CONNECT, CREATE, TEMPORARY ON DATABASE satark TO satark_backup;
 GRANT USAGE, CREATE ON SCHEMA public TO satark_backup;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO satark_backup;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO satark_backup;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE satark_runtime IN SCHEMA public
+-- Migrations run as satark_admin; the API role never owns schema objects.
+ALTER DEFAULT PRIVILEGES FOR ROLE satark_admin IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO satark_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE satark_admin IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO satark_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE satark_admin IN SCHEMA public
+  GRANT EXECUTE ON FUNCTIONS TO satark_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE satark_admin IN SCHEMA public
   GRANT SELECT ON TABLES TO satark_backup;
-ALTER DEFAULT PRIVILEGES FOR ROLE satark_runtime IN SCHEMA public
+ALTER DEFAULT PRIVILEGES FOR ROLE satark_admin IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO satark_backup;
 SQL
