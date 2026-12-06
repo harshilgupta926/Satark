@@ -921,7 +921,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     if role is None or any(bool(value) for value in role):
         raise HTTPException(
             503,
-            "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
+            "PostgreSQL runtime credentials must not have superuser, BYPASSRLS, or inherited administrative attributes.",
         )
     runtime_memberships = connection.execute(text("""
         SELECT EXISTS (
