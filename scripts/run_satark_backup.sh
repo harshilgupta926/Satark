@@ -31,10 +31,17 @@ fi
 
 BACKUP_DIR="${SATARK_BACKUP_DIR:-/backups}"
 mkdir -p "$BACKUP_DIR" "$RESTIC_CACHE_DIR"
+# Remove plaintext archives left by an unclean container shutdown. The only
+# retained backup copy is the encrypted Restic snapshot.
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'satark-*.tar.gz' -delete
 ARCHIVE="$BACKUP_DIR/satark-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+cleanup() {
+  rm -f "$ARCHIVE"
+}
+trap cleanup EXIT HUP INT TERM
 
-# The archive is created with the separate BYPASSRLS backup identity and
-# includes PostgreSQL, evidence objects and the FIRSTLIGHT response ledger.
+# The temporary local archive is private (umask 077) and is deleted on every
+# exit path. Restic encrypts it before off-host persistence.
 python /app/scripts/satark_backup.py create --output "$ARCHIVE"
 python /app/scripts/satark_backup.py verify "$ARCHIVE"
 
@@ -50,6 +57,4 @@ restic forget --tag satark \
 restic check --read-data-subset="$RESTIC_CHECK_SUBSET"
 restic snapshots --json --tag satark | python -c 'import json,sys; rows=json.load(sys.stdin); assert rows, "No SATARK Restic snapshots are visible after backup"'
 
-# Retain a short local recovery window only after remote upload and verification.
-find "$BACKUP_DIR" -maxdepth 1 -type f -name 'satark-*.tar.gz' -mtime +7 -delete
-echo "SATARK encrypted offsite backup and repository verification succeeded: $ARCHIVE"
+echo "SATARK encrypted offsite backup and repository verification succeeded."
