@@ -198,7 +198,6 @@ jobs:
           ALTER ROLE satark_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'runtime-test';
           ALTER ROLE satark_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'backup-test';
           ALTER ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
-          GRANT satark_runtime TO satark_backup;
           GRANT CREATE ON SCHEMA public TO satark_runtime;
           CREATE TABLE IF NOT EXISTS public.satark_memberships (tenant_id varchar NOT NULL, user_id varchar NOT NULL);
           CREATE OR REPLACE FUNCTION public.satark_has_tenant_access(target_tenant_id varchar)
