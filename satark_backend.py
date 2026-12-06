@@ -960,6 +960,25 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             503,
             "PostgreSQL tenant access function must use the NOLOGIN, non-bypass RLS owner.",
         )
+    worker_role = connection.execute(text("""
+        SELECT rolcanlogin, rolsuper, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = 'satark_worker'
+    """)).one_or_none()
+    worker_privileges = connection.execute(text("""
+        SELECT
+            has_schema_privilege('satark_worker', 'public', 'CREATE'),
+            has_database_privilege('satark_worker', current_database(), 'CREATE'),
+            has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
+            pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
+            pg_has_role('satark_runtime', 'satark_worker', 'MEMBER')
+    """)).one()
+    if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
+            or any(bool(value) for value in worker_privileges)):
+        raise HTTPException(
+            503,
+            "PostgreSQL investigation worker role is missing or has unsafe privileges.",
+        )
 
 
 @router.get("/health")
