@@ -70,6 +70,26 @@ class SatarkBackupTests(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE((restored_evidence / "case-1.json").stat().st_mode), 0o600)
 
 
+    def test_backup_does_not_remove_another_process_temp_archive(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            database = root / "source.db"
+            evidence = root / "evidence"
+            evidence.mkdir()
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("CREATE TABLE test (value TEXT)")
+                connection.execute("INSERT INTO test(value) VALUES ('ok')")
+            archive = root / "backup.tar.gz"
+            temporary_archive = archive.with_name(archive.name + ".tmp")
+            temporary_archive.write_bytes(b"owned by another backup process")
+            with self.assertRaises(FileExistsError):
+                create_backup(archive, f"sqlite:///{database}", evidence)
+            self.assertEqual(
+                temporary_archive.read_bytes(),
+                b"owned by another backup process",
+            )
+            self.assertFalse(archive.exists())
+
     def test_firstlight_response_ledger_is_included_and_restored(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
