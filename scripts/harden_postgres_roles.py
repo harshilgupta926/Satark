@@ -104,6 +104,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             worker_table_privileges = {
                 "satark_investigation_jobs": "SELECT, UPDATE",
                 "satark_memberships": "SELECT",
+                "satark_tenants": "SELECT",
                 "satark_cases": "SELECT",
                 "satark_evidence": "SELECT",
                 "satark_findings": "SELECT, INSERT",
