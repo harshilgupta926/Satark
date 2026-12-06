@@ -25,7 +25,7 @@ SATARK is an independent cybersecurity project with two complementary products: 
 
 | Product area | Responsibility | Primary technology |
 | --- | --- | --- |
-| SATARK File Guard | User-selected file inspection, historical hash matching, structural checks and local evidence reports | Kotlin, Python, SQLite, optional desktop YARA |
+| SATARK File Guard | User-selected file inspection, historical hash matching, structural checks and local evidence reports | Jetpack Compose/Kotlin, Python, SQLite, optional desktop YARA |
 | Detection and intelligence | Deterministic rules, file indicators, event normalization and explainable findings | Python, YARA, Sigma-compatible rule concepts |
 | FIRSTLIGHT | Tenant/case workspace, evidence integrity, timelines, investigations, reports and guarded approvals | FastAPI, Python, PostgreSQL/SQLite |
 | Endpoint telemetry | Authorized alert ingestion, bounded indexing queries and allowlisted endpoint response | Wazuh 4.14.x integration |
@@ -159,7 +159,7 @@ WhatsApp / Telegram / Downloads / other apps
 
 **Responsibilities**
 
-- **Kotlin:** Android Sharesheet intents, Storage Access Framework, lifecycle, notifications, temporary-file handling and WorkManager.
+- **Jetpack Compose + Kotlin:** the native File Guard interface, Android Sharesheet intents, Storage Access Framework, lifecycle, notifications, temporary-file handling and WorkManager.
 - **Python:** streaming hashes, format identification, byte-pattern checks, bounded structural inspection, local dataset processing, verdict composition and SQLite history.
 - **SQLite:** local historical indicators and scan/evidence history.
 - **Chaquopy:** embeds the Python runtime in the Android app.
