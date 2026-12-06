@@ -58,3 +58,12 @@ The archive contains a database snapshot, evidence objects and the FIRSTLIGHT re
 9. Record RPO/RTO, object counts, digests, failures and operator sign-off.
 
 Never restore into a live production host as a test. Do not declare recovery complete until database, evidence objects and response ledger have all been restored and verified.
+
+
+## Evidence inventory safety gate
+
+Before creating an archive, the backup utility checks every evidence row in the database against the configured filesystem evidence root. Referenced objects must exist, remain inside that root, be regular non-symlink files, and match their recorded SHA-256 digest. The backup is refused if any referenced object is missing, outside the root, or modified.
+
+**S3-backed evidence is not yet exportable by this archive format.** If the database contains an `s3://` object key, backup creation now fails closed instead of producing an archive that looks valid but omits the remote evidence bytes. Operators using S3 must separately export and verify the bucket before relying on recovery; this repository still needs a versioned S3-aware backup/restore implementation before that deployment mode can claim complete backup coverage.
+
+As with the rest of this runbook, stop API and worker writers during the operation so the database snapshot and evidence inventory represent the same recovery point.
