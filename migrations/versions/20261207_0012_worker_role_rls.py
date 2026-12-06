@@ -30,6 +30,10 @@ def upgrade() -> None:
     # Only the dedicated non-bypass worker login may claim across tenants.
     # satark.worker is a user-settable custom GUC and must never grant this access.
     op.execute("DROP POLICY IF EXISTS satark_investigation_jobs_tenant_isolation ON public.satark_investigation_jobs")
+    op.execute(
+        "ALTER FUNCTION public.satark_has_tenant_access(character varying) "
+        "SET search_path = pg_catalog, public, pg_temp"
+    )
     op.execute("""
         CREATE POLICY satark_investigation_jobs_tenant_isolation ON public.satark_investigation_jobs
         USING (
