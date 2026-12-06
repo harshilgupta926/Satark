@@ -175,6 +175,34 @@ jobs:
             tests/test_satark_backup.py \
             tests/test_satark_postgres.py
 
+      - name: Verify PostgreSQL runtime role is DML-only
+        env:
+          SATARK_DATABASE_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
+          PGHOST: localhost
+          PGUSER: satark
+          PGPASSWORD: satark
+          PGDATABASE: satark_test
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE satark_runtime LOGIN PASSWORD 'runtime-test';
+          CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD 'backup-test';
+          GRANT satark_runtime TO satark_backup;
+          CREATE TABLE public.role_hardening_existing (id integer PRIMARY KEY, value text NOT NULL);
+          INSERT INTO public.role_hardening_existing VALUES (1, 'before-hardening');
+          SQL
+          python scripts/harden_postgres_roles.py
+          psql -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_future (id integer PRIMARY KEY, value text NOT NULL)"
+          RUNTIME_URL="postgresql://satark_runtime:runtime-test@localhost:5432/satark_test"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "SELECT value FROM public.role_hardening_existing WHERE id = 1"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.role_hardening_existing VALUES (2, 'runtime-write')"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.role_hardening_future VALUES (1, 'future-default-privilege')"
+          if psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_denied (id integer)"; then
+            echo "Runtime role unexpectedly created a table." >&2
+            exit 1
+          fi
+          test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_runtime'")" = "f:f"
+          test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_backup'")" = "f:t"
+
       - name: Perform isolated PostgreSQL backup and restore drill
         env:
           SATARK_TEST_POSTGRES_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
