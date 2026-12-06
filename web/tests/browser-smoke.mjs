@@ -722,6 +722,9 @@ async function inspectViewport(viewport, label) {
       });
       await page.getByRole('status').filter({ hasText: /Imported locally/i }).waitFor();
       await page.getByText('QA-001').waitFor();
+      await page.getByRole('button', { name: /findings & gaps/i }).click();
+      await page.getByText(/MITRE ATT&CK® context \(not a verdict\): T1566 · Phishing/i).waitFor();
+      await page.getByRole('button', { name: /evidence ledger/i }).click();
       assert.equal(await fileInput.inputValue(), '', 'file input should reset so the same artifact can be selected again');
       await fileInput.setInputFiles({
         name: 'training-events.json',
