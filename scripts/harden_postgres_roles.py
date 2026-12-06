@@ -334,6 +334,49 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     "satark_worker has unsafe role attributes, DDL, RLS ownership, "
                     "role memberships, authentication privileges, or missing task grants."
                 )
+            ingest_unsafe = connection.execute(text("""
+                SELECT
+                    has_schema_privilege('satark_ingest', 'public', 'CREATE'),
+                    has_database_privilege('satark_ingest', current_database(), 'CREATE'),
+                    (SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication
+                     FROM pg_roles WHERE rolname = 'satark_ingest'),
+                    EXISTS (
+                        SELECT 1 FROM pg_class AS relation
+                        JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'public' AND relation.relrowsecurity
+                          AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'satark_ingest')
+                    ),
+                    EXISTS (
+                        SELECT 1 FROM pg_auth_members
+                        WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_ingest')
+                           OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_ingest')
+                    ),
+                    CASE WHEN to_regclass('public.satark_users') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_users', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_sessions') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_sessions', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_mfa_factors') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_mfa_factors', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_password_reset_tokens') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_password_reset_tokens', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_email_verification_tokens') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_email_verification_tokens', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_workspace_invitations') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_workspace_invitations', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_auth_throttles') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_auth_throttles', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_investigation_jobs', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_findings') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_findings', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_reports') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_reports', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_memberships') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_memberships', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_cases') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_cases', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_evidence') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_evidence', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_evidence') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_evidence', 'INSERT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_ingestion_checkpoints') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_ingestion_checkpoints', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_ingestion_checkpoints') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_ingestion_checkpoints', 'INSERT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_ingestion_checkpoints') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_ingestion_checkpoints', 'UPDATE') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_audit_events') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_audit_events', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_audit_events') IS NOT NULL THEN has_table_privilege('satark_ingest', 'public.satark_audit_events', 'INSERT') ELSE true END
+            """)).one()
+            if (any(bool(ingest_unsafe[index]) for index in range(0, 15))
+                    or any(not bool(ingest_unsafe[index]) for index in range(15, 24))):
+                raise RuntimeError(
+                    "satark_ingest has unsafe role attributes, DDL, RLS ownership, role memberships, "
+                    "authentication/queue privileges, or missing ingestion grants."
+                )
             if bool(unsafe[4]) or bool(unsafe[5]):
                 raise RuntimeError("satark_rls_definer must be NOLOGIN and must not have CREATE privileges.")
         return {"status": "hardened", "migration_role": current_user}
