@@ -60,7 +60,8 @@ restic forget --tag satark \
   --prune
 # Verify after pruning so the integrity check covers the final repository state.
 restic check --read-data-subset="$RESTIC_CHECK_SUBSET"
-restic snapshots --json --tag satark | python -c 'import json,sys; rows=json.load(sys.stdin); expected=sys.argv[1]; assert any(row.get("id") == expected or row.get("short_id") == expected[:8] for row in rows), "The newly created SATARK snapshot is not visible after retention pruning"' "$SNAPSHOT_ID"
+SNAPSHOTS_OUTPUT=$(restic snapshots --json --tag satark)
+printf '%s\n' "$SNAPSHOTS_OUTPUT" | python -c 'import json,sys; rows=json.load(sys.stdin); expected=sys.argv[1]; assert any(row.get("id") == expected or row.get("short_id") == expected[:8] for row in rows), "The newly created SATARK snapshot is not visible after retention pruning"' "$SNAPSHOT_ID"
 UPLOAD_VERIFIED=1
 
 echo "SATARK encrypted offsite backup and repository verification succeeded."
