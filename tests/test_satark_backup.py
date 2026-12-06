@@ -125,7 +125,8 @@ class SatarkBackupTests(unittest.TestCase):
         import stat
 
         url = make_url("postgresql+psycopg://satark:private-secret@db.internal:5432/satark?sslmode=require")
-        safe_url, env = _pg_env(url)
+        with mock.patch.dict(os.environ, {"PGPASSWORD": "ambient-secret"}):
+            safe_url, env = _pg_env(url)
         self.assertTrue(safe_url.startswith("postgresql://"))
         self.assertNotIn("private-secret", safe_url)
         self.assertNotIn("PGPASSWORD", env)
