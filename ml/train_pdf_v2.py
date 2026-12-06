@@ -11,28 +11,9 @@ import argparse
 import csv
 import hashlib
 import json
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
-
-import numpy as np
-from sklearn.ensemble import (
-    GradientBoostingClassifier,
-    HistGradientBoostingClassifier,
-    RandomForestClassifier,
-)
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    average_precision_score,
-    brier_score_loss,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
-from sklearn.model_selection import StratifiedShuffleSplit
-from sklearn.preprocessing import StandardScaler
-from sklearn.pipeline import make_pipeline
+from typing import Any
 
 if __package__:
     from .train_pdf_model import _num
@@ -73,7 +54,8 @@ def score_gbdt_json(model: dict, feature_vector: list[float]) -> float:
     return score
 
 
-def _eval_at_threshold(y_true: np.ndarray, scores: np.ndarray, th: float) -> dict:
+def _eval_at_threshold(y_true: Any, scores: Any, th: float) -> dict:
+    from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score
     preds = (scores >= th).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, preds).ravel()
     return {
@@ -106,6 +88,25 @@ def _export_tree(estimator) -> list[list]:
 
 
 def main() -> None:
+    import numpy as np
+    from sklearn.ensemble import (
+        GradientBoostingClassifier,
+        HistGradientBoostingClassifier,
+        RandomForestClassifier,
+    )
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import (
+        average_precision_score,
+        brier_score_loss,
+        confusion_matrix,
+        f1_score,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+    )
+    from sklearn.model_selection import StratifiedShuffleSplit
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", default="ml/datasets/raw/PDFMalware2022.csv")
     ap.add_argument("--out", default="ml/models/pdf-v2.json")
