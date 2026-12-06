@@ -188,6 +188,7 @@ jobs:
       - name: Verify PostgreSQL runtime role is DML-only
         env:
           SATARK_DATABASE_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
+          SATARK_WORKER_DB_PASSWORD: satark-worker-test-password-long-enough
           PGHOST: localhost
           PGUSER: satark
           PGPASSWORD: satark
@@ -242,6 +243,7 @@ jobs:
       - name: Perform isolated PostgreSQL backup and restore drill
         env:
           SATARK_TEST_POSTGRES_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
+          SATARK_WORKER_DB_PASSWORD: satark-worker-test-password-long-enough
           RUNNER_TEMP: ${{ runner.temp }}
         run: python scripts/postgres_backup_restore_drill.py
 
@@ -267,8 +269,10 @@ jobs:
           POSTGRES_PASSWORD: test-only-admin-password
           SATARK_RUNTIME_DB_PASSWORD: test-only-runtime-password
           SATARK_BACKUP_DB_PASSWORD: test-only-backup-password
+          SATARK_WORKER_DB_PASSWORD: test-only-worker-password-long-enough
           SATARK_DATABASE_URL: postgresql+psycopg://satark_runtime:test-only-runtime-password@db:5432/satark
           SATARK_MIGRATION_DATABASE_URL: postgresql+psycopg://satark_admin:test-only-admin-password@db:5432/satark
+          SATARK_WORKER_DATABASE_URL: postgresql+psycopg://satark_worker:test-only-worker-password-long-enough@db:5432/satark
           SATARK_BACKUP_DATABASE_URL: postgresql+psycopg://satark_backup:test-only-backup-password@db:5432/satark
           SATARK_DOMAIN: satark.example.test
           ACME_EMAIL: ci@example.test
