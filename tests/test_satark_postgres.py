@@ -19,6 +19,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.engine import make_url
 
 from scripts.satark_backup import create_backup, restore_backup, verify_backup
+from scripts.harden_postgres_roles import harden_postgres_roles
 
 import satark_backend as backend
 from firstlight_api import app
@@ -50,26 +51,35 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
         """)).all()
         assert len(protected) == 13
         assert all(row.relrowsecurity and row.relforcerowsecurity for row in protected)
-    # Exercise RLS through a real non-superuser login. SET ROLE from a
-    # superuser connection is not an adequate simulation of the API runtime.
+    # Exercise the exact production runtime role, not a superuser SET ROLE.
+    # The startup hardener transfers legacy ownership, installs default DML
+    # grants, and moves the SECURITY DEFINER function to its NOLOGIN owner.
     with engine.begin() as connection:
         connection.exec_driver_sql("""
             DO $body$
             BEGIN
-                IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'satark_app_test') THEN
-                    EXECUTE 'DROP OWNED BY satark_app_test';
-                    EXECUTE 'DROP ROLE satark_app_test';
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'satark_runtime') THEN
+                    CREATE ROLE satark_runtime LOGIN PASSWORD 'satark-runtime-test-password';
+                ELSE
+                    ALTER ROLE satark_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'satark-runtime-test-password';
                 END IF;
-                EXECUTE 'CREATE ROLE satark_app_test LOGIN PASSWORD ''satark-app-test-password''';
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'satark_backup') THEN
+                    CREATE ROLE satark_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'satark-backup-test-password';
+                ELSE
+                    ALTER ROLE satark_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'satark-backup-test-password';
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'satark_rls_definer') THEN
+                    CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
+                ELSE
+                    ALTER ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
+                END IF;
             END
             $body$
         """)
-        connection.exec_driver_sql("GRANT CONNECT ON DATABASE satark_test TO satark_app_test")
-        connection.exec_driver_sql("GRANT USAGE ON SCHEMA public TO satark_app_test")
-        connection.exec_driver_sql("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO satark_app_test")
-        connection.exec_driver_sql("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO satark_app_test")
+        connection.exec_driver_sql("GRANT satark_runtime TO satark_backup")
+    harden_postgres_roles(url)
 
-    app_url = make_url(url).set(username="satark_app_test", password="satark-app-test-password")
+    app_url = make_url(url).set(username="satark_runtime", password="satark-runtime-test-password")
     app_engine = create_engine(app_url, pool_pre_ping=True)
     backend.SessionLocal.configure(bind=app_engine)
     monkeypatch.setattr(backend, "engine", app_engine)
