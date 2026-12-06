@@ -234,14 +234,31 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     has_database_privilege('satark_worker', current_database(), 'CREATE'),
                     has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
                     (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'satark_rls_definer'),
-                    (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = 'satark_worker'),
+                    (SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication
+                     FROM pg_roles WHERE rolname = 'satark_worker'),
                     EXISTS (
                         SELECT 1 FROM pg_class AS relation
                         JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
                         WHERE namespace.nspname = 'public' AND relation.relrowsecurity
                           AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
                     ),
-                    has_table_privilege('satark_worker', 'public.satark_users', 'SELECT')
+                    has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT'),
+                    pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
+                    pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
+                    pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
+                    has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
+                    has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT'),
+                    has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT'),
+                    has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT'),
+                    has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT')
             """)).one()
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
