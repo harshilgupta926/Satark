@@ -973,7 +973,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     worker_privileges = connection.execute(text("""
         SELECT
             has_schema_privilege('satark_worker', 'public', 'CREATE'),
-            has_database_privilege('satark_worker', current_database(), 'CREATE'),
+            (has_database_privilege('satark_worker', current_database(), 'CREATE') OR has_database_privilege('satark_worker', current_database(), 'TEMP')),
             has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
@@ -1022,7 +1022,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     ingest_privileges = connection.execute(text("""
         SELECT
             has_schema_privilege('satark_ingest', 'public', 'CREATE'),
-            has_database_privilege('satark_ingest', current_database(), 'CREATE'),
+            (has_database_privilege('satark_ingest', current_database(), 'CREATE') OR has_database_privilege('satark_ingest', current_database(), 'TEMP')),
             has_table_privilege('satark_ingest', 'public.satark_users', 'SELECT'),
             has_table_privilege('satark_ingest', 'public.satark_sessions', 'SELECT'),
             has_table_privilege('satark_ingest', 'public.satark_mfa_factors', 'SELECT'),
