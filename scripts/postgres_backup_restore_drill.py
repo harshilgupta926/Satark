@@ -165,6 +165,24 @@ def main() -> int:
         if "firstlight-response.sqlite3" not in verified["files"]:
             raise RuntimeError("Backup archive omitted the FIRSTLIGHT response ledger.")
 
+        # A restore must never be allowed to merge into an existing database.
+        with connect(restore_url) as target:
+            target.execute("CREATE TABLE public.restore_target_sentinel (id integer PRIMARY KEY)")
+        try:
+            restore_backup(
+                archive,
+                backup_restore_url.render_as_string(hide_password=False),
+                evidence_restore,
+                ledger_restore,
+            )
+        except FileExistsError as exc:
+            if "must be empty" not in str(exc):
+                raise
+        else:
+            raise RuntimeError("Restore accepted a non-empty PostgreSQL target database.")
+        with connect(restore_url) as target:
+            target.execute("DROP TABLE public.restore_target_sentinel")
+
         restored_manifest = restore_backup(
             archive,
             backup_restore_url.render_as_string(hide_password=False),
