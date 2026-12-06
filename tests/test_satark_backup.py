@@ -12,7 +12,7 @@ from pathlib import Path
 
 from sqlalchemy.engine import make_url
 
-from scripts.satark_backup import _pg_env, create_backup, restore_backup, verify_backup
+from scripts.satark_backup import _pg_env, _safe_member_name, create_backup, restore_backup, verify_backup
 
 
 class SatarkBackupTests(unittest.TestCase):
@@ -306,6 +306,16 @@ class SatarkBackupTests(unittest.TestCase):
                     create_backup(root / "unavailable.tar.gz", f"sqlite:///{database}", evidence)
             self.assertFalse((root / "tampered.tar.gz").exists())
             self.assertFalse((root / "unavailable.tar.gz").exists())
+
+
+    def test_archive_member_validation_rejects_posix_and_windows_traversal(self):
+        for name in (
+            "../escape", "..\\\\escape", "C:/Windows/system.ini",
+            "C:\\\\Windows\\\\system.ini", "\\\\\\\\server\\\\share\\\\file",
+            "/absolute/path", "folder/file:alternate-stream",
+        ):
+            self.assertFalse(_safe_member_name(name), name)
+        self.assertTrue(_safe_member_name("tenant/case/evidence.json"))
 
 
 if __name__ == "__main__":
