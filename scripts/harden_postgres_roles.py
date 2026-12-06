@@ -46,7 +46,9 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             # Existing releases created tables as satark_runtime. Transfer them
             # to the migration owner before removing runtime schema privileges.
             connection.execute(text(f"REASSIGN OWNED BY satark_runtime TO {migration_role}"))
+            connection.execute(text("REVOKE CREATE ON SCHEMA public FROM PUBLIC"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_runtime"))
+            connection.execute(text(f"REVOKE CREATE ON DATABASE {database_identifier} FROM PUBLIC"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_runtime"))
             connection.execute(text(
                 "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO satark_runtime"
