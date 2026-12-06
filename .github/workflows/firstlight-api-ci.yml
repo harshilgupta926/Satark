@@ -198,6 +198,11 @@ jobs:
           CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD 'backup-test';
           GRANT satark_runtime TO satark_backup;
           GRANT CREATE ON SCHEMA public TO satark_runtime;
+          CREATE TABLE IF NOT EXISTS public.satark_memberships (tenant_id varchar NOT NULL, user_id varchar NOT NULL);
+          CREATE OR REPLACE FUNCTION public.satark_has_tenant_access(target_tenant_id varchar)
+          RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+          AS $ SELECT EXISTS (SELECT 1 FROM public.satark_memberships WHERE tenant_id = target_tenant_id
+                               AND user_id = NULLIF(current_setting('satark.user_id', true), '')) $;
           CREATE TABLE public.role_hardening_existing (id integer PRIMARY KEY, value text NOT NULL);
           INSERT INTO public.role_hardening_existing VALUES (1, 'before-hardening');
           SQL
@@ -214,6 +219,8 @@ jobs:
           fi
           test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_runtime'")" = "f:f"
           test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_backup'")" = "f:t"
+          test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_rls_definer'")" = "f:f:f"
+          test "$(psql -Atc "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.satark_has_tenant_access(character varying)')")" = "satark_rls_definer"
           test "$(psql -Atc "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname='role_hardening_legacy_owned'")" = "satark"
 
       - name: Perform isolated PostgreSQL backup and restore drill
