@@ -948,6 +948,9 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
         def one_or_none(self):
             return self.row
 
+        def one(self):
+            return self.row
+
     class Connection:
         def __init__(self, row, privileges=(False, False)):
             self.row = row
