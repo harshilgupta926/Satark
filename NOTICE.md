@@ -24,10 +24,11 @@ original data licence. Each model file in `ml/models` records its held-out metri
 
 Runtime dependencies keep their own licences (React, Next.js, jsQR, pdf.js, Fontsource fonts (Press Start 2P, VT323, Pixelify Sans; SIL OFL), FastAPI,
 SQLAlchemy and others), all permissive or compatible with AGPL-3.0. The report PDF bundle includes pdfmake under
-The Android app bundles Press Start 2P and VT323 (TTF, SIL OFL 1.1) in `android/app/src/main/res/font/`; the font authors are credited in the font files.
 MIT and the Roboto font under SIL OFL 1.1; the Roboto notice and full font licence are in
 `web/public/licenses/OFL-Roboto.txt`. SATARK's icons are drawn in-house
 (`web/src/components/icons.tsx`).
+
+The Android app bundles Press Start 2P and VT323 (TTF, SIL OFL 1.1) in `android/app/src/main/res/font/`; the font authors are credited in the font files.
 
 PDF OCR uses Tesseract.js and its WebAssembly core (Apache-2.0) with English trained data from
 `tesseract-ocr/tessdata_fast` (Apache-2.0). OCR is an optional, browser-local aid; the recognition can be wrong and
