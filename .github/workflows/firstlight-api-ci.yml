@@ -201,8 +201,10 @@ jobs:
           CREATE TABLE IF NOT EXISTS public.satark_memberships (tenant_id varchar NOT NULL, user_id varchar NOT NULL);
           CREATE OR REPLACE FUNCTION public.satark_has_tenant_access(target_tenant_id varchar)
           RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
-          AS $ SELECT EXISTS (SELECT 1 FROM public.satark_memberships WHERE tenant_id = target_tenant_id
-                               AND user_id = NULLIF(current_setting('satark.user_id', true), '')) $;
+          AS $func$
+          SELECT EXISTS (SELECT 1 FROM public.satark_memberships WHERE tenant_id = target_tenant_id
+                         AND user_id = NULLIF(current_setting('satark.user_id', true), ''))
+          $func$;
           CREATE TABLE public.role_hardening_existing (id integer PRIMARY KEY, value text NOT NULL);
           INSERT INTO public.role_hardening_existing VALUES (1, 'before-hardening');
           SQL
