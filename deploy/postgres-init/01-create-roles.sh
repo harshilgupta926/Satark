@@ -3,12 +3,15 @@ set -eu
 
 : "${SATARK_RUNTIME_DB_PASSWORD:?SATARK_RUNTIME_DB_PASSWORD is required}"
 : "${SATARK_BACKUP_DB_PASSWORD:?SATARK_BACKUP_DB_PASSWORD is required}"
+: "${SATARK_WORKER_DB_PASSWORD:?SATARK_WORKER_DB_PASSWORD is required}"
 
 psql --dbname="${POSTGRES_DB:-satark}" --set ON_ERROR_STOP=1 \
   --set runtime_password="$SATARK_RUNTIME_DB_PASSWORD" \
-  --set backup_password="$SATARK_BACKUP_DB_PASSWORD" <<'SQL'
+  --set backup_password="$SATARK_BACKUP_DB_PASSWORD" \
+  --set worker_password="$SATARK_WORKER_DB_PASSWORD" <<'SQL'
 CREATE ROLE satark_runtime LOGIN PASSWORD :'runtime_password';
 CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD :'backup_password';
+CREATE ROLE satark_worker LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD :'worker_password';
 CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT satark_runtime TO satark_backup;
 
@@ -16,6 +19,8 @@ REVOKE CREATE ON DATABASE satark FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT CONNECT ON DATABASE satark TO satark_runtime;
 GRANT USAGE ON SCHEMA public TO satark_runtime;
+GRANT CONNECT ON DATABASE satark TO satark_worker;
+GRANT USAGE ON SCHEMA public TO satark_worker;
 
 GRANT CONNECT, CREATE, TEMPORARY ON DATABASE satark TO satark_backup;
 GRANT USAGE, CREATE ON SCHEMA public TO satark_backup;
