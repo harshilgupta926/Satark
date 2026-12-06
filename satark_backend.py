@@ -895,6 +895,25 @@ def initialize_self_hosted_backend():
         Base.metadata.create_all(engine)
 
 
+def _assert_postgres_runtime_role_is_safe(connection) -> None:
+    """Fail readiness when the API connects as a PostgreSQL RLS-bypass role.
+
+    FORCE ROW LEVEL SECURITY does not constrain superusers or roles with
+    BYPASSRLS. The API must use a dedicated least-privilege runtime role;
+    schema migrations and backups must use separate credentials.
+    """
+    role = connection.execute(text("""
+        SELECT rolsuper, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = current_user
+    """)).one_or_none()
+    if role is None or bool(role[0]) or bool(role[1]):
+        raise HTTPException(
+            503,
+            "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
+        )
+
+
 @router.get("/health")
 @router.get("/health/storage")
 def storage_health():
@@ -921,6 +940,10 @@ def storage_health():
                 except (InvalidToken, UnicodeDecodeError, ValueError):
                     raise HTTPException(503, "The configured MFA encryption key cannot decrypt enrolled factors.")
             if DB_URL.startswith("postgresql"):
+                # Verify the effective connection role, not merely that RLS
+                # policies exist. A superuser/BYPASSRLS API credential silently
+                # defeats every tenant policy even when FORCE RLS is enabled.
+                _assert_postgres_runtime_role_is_safe(connection)
                 revision = connection.execute(text(
                     "SELECT version_num FROM alembic_version"
                 )).scalar_one_or_none()
