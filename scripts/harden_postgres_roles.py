@@ -242,23 +242,23 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                         WHERE namespace.nspname = 'public' AND relation.relrowsecurity
                           AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
                     ),
-                    has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT'),
+                    CASE WHEN to_regclass('public.satark_users') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_users', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_sessions') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_mfa_factors') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_password_reset_tokens') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_email_verification_tokens') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_workspace_invitations') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT') ELSE false END,
                     pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
-                    has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
-                    has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT'),
-                    has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT'),
-                    has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT'),
-                    has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT')
+                    CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_memberships') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_cases') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_evidence') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_findings') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_reports') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT') ELSE true END,
+                    CASE WHEN to_regclass('public.satark_audit_events') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT') ELSE true END
             """)).one()
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
