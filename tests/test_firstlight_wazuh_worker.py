@@ -102,6 +102,13 @@ def test_worker_persists_private_source_snapshot_evidence_and_checkpoint(databas
     assert first.metadata_json["source_object_path"].endswith(".json")
     raw = open(first.object_key, "rb").read()
     assert hashlib.sha256(raw).hexdigest() == first.source_sha256
+    if os.name != "nt":
+        import stat
+        stored = Path(first.object_key)
+        assert stat.S_IMODE(stored.stat().st_mode) == 0o600
+        assert stat.S_IMODE(stored.parent.stat().st_mode) == 0o700
+        assert stat.S_IMODE(stored.parents[1].stat().st_mode) == 0o700
+        assert stat.S_IMODE(stored.parents[2].stat().st_mode) == 0o700
     checkpoint = db.scalar(select(backend.IngestionCheckpoint))
     assert checkpoint.last_status == "ok"
     assert checkpoint.last_batch_count == 2
