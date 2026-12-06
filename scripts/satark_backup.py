@@ -753,16 +753,6 @@ def restore_backup(
     # Rebase and restore runtime grants while the restore credential still owns
     # the restored objects and retains BYPASSRLS. The API role receives DML only;
     # the SECURITY DEFINER function is transferred to its dedicated NOLOGIN owner.
-    restore_role = os.getenv("SATARK_RESTORE_ROLE", "").strip()
-    if manifest["database_engine"] == "postgresql" and restore_role:
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", restore_role):
-            raise ValueError("SATARK_RESTORE_ROLE is not a valid PostgreSQL role name.")
-        engine = create_engine(target_database_url, pool_pre_ping=True)
-        try:
-            with engine.begin() as connection:
-                connection.execute(text(f"REASSIGN OWNED BY satark_backup TO {restore_role}"))
-        finally:
-            engine.dispose()
     return manifest
 
 
