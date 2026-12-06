@@ -168,15 +168,16 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 FROM pg_auth_members AS membership
                 JOIN pg_roles AS granted ON granted.oid = membership.roleid
                 JOIN pg_roles AS member ON member.oid = membership.member
-                WHERE granted.rolname IN ('satark_worker', 'satark_ingest')
-                   OR member.rolname IN ('satark_worker', 'satark_ingest')
+                WHERE granted.rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_ingest', 'satark_rls_definer')
+                   OR member.rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_ingest', 'satark_rls_definer')
             """)).all()
             for granted_role, member_role in membership_edges:
-                if member_role in {"satark_worker", "satark_ingest"}:
+                application_roles = {"satark_runtime", "satark_backup", "satark_worker", "satark_ingest", "satark_rls_definer"}
+                if member_role in application_roles:
                     connection.execute(text(f"REVOKE {quote(granted_role)} FROM {quote(member_role)}"))
                 else:
-                    connection.execute(text(f"REVOKE satark_worker FROM {quote(member_role)}"))
-                    connection.execute(text(f"REVOKE satark_ingest FROM {quote(member_role)}"))
+                    for application_role in application_roles:
+                        connection.execute(text(f"REVOKE {quote(application_role)} FROM {quote(member_role)}"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_worker"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_worker"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_ingest"))
@@ -384,6 +385,16 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 )
             if bool(unsafe[4]) or bool(unsafe[5]):
                 raise RuntimeError("satark_rls_definer must be NOLOGIN and must not have CREATE privileges.")
+            for application_role in ("satark_runtime", "satark_backup", "satark_rls_definer"):
+                has_membership = connection.execute(text("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM pg_auth_members
+                        WHERE member = (SELECT oid FROM pg_roles WHERE rolname = :role_name)
+                           OR roleid = (SELECT oid FROM pg_roles WHERE rolname = :role_name)
+                    )
+                """), {"role_name": application_role}).scalar_one()
+                if has_membership:
+                    raise RuntimeError(application_role + " must not have or grant PostgreSQL role memberships.")
         return {"status": "hardened", "migration_role": current_user}
     finally:
         engine.dispose()
