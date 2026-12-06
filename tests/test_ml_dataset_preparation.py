@@ -124,6 +124,9 @@ class DatasetPreparationTests(unittest.TestCase):
             self.assertIn("phiusiil_phishing_hosts.txt", prov["outputs"])
 
     def test_evaluate_models_reports_complete_metrics_for_shipped_sms_and_pdf(self) -> None:
+        import importlib.util
+        if importlib.util.find_spec("sklearn") is None:
+            self.skipTest("scikit-learn is only installed in the ML training environment")
         import sys
         ml_dir = str(ROOT / "ml")
         if ml_dir not in sys.path:

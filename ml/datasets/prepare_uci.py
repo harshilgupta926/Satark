@@ -80,14 +80,19 @@ def prepare(out_dir: Path, phiusiil_csv: Path | None = None) -> dict:
 
     # PhiUSIIL: official UCI dataset 967. Original labels: 0 phishing, 1 legitimate.
     if phiusiil_csv is not None:
-        import pandas as pd
-        df = pd.read_csv(phiusiil_csv)
-        url_col = next((c for c in df.columns if str(c).strip().lower() == "url"), None)
-        if url_col is None:
-            raise ValueError(f"PhiUSIIL CSV has no URL column; found {list(df.columns)}")
-        label_col = next((c for c in df.columns if str(c).strip().lower() == "label"), df.columns[-1])
-        raw_urls = df[url_col]
-        raw_labels = df[label_col]
+        import csv
+        raw_urls = []
+        raw_labels = []
+        with phiusiil_csv.open(encoding="utf-8", errors="replace", newline="") as f:
+            reader = csv.DictReader(f)
+            cols = reader.fieldnames or []
+            url_col = next((c for c in cols if str(c).strip().lower() == "url"), None)
+            if url_col is None:
+                raise ValueError(f"PhiUSIIL CSV has no URL column; found {cols}")
+            label_col = next((c for c in cols if str(c).strip().lower() == "label"), cols[-1])
+            for row in reader:
+                raw_urls.append(row[url_col])
+                raw_labels.append(row[label_col])
     else:
         try:
             from ucimlrepo import fetch_ucirepo
