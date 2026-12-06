@@ -934,3 +934,34 @@ def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Viewer task",
     }, headers=origin())
     assert denied_viewer_create.status_code == 403
+
+
+
+def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
+    from satark_backend import _assert_postgres_runtime_role_is_safe
+    from fastapi import HTTPException
+
+    class Result:
+        def __init__(self, row):
+            self.row = row
+
+        def one_or_none(self):
+            return self.row
+
+    class Connection:
+        def __init__(self, row):
+            self.row = row
+
+        def execute(self, _statement):
+            return Result(self.row)
+
+    _assert_postgres_runtime_role_is_safe(Connection((False, False)))
+
+    for unsafe_role in ((True, False), (False, True), (True, True), None):
+        try:
+            _assert_postgres_runtime_role_is_safe(Connection(unsafe_role))
+        except HTTPException as exc:
+            assert exc.status_code == 503
+            assert "BYPASSRLS" in exc.detail
+        else:
+            raise AssertionError(f"Unsafe PostgreSQL role was accepted: {unsafe_role}")
