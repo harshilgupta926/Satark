@@ -1,77 +1,146 @@
 # SATARK
 
-Check a link, message, file, QR code, PDF or image before you trust it, then keep the evidence in a case you can prove was not altered.
+Privacy-first scam and incident analysis with an arcade-style interface. SATARK checks messages, links, QR codes, PDFs, images, video frames and files **in your browser**, and ships **FIRSTLIGHT**, an evidence-first incident workspace that can optionally run against your own server and your own Wazuh.
 
-SATARK runs in two modes from one Next.js app:
+<p>
+  <img src="assets/screens/home.png" alt="SATARK home" width="49%">
+  <img src="assets/screens/file-guard.png" alt="File Guard" width="49%">
+  <img src="assets/screens/url.png" alt="URL check" width="49%">
+  <img src="assets/screens/challenge.png" alt="Scam Challenge" width="49%">
+</p>
 
-| Mode | You need | You get |
+## What it does
+
+| Area | What you get | Where it runs |
 | --- | --- | --- |
-| **Browser-only** (default) | Just the web app | Every checker, cases, notes, findings, SHA-256-sealed evidence, hash-chained audit log and PDF/TXT/JSON reports. Everything stays in your browser profile; nothing is uploaded. |
-| **Self-hosted** | FastAPI backend, PostgreSQL, workers | The same, plus accounts, MFA, multi-user workspaces with row-level security, durable evidence storage, background investigations and Wazuh telemetry with approval-gated response. |
+| Link, message, QR checks | Explainable rule signals plus two small trained advisory models | Browser |
+| File Guard | Magic-byte and extension mismatch, script and macro indicators, PE/ELF/DEX/APK structure, archive listing, entropy, embedded links, SHA-256 | Browser (web) and Android |
+| PDF, image, video review | Text extraction with optional OCR, metadata, hashes, sampled frames | Browser |
+| FIRSTLIGHT | Cases, evidence with SHA-256, findings, timeline, hash-chained audit trail, sealed reports (PDF/TXT/JSON) | Browser, or hosted API |
+| Wazuh | Read-only alert ingestion from the Wazuh Indexer, with an agent allow-list | Hosted API |
+| Guarded response | Disabled by default; four-eyes approval and independent verification | Hosted API |
+| Academy | Lessons and a 100-level Scam Challenge | Browser |
 
-## What is in it
+Nothing is uploaded in browser-only mode. Trained models never produce a verdict; they are one signal among others.
 
-| Page | What it does |
-| --- | --- |
-| `/investigate` | Scores a pasted message or email with rules and two small learned models. |
-| `/url` | Splits a link into scheme, host and path and scores the host. Never opens it. |
-| `/qr` | Decodes a QR code to text before your phone acts on it. |
-| `/pdf-review` | Extracts PDF text (with OCR for scanned pages) and flags pressure language. |
-| `/image-review` | Reads image metadata and fingerprints the file. |
-| `/media-review` | Samples frames from a video for manual review. |
-| `/file-guard` | Hashes any file, compares its signature with its name, flags auto-run tricks and broken program headers. |
-| `/native-sensor` | Runs 12 detection rules over Linux auth logs. |
-| `/firstlight`, `/cases`, `/reports` | Incident workspace: evidence, timeline, findings, sealed reports. |
-| `/learn`, `/challenge`, `/classroom` | Scam-awareness lessons, a 100-level challenge and a group mode. |
+## Architecture
 
-An Android build of File Guard scans shared files offline against a bundled hash database. It is published on the Releases page as a debug-signed evaluation APK with a SHA-256 file.
+```
+web/            Next.js app: all analysis, UI, browser workspace (IndexedDB), proxy to the API
+firstlight_api.py, satark_backend.py     FastAPI service: accounts, tenants, cases, evidence, reports
+firstlight_investigation_worker.py       Durable investigation jobs
+firstlight_wazuh_worker.py, firstlight_wazuh.py   Wazuh Indexer poller
+evidence_store.py                        Filesystem or S3-compatible evidence objects
+file_guard/     Python file inspection engine (also bundled into the Android app)
+android/        Android app (Kotlin + Chaquopy) for offline file scanning
+ml/             Training scripts and model JSON; web/src/lib/models holds the same files
+integrations/   Wazuh manager/agent response helpers
+migrations/     Alembic schema
+```
 
-## Models
-
-Five small binary-token logistic-regression models (URL host, message, email, PDF, image) are trained by the scripts in `ml/`. The JSON weights in `ml/models` are byte-identical to the copies the web app loads, and Python and JavaScript inference agree to 1e-9. They are advisory hints beside the rules, never verdicts. Each model file contains its own held-out metrics. The image model was evaluated on only 30 examples and should be treated as a weak signal. Data sources are listed in `NOTICE.md`.
+Stack: TypeScript/Next.js, Python 3.13/FastAPI/SQLAlchemy, PostgreSQL or SQLite, optional S3, Kotlin/Gradle, Wazuh 4.14.x, optional local Ollama (advisory only).
 
 ## Run it
 
-```bash
-cd web
-npm install
-npm run dev          # http://localhost:3000, browser-only mode
+**Web only (browser-only mode, no backend):**
+
+```
+cd web && npm ci && npm run dev      # http://localhost:3000
 ```
 
-Self-hosted stack (needs Docker):
+**Full stack (API, worker, database):**
 
-```bash
-cp .env.example .env     # fill in every secret
+```
+cp .env.example .env                 # fill in real secrets; never commit .env
 docker compose -f docker-compose.local.yml up --build
 ```
 
-Optional local AI notes: `scripts/setup-ollama.sh` (or `.ps1`) installs Ollama and a small model. A browser or server hosted on Vercel cannot reach an Ollama running on your own machine, so the assistant is only available when the web app runs next to it. Without Ollama, the deterministic rules and learned models still work.
+or without Docker:
 
-Production uses `docker-compose.production.yml` (PostgreSQL with separate runtime and backup roles, Caddy for TLS, restic backups). Live Wazuh response is off by default and needs an explicitly configured private Wazuh Manager.
-
-## Test it
-
-```bash
-cd web && npm run typecheck && npm test && npm run build && npm run test:browser
-python -m pip install -r requirements.txt -r firstlight-api-requirements.txt pytest
-python -m pytest tests
+```
+pip install -r firstlight-api-requirements.txt
+uvicorn firstlight_api:app --port 8788
+SATARK_API_INTERNAL_URL=http://localhost:8788 npm --prefix web run dev
 ```
 
-## Layout
+Use `localhost`, not `127.0.0.1`, in the browser; the API checks the request origin.
 
-| Path | Contents |
+**Android debug build:** `gradle -p android :app:assembleDebug` (needs the Android SDK and JDK 17). CI builds the app and runs it on an emulator.
+
+## Configuration
+
+Everything is environment variables; `.env.example` and `deploy/production.env.example` list them with comments. The ones that matter:
+
+- `SATARK_DATABASE_URL` — SQLite by default, PostgreSQL for production.
+- `SATARK_EVIDENCE_BACKEND` = `filesystem` or `s3`, with `SATARK_S3_BUCKET`, `SATARK_S3_ENDPOINT_URL`, `SATARK_S3_SSE` (S3 needs `requirements-s3.txt`).
+- `SATARK_SMTP_*` — password reset, invitations and e-mail verification.
+- `SATARK_REQUIRE_MFA`, `SATARK_MFA_ENCRYPTION_KEY` — TOTP MFA.
+- `FIRSTLIGHT_WAZUH_INDEXER_URL` / `_USERNAME` / `_PASSWORD` / `_ALLOWED_AGENT_IDS` — telemetry. Use a read-only Indexer user.
+- `SATARK_ENABLE_LIVE_RESPONSE` and `FIRSTLIGHT_WAZUH_MANAGER_*` — live response, off by default, private Wazuh lab only.
+
+## Tests
+
+```
+python -m pytest tests                       # Python
+cd web && npm test                           # unit and contract tests
+cd web && npm run test:browser               # Playwright + axe at three viewports (needs Chromium)
+cd web && npm run typecheck && npm run build
+```
+
+Local protocol checks (these use stand-ins, see the table below):
+
+```
+pip install "moto[server]" aiosmtpd boto3
+python scripts/check_s3_smtp_local.py
+python scripts/check_wazuh_standin.py
+```
+
+## Models
+
+Small binary-token logistic regressions, JSON weights, identical in `ml/models` and `web/src/lib/models`, scored by Python and JavaScript within 1e-9 (enforced by tests). Held-out metrics from the model files themselves:
+
+| Model | ROC-AUC | Recall at "high" | False-positive rate at "high" | Training data |
+| --- | --- | --- | --- | --- |
+| URL host | 0.949 | 0.78 | 0.9% | Phishing.Database (MIT) vs. popular domains |
+| SMS / short message | 0.994 | 0.82 | 0.1% | SMS Spam Collection + short phishing e-mails |
+| E-mail | 0.998 | 0.97 | 0.9% | Enron + Nazario + phishing corpora |
+| PDF structure | 0.995 | 0.96 | 3.3% | CIC-Evasive-PDFMal2022 |
+| Image (experimental) | 0.866 | 0.45 | 5.3% | 300 AI-vs-real images |
+
+Additional check: 6,000 Enron-Spam messages that were not used in training scored ROC-AUC 0.9975 with the shipped message/e-mail model. Enron is 2005 bulk spam, so this shows cross-corpus generalisation, not coverage of current campaigns. Details and retraining steps: [`ml/README.md`](ml/README.md).
+
+## Security design
+
+- Browser-only mode keeps files, cases and reports in the browser; the Content-Security-Policy, origin checks and rate limits are covered by tests.
+- Hosted mode: Argon2 password hashing, optional TOTP MFA, per-tenant row scoping, role checks on every route (see `tests/test_authorization_matrix.py`), request size limits, and tests for upload and cross-tenant access.
+- Evidence is stored with a SHA-256 digest and re-checked on read. Audit events are hash-chained. This detects accidental or casual modification; it is **not** tamper-proof, because anyone who controls the database and the evidence store can rewrite both.
+- Wazuh access is read-only with an explicit agent allow-list. Live response is off by default and needs a private Wazuh Manager, fixed actions, distinct approver and executor identities and a separate verification step. No model can trigger an action.
+- Report vulnerabilities as described in [`SECURITY.md`](SECURITY.md).
+
+## What has and has not been verified
+
+| Item | Status |
 | --- | --- |
-| `web/` | Next.js app and the in-browser engines (`src/lib`) |
-| `firstlight_*.py`, `satark_backend.py`, `evidence_store.py` | FastAPI service, investigation engine, workers |
-| `file_guard/` | Python reference implementation of File Guard (the web engine mirrors it) |
-| `ml/` | Model training scripts, data and weights |
-| `android/` | Offline File Guard app |
-| `integrations/` | Wazuh agent and manager response helpers |
-| `migrations/`, `deploy/` | Alembic migrations, database roles, TLS edge |
-| `scripts/` | Backups, acceptance drills, dataset import |
+| Web app, FIRSTLIGHT engine, models, File Guard | Tested in CI and locally |
+| Hosted API and worker on PostgreSQL 16 | Tested (migrations, tenant isolation, full browser journey) |
+| S3 evidence store | Protocol-tested against moto (a local S3 server). Not tested against AWS |
+| SMTP mail | Protocol-tested against a local SMTP server (STARTTLS and implicit TLS). Not tested against a hosted provider |
+| Wazuh Indexer connector | Protocol-tested against a stand-in written for this repo (`scripts/wazuh_indexer_standin.py`). **Not tested against real Wazuh** |
+| Live response | Unit-tested only; never run against a real Wazuh Manager |
+| Android app | Built and run on an emulator in GitHub CI. Not tested on a physical phone |
+| Docker Compose stack | Compose files validated in CI; the full stack was not started in this repository's development sandbox |
 
-## Limits
+## Known limitations
 
-SATARK gives triage guidance, not verdicts or forensic certification. A clean result means nothing known matched, never that content is safe. The browser-only mode keeps data in one browser, so use Export on the Cases page for backups.
+- The models are weak signals trained on public corpora, mostly English. The image model is experimental and misses more than half of the AI images in its test set.
+- File Guard is static inspection: no sandbox execution and no cloud reputation lookups.
+- Browser-only data is lost if site data is cleared; use the backup export.
+- Reputation feeds (VirusTotal and similar) are deliberately not included.
 
-Licensed under AGPL-3.0. See `LICENSE` and `NOTICE.md`.
+## Contributing
+
+Open an issue or pull request. Run the Python and web tests above first and keep new copy honest: no placeholder text, no claims the code does not back.
+
+## Licence
+
+AGPL-3.0, see [`LICENSE`](LICENSE). Third-party notices and dataset licences are in [`NOTICE.md`](NOTICE.md).
