@@ -590,6 +590,72 @@ def _rebase_evidence_paths(database_url: str, source_root: Path | None, target_r
         engine.dispose()
 
 
+def _harden_restored_postgres_runtime_access(database_url: str) -> None:
+    """Re-establish runtime grants and a non-bypass SECURITY DEFINER owner after pg_restore.
+
+    pg_restore --no-owner creates restored objects as the backup connection role.
+    The API must still use its separate DML-only identity, and the tenant lookup
+    function must never execute as the BYPASSRLS backup role.
+    """
+    engine = create_engine(database_url, pool_pre_ping=True)
+    try:
+        if engine.dialect.name != "postgresql":
+            return
+        with engine.begin() as connection:
+            roles = {
+                row[0]: {"login": bool(row[1]), "superuser": bool(row[2]), "bypassrls": bool(row[3])}
+                for row in connection.execute(text("""
+                    SELECT rolname, rolcanlogin, rolsuper, rolbypassrls
+                    FROM pg_roles
+                    WHERE rolname IN ('satark_runtime', 'satark_rls_definer')
+                """)).all()
+            }
+            runtime = roles.get("satark_runtime")
+            definer = roles.get("satark_rls_definer")
+            if runtime is None or runtime["superuser"] or runtime["bypassrls"] or not runtime["login"]:
+                raise RuntimeError("Restored database is missing a safe satark_runtime login role.")
+            if definer is None or definer["login"] or definer["superuser"] or definer["bypassrls"]:
+                raise RuntimeError("Restored database is missing the safe NOLOGIN satark_rls_definer role.")
+
+            connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_runtime"))
+            connection.execute(text("REVOKE CREATE ON DATABASE " +
+                engine.dialect.identifier_preparer.quote(connection.execute(text("SELECT current_database()")).scalar_one()) +
+                " FROM satark_runtime"))
+            connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_runtime"))
+            connection.execute(text(
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO satark_runtime"
+            ))
+            connection.execute(text(
+                "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO satark_runtime"
+            ))
+            connection.execute(text("GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO satark_runtime"))
+
+            membership_table = connection.execute(text(
+                "SELECT to_regclass('public.satark_memberships')"
+            )).scalar_one_or_none()
+            tenant_access_function = connection.execute(text(
+                "SELECT to_regprocedure('public.satark_has_tenant_access(character varying)')"
+            )).scalar_one_or_none()
+            if tenant_access_function is not None:
+                if membership_table is None:
+                    raise RuntimeError("Restored tenant access function has no membership table.")
+                connection.execute(text(
+                    "GRANT SELECT ON TABLE public.satark_memberships TO satark_rls_definer"
+                ))
+                connection.execute(text(
+                    "ALTER FUNCTION public.satark_has_tenant_access(character varying) OWNER TO satark_rls_definer"
+                ))
+                owner = connection.execute(text("""
+                    SELECT pg_get_userbyid(proowner)
+                    FROM pg_proc
+                    WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
+                """)).scalar_one()
+                if owner != "satark_rls_definer":
+                    raise RuntimeError("Restored tenant access function has an unsafe owner.")
+    finally:
+        engine.dispose()
+
+
 def restore_backup(
     archive_path: Path,
     target_database_url: str,
@@ -680,9 +746,11 @@ def restore_backup(
     manifest["evidence_objects_rebased"] = _rebase_evidence_paths(
         target_database_url, source_root, target_evidence_dir
     )
-    # Rebase while the restore credential still owns the restored tables and
-    # retains BYPASSRLS. Only then transfer ownership to the unprivileged runtime
-    # role; SET ROLE runtime here would re-enable forced RLS and block the repair.
+    if manifest["database_engine"] == "postgresql":
+        _harden_restored_postgres_runtime_access(target_database_url)
+    # Rebase and restore runtime grants while the restore credential still owns
+    # the restored objects and retains BYPASSRLS. The API role receives DML only;
+    # the SECURITY DEFINER function is transferred to its dedicated NOLOGIN owner.
     restore_role = os.getenv("SATARK_RESTORE_ROLE", "").strip()
     if manifest["database_engine"] == "postgresql" and restore_role:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", restore_role):
