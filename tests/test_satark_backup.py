@@ -116,6 +116,10 @@ class SatarkBackupTests(unittest.TestCase):
             with closing(sqlite3.connect(restored_ledger)) as connection, connection:
                 row = connection.execute("SELECT event_type FROM audit_events WHERE sequence=1").fetchone()
             self.assertEqual(row[0], "approval.requested")
+            self.assertFalse(restored_ledger.with_name(restored_ledger.name + ".satark-restore.tmp").exists())
+            if os.name != "nt":
+                import stat
+                self.assertEqual(stat.S_IMODE(restored_ledger.stat().st_mode), 0o600)
 
     def test_backup_checksum_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
