@@ -922,6 +922,22 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             503,
             "PostgreSQL runtime credentials must not have CREATE privileges on the database or public schema.",
         )
+    owns_rls_tables = connection.execute(text("""
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_class AS relation
+            JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+            WHERE namespace.nspname = 'public'
+              AND relation.relkind IN ('r', 'p')
+              AND relation.relrowsecurity
+              AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        )
+    """)).one()
+    if bool(owns_rls_tables[0]):
+        raise HTTPException(
+            503,
+            "PostgreSQL runtime credentials must not own tenant-isolated tables.",
+        )
 
 
 @router.get("/health")
