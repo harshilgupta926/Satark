@@ -13,6 +13,7 @@ import argparse
 from contextlib import closing
 from contextlib import contextmanager
 import hashlib
+import io
 import hmac
 import json
 import os
@@ -149,7 +150,9 @@ def _copy_database(database_url: str, destination: Path) -> str:
     raise ValueError("Only SQLite and PostgreSQL SATARK databases are supported.")
 
 
-def _archive_evidence(evidence_dir: Path, destination: Path) -> None:
+def _archive_evidence(
+    evidence_dir: Path, destination: Path, s3_objects: list[dict[str, Any]] | None = None
+) -> None:
     raw_root = evidence_dir.expanduser()
     if raw_root.is_symlink():
         raise ValueError("Evidence directory must not be a symbolic link.")
@@ -159,11 +162,26 @@ def _archive_evidence(evidence_dir: Path, destination: Path) -> None:
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Evidence directory must be a real directory.")
     with tarfile.open(destination, "w:gz") as archive:
+        archived_names: set[str] = set()
         for item in sorted(root.rglob("*")):
             if item.is_symlink():
                 raise ValueError(f"Evidence backup refuses symbolic links: {item.relative_to(root)}")
             if item.is_file():
-                archive.add(item, arcname=item.relative_to(root).as_posix(), recursive=False)
+                name = item.relative_to(root).as_posix()
+                if name.startswith("_satark_s3_export/"):
+                    raise ValueError("Filesystem evidence collides with the reserved S3 export namespace.")
+                archive.add(item, arcname=name, recursive=False)
+                archived_names.add(name)
+        for item in s3_objects or []:
+            name = item["archive_path"]
+            if name in archived_names or not _safe_member_name(name):
+                raise ValueError("S3 evidence export path is unsafe or duplicated.")
+            raw = item["raw"]
+            info = tarfile.TarInfo(name)
+            info.size = len(raw)
+            info.mode = 0o600
+            archive.addfile(info, io.BytesIO(raw))
+            archived_names.add(name)
 
 
 def _copy_response_ledger(source_path: Path, destination: Path) -> bool:
@@ -186,12 +204,12 @@ def _copy_response_ledger(source_path: Path, destination: Path) -> bool:
     return True
 
 
-def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> int:
-    """Verify every database-referenced filesystem object before archiving.
+def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> list[dict[str, Any]]:
+    """Verify and export every database-referenced filesystem or S3 object.
 
-    S3 keys are deliberately rejected until the backup format can export and
-    restore the remote objects. Creating a database-only backup for S3 evidence
-    would be a silent data-loss hazard.
+    S3 evidence is copied into the encrypted backup archive under a canonical,
+    tenant-scoped export path. Restore rebases those objects to the destination
+    filesystem, so recovery does not require access to the original bucket.
     """
     raw_root = evidence_dir.expanduser()
     if raw_root.is_symlink():
@@ -201,23 +219,57 @@ def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> int:
     try:
         with engine.connect() as connection:
             if "satark_evidence" not in inspect(connection).get_table_names():
-                return 0
+                return []
             columns = {column["name"] for column in inspect(connection).get_columns("satark_evidence")}
-            if "object_key" not in columns:
-                raise ValueError("Evidence table is missing its object_key column.")
+            required = {"id", "object_key"}
+            if not required.issubset(columns):
+                raise ValueError("Evidence table is missing required id/object_key columns.")
             has_digest = "source_sha256" in columns
-            selected = "object_key, source_sha256" if has_digest else "object_key"
-            rows = connection.execute(text(f"SELECT {selected} FROM satark_evidence")).all()
-        verified = 0
+            has_tenant = "tenant_id" in columns
+            has_case = "case_id" in columns
+            selected = ["id", "object_key"]
+            if has_tenant:
+                selected.append("tenant_id")
+            if has_case:
+                selected.append("case_id")
+            if has_digest:
+                selected.append("source_sha256")
+            rows = connection.execute(text(
+                "SELECT " + ", ".join(selected) + " FROM satark_evidence"
+            )).mappings().all()
+        inventory: list[dict[str, Any]] = []
         for row in rows:
-            object_key = row[0]
-            if isinstance(object_key, str) and object_key.startswith("s3://"):
-                raise RuntimeError(
-                    "S3-backed evidence is not yet exportable by this backup utility; "
-                    "refusing to create an incomplete backup."
-                )
+            evidence_id = row["id"]
+            object_key = row["object_key"]
+            tenant_id = row.get("tenant_id")
+            case_id = row.get("case_id")
+            expected = row.get("source_sha256")
             if not isinstance(object_key, str) or not object_key:
                 raise ValueError("An evidence row has an invalid object key.")
+            if object_key.startswith("s3://"):
+                if not (has_tenant and has_case and has_digest):
+                    raise ValueError("S3 evidence backup requires tenant_id, case_id and source_sha256 metadata.")
+                import re as _re
+                canonical_uuid = r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                if not all(isinstance(value, str) and _re.fullmatch(canonical_uuid, value, _re.IGNORECASE)
+                           for value in (evidence_id, tenant_id, case_id)):
+                    raise ValueError("S3 evidence metadata contains a non-canonical identifier.")
+                if not isinstance(expected, str) or not _re.fullmatch(r"[0-9a-f]{64}", expected):
+                    raise ValueError("S3 evidence has an invalid SHA-256 digest.")
+                try:
+                    from evidence_store import get_object
+                    raw = get_object(object_key)
+                except Exception as exc:
+                    raise RuntimeError("Unable to export an S3 evidence object; backup aborted.") from exc
+                if not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), expected):
+                    raise ValueError("An S3 evidence object failed SHA-256 verification.")
+                inventory.append({
+                    "id": evidence_id, "tenant_id": tenant_id, "case_id": case_id,
+                    "object_key": object_key, "backend": "s3",
+                    "archive_path": f"_satark_s3_export/{tenant_id}/{case_id}/{evidence_id}",
+                    "sha256": expected, "size_bytes": len(raw), "raw": raw,
+                })
+                continue
             candidate = Path(object_key).expanduser()
             if not candidate.is_absolute() or candidate.is_symlink():
                 raise ValueError("An evidence object key is not a safe absolute filesystem path.")
@@ -228,14 +280,17 @@ def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> int:
                 raise ValueError("A referenced evidence object is missing or outside the configured evidence root.") from exc
             if not resolved.is_file():
                 raise ValueError("A referenced evidence object is not a regular file.")
-            if has_digest:
-                expected = row[1]
+            actual = sha256_file(resolved)
+            if expected is not None:
                 if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
                     raise ValueError("A referenced evidence object has an invalid SHA-256 digest.")
-                if not hmac.compare_digest(sha256_file(resolved), expected):
+                if not hmac.compare_digest(actual, expected):
                     raise ValueError("A referenced evidence object failed SHA-256 verification.")
-            verified += 1
-        return verified
+            inventory.append({
+                "id": evidence_id, "object_key": object_key, "backend": "filesystem",
+                "sha256": actual, "size_bytes": resolved.stat().st_size,
+            })
+        return inventory
     finally:
         engine.dispose()
 
@@ -256,9 +311,11 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
         database_file.rename(work / database_name)
         # The operator runbook requires writers to be quiesced during backup.
         # Validate the complete database-to-object mapping before archiving.
-        evidence_objects_verified = _validate_evidence_inventory(database_url, evidence_dir)
+        evidence_inventory = _validate_evidence_inventory(database_url, evidence_dir)
+        evidence_objects_verified = len(evidence_inventory)
+        s3_objects = [item for item in evidence_inventory if item["backend"] == "s3"]
         evidence_file = work / "evidence.tar.gz"
-        _archive_evidence(evidence_dir, evidence_file)
+        _archive_evidence(evidence_dir, evidence_file, s3_objects)
         ledger_source = response_ledger_path or (Path(os.environ["FIRSTLIGHT_RESPONSE_DB"]) if os.getenv("FIRSTLIGHT_RESPONSE_DB") else None)
         ledger_name = "firstlight-response.sqlite3"
         include_ledger = bool(ledger_source and _copy_response_ledger(ledger_source, work / ledger_name))
@@ -273,8 +330,17 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
             "created_at": datetime.now(timezone.utc).isoformat(),
             "database_engine": database_kind,
             "evidence_root": str(evidence_root),
-            "evidence_backend": "filesystem",
+            "evidence_backend": (
+                "mixed" if any(item["backend"] == "s3" for item in evidence_inventory)
+                and any(item["backend"] == "filesystem" for item in evidence_inventory)
+                else "s3" if any(item["backend"] == "s3" for item in evidence_inventory)
+                else "filesystem"
+            ),
             "evidence_objects_verified": evidence_objects_verified,
+            "evidence_inventory": [
+                {key: item[key] for key in ("id", "tenant_id", "case_id", "backend", "archive_path", "sha256", "size_bytes") if key in item}
+                for item in evidence_inventory
+            ],
             "files": files,
             "restore_note": "Restore only into an empty target database and evidence directory.",
         }
@@ -387,6 +453,8 @@ def _infer_evidence_root(database_url: str) -> Path | None:
             )).all()
         roots: set[Path] = set()
         for tenant_id, case_id, object_key in rows:
+            if isinstance(object_key, str) and object_key.startswith("s3://"):
+                continue
             path = Path(object_key)
             if not path.is_absolute():
                 raise ValueError("Backup contains a non-absolute evidence object key.")
@@ -408,34 +476,48 @@ def _infer_evidence_root(database_url: str) -> Path | None:
 
 
 def _rebase_evidence_paths(database_url: str, source_root: Path | None, target_root: Path) -> int:
-    """Rewrite absolute evidence keys after restoring the archive to a new root."""
+    """Rewrite filesystem keys and exported S3 objects after restore."""
     if source_root is None:
         source_root = _infer_evidence_root(database_url)
-    if source_root is None:
-        return 0
-    source_root = source_root.resolve()
     target_root = target_root.resolve()
     engine = create_engine(database_url, pool_pre_ping=True)
     try:
         with engine.begin() as connection:
             if "satark_evidence" not in inspect(connection).get_table_names():
                 return 0
+            columns = {column["name"] for column in inspect(connection).get_columns("satark_evidence")}
+            selected = ["id", "object_key"]
+            if "tenant_id" in columns:
+                selected.append("tenant_id")
+            if "case_id" in columns:
+                selected.append("case_id")
             rows = connection.execute(text(
-                "SELECT id, object_key FROM satark_evidence"
-            )).all()
-            for evidence_id, object_key in rows:
-                original = Path(object_key)
-                try:
-                    relative = original.relative_to(source_root)
-                except ValueError as exc:
-                    raise ValueError("An evidence object key is outside the backup evidence root.") from exc
-                rebased = (target_root / relative).resolve()
+                "SELECT " + ", ".join(selected) + " FROM satark_evidence"
+            )).mappings().all()
+            updated = 0
+            for row in rows:
+                object_key = row["object_key"]
+                if isinstance(object_key, str) and object_key.startswith("s3://"):
+                    tenant_id, case_id = row.get("tenant_id"), row.get("case_id")
+                    if not tenant_id or not case_id:
+                        raise ValueError("Cannot restore S3 evidence without tenant and case identifiers.")
+                    rebased = (target_root / "_satark_s3_export" / tenant_id / case_id / row["id"]).resolve()
+                else:
+                    if source_root is None:
+                        raise ValueError("Cannot infer the source evidence root for filesystem evidence.")
+                    original = Path(object_key)
+                    try:
+                        relative = original.relative_to(source_root.resolve())
+                    except ValueError as exc:
+                        raise ValueError("An evidence object key is outside the backup evidence root.") from exc
+                    rebased = (target_root / relative).resolve()
                 if target_root not in rebased.parents or not rebased.is_file():
                     raise ValueError("A restored evidence object is missing or escapes its target root.")
                 connection.execute(text(
                     "UPDATE satark_evidence SET object_key = :object_key WHERE id = :evidence_id"
-                ), {"object_key": str(rebased), "evidence_id": evidence_id})
-            return len(rows)
+                ), {"object_key": str(rebased), "evidence_id": row["id"]})
+                updated += 1
+            return updated
     finally:
         engine.dispose()
 
