@@ -25,7 +25,8 @@ import evidence_store
 
 from firstlight_wazuh import MAX_PAGE_SIZE, WazuhConnectorError, WazuhIndexerClient, WazuhIndexerConfig
 from satark_backend import (
-    Case, Evidence, IngestionCheckpoint, Membership, SessionLocal, Tenant, audit, set_rls_user_context, utcnow,
+    Case, Evidence, IngestionCheckpoint, Membership, SessionLocal, Tenant, audit,
+    _restrict_evidence_permissions, set_rls_user_context, utcnow,
 )
 
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
@@ -224,7 +225,7 @@ class WazuhSatarkWorker:
 
         relative = f"{self.tenant_id}/{self.case_id}/wazuh/{digest}.json"
         self.evidence_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(self.evidence_dir, 0o700)
+        _restrict_evidence_permissions(self.evidence_dir, directory=True)
         destination = (self.evidence_dir / relative).resolve()
         if self.evidence_dir not in destination.parents:
             raise WorkerConfigurationError("Evidence object path escaped the private storage root")
@@ -235,7 +236,7 @@ class WazuhSatarkWorker:
             if current.is_symlink():
                 raise WorkerConfigurationError("Evidence storage path contains a symbolic link")
             current.mkdir(mode=0o700, exist_ok=True)
-            os.chmod(current, 0o700)
+            _restrict_evidence_permissions(current, directory=True)
         if destination.is_symlink():
             raise WorkerConfigurationError("Evidence object must not be a symbolic link")
         if destination.exists():
@@ -244,7 +245,7 @@ class WazuhSatarkWorker:
             existing = destination.read_bytes()
             if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
                 raise WorkerConfigurationError("Existing Wazuh source snapshot failed integrity verification")
-            os.chmod(destination, 0o600)
+            _restrict_evidence_permissions(destination, directory=False)
             return relative, len(existing), False
         temporary = destination.with_name(destination.name + "." + uuid.uuid4().hex + ".part")
         descriptor = None
@@ -257,7 +258,7 @@ class WazuhSatarkWorker:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, destination)
-            os.chmod(destination, 0o600)
+            _restrict_evidence_permissions(destination, directory=False)
             if os.name != "nt":
                 directory_fd = os.open(str(destination.parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
                 try:
