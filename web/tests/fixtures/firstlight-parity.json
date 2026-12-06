@@ -4903,8 +4903,7 @@
       "rule_version": "1.1.0",
       "severity": "info",
       "state": "unverified",
-      "title": "No rule matched — analyst review required",
-      "attack_context": []
+      "title": "No rule matched — analyst review required"
      }
     ],
     "gaps": [
@@ -5528,8 +5527,7 @@
       "rule_version": "1.1.0",
       "severity": "info",
       "state": "unverified",
-      "title": "No rule matched — analyst review required",
-      "attack_context": []
+      "title": "No rule matched — analyst review required"
      }
     ],
     "gaps": [
@@ -5753,8 +5751,7 @@
       "rule_version": "1.1.0",
       "severity": "info",
       "state": "unverified",
-      "title": "No rule matched — analyst review required",
-      "attack_context": []
+      "title": "No rule matched — analyst review required"
      }
     ],
     "gaps": [
