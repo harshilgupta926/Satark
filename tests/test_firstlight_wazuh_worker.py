@@ -176,6 +176,26 @@ def test_worker_advances_checkpoint_after_empty_window(database):
     db.close()
 
 
+def test_checkpoint_cursor_never_regresses_after_out_of_order_worker_completion(database):
+    worker = seed_worker(FakeWazuh([]))
+    newer = datetime(2026, 11, 9, 12, 0, tzinfo=timezone.utc)
+    older = datetime(2026, 11, 9, 11, 0, tzinfo=timezone.utc)
+    worker._save_checkpoint(newer, 10, status="ok")
+    worker._save_checkpoint(older, 0, status="error", error="network_timeout_or_unavailable")
+
+    db = backend.SessionLocal()
+    try:
+        checkpoint = db.scalar(select(backend.IngestionCheckpoint))
+        cursor = checkpoint.last_event_timestamp
+        if cursor.tzinfo is None:
+            cursor = cursor.replace(tzinfo=timezone.utc)
+        assert cursor == newer
+        assert checkpoint.last_status == "error"
+        assert checkpoint.last_error == "network_timeout_or_unavailable"
+    finally:
+        db.close()
+
+
 def test_worker_does_not_advance_checkpoint_when_wazuh_page_fails(database):
     class BrokenWazuh(FakeWazuh):
         def fetch_alerts(self, **kwargs):
