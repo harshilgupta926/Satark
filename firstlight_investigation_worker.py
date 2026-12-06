@@ -8,11 +8,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import time
 from datetime import timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 
 from firstlight_engine import investigate_case, sha256_record
 from firstlight_agents import run_independent_agents
@@ -43,7 +44,9 @@ class InvestigationJobWorker:
             now = utcnow()
             query = (select(InvestigationJob)
                 .where(or_(InvestigationJob.status == "queued",
-                    (InvestigationJob.status == "running") & (InvestigationJob.lease_until < now)))
+                    (InvestigationJob.status == "running") & (
+                        InvestigationJob.lease_until.is_(None) | (InvestigationJob.lease_until < now)
+                    )))
                 .order_by(InvestigationJob.created_at.asc())
                 .limit(1)
                 .with_for_update(skip_locked=True))
@@ -61,19 +64,56 @@ class InvestigationJobWorker:
             job.lease_until = now + timedelta(seconds=self.lease_seconds)
             job.updated_at = now
             db.commit()
-            return job.id
+            return job.id, job.attempts
         finally:
             db.close()
 
+    def _heartbeat(self, job_id: str, attempt: int, stop: threading.Event, lost: threading.Event) -> None:
+        interval = max(1.0, self.lease_seconds / 3)
+        while not stop.wait(interval):
+            db = SessionLocal()
+            try:
+                set_rls_worker_context(db)
+                now = utcnow()
+                result = db.execute(update(InvestigationJob).where(
+                    InvestigationJob.id == job_id,
+                    InvestigationJob.status == "running",
+                    InvestigationJob.attempts == attempt,
+                    InvestigationJob.lease_until >= now,
+                ).values(lease_until=now + timedelta(seconds=self.lease_seconds), updated_at=now))
+                db.commit()
+                if result.rowcount != 1:
+                    lost.set()
+                    return
+            except Exception:
+                db.rollback()
+                # Fail closed: a worker that cannot prove its lease is current
+                # must not publish a report or overwrite a newer attempt.
+                lost.set()
+                return
+            finally:
+                db.close()
+
     def run_once(self):
-        job_id = self.claim()
-        if not job_id:
+        claimed = self.claim()
+        if not claimed:
             return {"status": "idle"}
+        job_id, attempt = claimed
+        stop_heartbeat = threading.Event()
+        lease_lost = threading.Event()
+        heartbeat = threading.Thread(
+            target=self._heartbeat,
+            args=(job_id, attempt, stop_heartbeat, lease_lost),
+            name=f"firstlight-lease-{job_id[:8]}",
+            daemon=True,
+        )
+        heartbeat.start()
         db = SessionLocal()
         set_rls_worker_context(db)
         try:
             job = db.get(InvestigationJob, job_id)
-            if not job or job.status != "running":
+            if (not job or job.status != "running" or job.attempts != attempt
+                    or lease_lost.is_set()):
                 return {"status": "lost_lease", "job_id": job_id}
             set_rls_user_context(db, job.requested_by)
             case = db.scalar(select(Case).where(Case.id == job.case_id, Case.tenant_id == job.tenant_id))
@@ -193,6 +233,19 @@ class InvestigationJobWorker:
                     ))
             db.add(report)
             db.flush()
+            # Fence stale workers immediately before publishing results. A
+            # reclaimed job has a newer attempt number and cannot be overwritten.
+            if lease_lost.is_set():
+                raise ValueError("lease_lost")
+            current_job = db.scalar(select(InvestigationJob).where(
+                InvestigationJob.id == job_id
+            ).with_for_update())
+            if (not current_job or current_job.status != "running"
+                    or current_job.attempts != attempt
+                    or current_job.lease_until is None
+                    or current_job.lease_until < utcnow()):
+                return {"status": "lost_lease", "job_id": job_id}
+            job = current_job
             job.status = "succeeded"
             job.result = payload
             job.result_sha256 = digest
@@ -205,19 +258,27 @@ class InvestigationJobWorker:
             return {"status": "succeeded", "job_id": job.id, "result_sha256": digest}
         except Exception as exc:
             db.rollback()
+            if lease_lost.is_set() or str(exc) == "lease_lost":
+                return {"status": "lost_lease", "job_id": job_id}
             code = str(exc) if str(exc) in {
                 "case_not_found", "evidence_limit_exceeded", "evidence_object_missing",
                 "evidence_object_too_large", "case_evidence_bytes_exceeded", "result_too_large",
             } else "investigation_failed"
-            job = db.get(InvestigationJob, job_id)
-            if job:
+            job = db.scalar(select(InvestigationJob).where(
+                InvestigationJob.id == job_id
+            ).with_for_update())
+            if (job and job.status == "running" and job.attempts == attempt
+                    and job.lease_until is not None and job.lease_until >= utcnow()):
                 job.error_code = code
                 job.status = "queued" if job.attempts < job.max_attempts else "failed"
                 job.lease_until = None
                 job.updated_at = utcnow()
                 db.commit()
-            return {"status": "failed", "job_id": job_id, "error_code": code}
+                return {"status": "failed", "job_id": job_id, "error_code": code}
+            return {"status": "lost_lease", "job_id": job_id}
         finally:
+            stop_heartbeat.set()
+            heartbeat.join(timeout=max(2.0, self.lease_seconds / 3 + 1))
             db.close()
 
 
