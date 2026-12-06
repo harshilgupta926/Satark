@@ -912,6 +912,16 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             503,
             "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
         )
+    create_privileges = connection.execute(text("""
+        SELECT
+            has_schema_privilege(current_user, 'public', 'CREATE'),
+            has_database_privilege(current_user, current_database(), 'CREATE')
+    """)).one()
+    if bool(create_privileges[0]) or bool(create_privileges[1]):
+        raise HTTPException(
+            503,
+            "PostgreSQL runtime credentials must not have CREATE privileges on the database or public schema.",
+        )
 
 
 @router.get("/health")
