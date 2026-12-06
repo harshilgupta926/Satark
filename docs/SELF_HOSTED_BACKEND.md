@@ -10,7 +10,7 @@ The application backend is owned by SATARK. It does not require Supabase Auth, P
 - **SQLAlchemy 2.x** maps users, opaque sessions, workspaces, memberships, cases, notes, evidence, findings, reports, case tasks, approvals, audit events, and durable investigation jobs.
 - **Argon2id** hashes passwords; session tokens are random opaque values and only their SHA-256 digests are stored. Near-expiry cookie sessions rotate atomically and previous tokens are revoked.
 - **Alembic** applies versioned schema migrations.
-- **Private filesystem storage** stores evidence bytes outside the web root. The API verifies each download against the recorded SHA-256.
+- **Private evidence storage** supports a filesystem volume or an S3-compatible object store. The API verifies each download against the recorded SHA-256; evidence metadata stays in PostgreSQL.
 - **FIRSTLIGHT worker** claims jobs from the same database, enforces bounded evidence/result sizes, persists findings and reports, and records completion in the audit chain.
 - **Next.js** proxies same-origin `/api/*` requests to the private FastAPI service. Database credentials are never exposed to the browser.
 
@@ -27,13 +27,17 @@ Open `http://localhost:3000`. The default local Compose stack uses SQLite and a 
 
 ## Multi-instance deployment
 
-Set `SATARK_DATABASE_URL` to a PostgreSQL connection string using the SQLAlchemy psycopg driver, for example:
+Set `SATARK_DATABASE_URL` to the PostgreSQL connection string for the `satark_runtime` role. It is DML-only and must not own schema objects, have `CREATE` on the database/schema, be a superuser, or have `BYPASSRLS`.
+
+Set `SATARK_MIGRATION_DATABASE_URL` to a separate privileged PostgreSQL administrator connection. The startup script uses it to harden role privileges and apply Alembic migrations, then unsets it before launching the API process. Set `SATARK_BACKUP_DATABASE_URL` to the separate `satark_backup` role, which has `BYPASSRLS` only for backup/restore. Never reuse the migration or backup URL as the runtime URL.
 
 ~~~text
-postgresql+psycopg://satark:REDACTED@db.internal:5432/satark
+SATARK_DATABASE_URL=postgresql+psycopg://satark_runtime:REDACTED@db.internal:5432/satark
+SATARK_MIGRATION_DATABASE_URL=postgresql+psycopg://satark_admin:REDACTED@db.internal:5432/satark
+SATARK_BACKUP_DATABASE_URL=postgresql+psycopg://satark_backup:REDACTED@db.internal:5432/satark
 ~~~
 
-Mount a private durable evidence volume at `SATARK_EVIDENCE_DIR` and share it between the API and investigation worker. The filesystem must not be exposed by a public static route. POSIX storage is written with 0700 directories and 0600 files. On Windows, writes apply and verify a protected ACL for the service SID, SYSTEM, and Administrators; storage fails closed if `icacls` cannot establish that ACL or a broader principal remains. Set `SATARK_EVIDENCE_WINDOWS_SID` to the common service SID when the API and worker need to run under a dedicated Windows service identity. Use a managed secret store for database credentials. Configure TLS to PostgreSQL, least-privilege database roles, backups, restore drills, retention/deletion, and monitoring.
+For filesystem evidence, mount a private durable volume at `SATARK_EVIDENCE_DIR` and share it between the API and workers. For S3-compatible storage, set `SATARK_EVIDENCE_BACKEND=s3`, `SATARK_S3_BUCKET`, `SATARK_S3_PREFIX`, and any endpoint/region/encryption settings. Pass static AWS credentials through the optional gitignored `./secrets/aws.env`; prefer workload identity when available. The backup, API, investigation worker and Wazuh worker receive the same object-store configuration. The filesystem must not be exposed by a public static route. POSIX storage is written with 0700 directories and 0600 files. On Windows, writes apply and verify a protected ACL for the service SID, SYSTEM, and Administrators; storage fails closed if `icacls` cannot establish that ACL or a broader principal remains. Set `SATARK_EVIDENCE_WINDOWS_SID` to the common service SID when the API and worker need to run under a dedicated Windows service identity. Use a managed secret store for database credentials. Configure TLS to PostgreSQL, least-privilege database roles, backups, restore drills, retention/deletion, and monitoring.
 
 SQLite is intended for local development and single-host use, not horizontally scaled production. PostgreSQL is required for multiple API/worker instances because queue claims and tenant audit writes rely on row-level transaction locks. The runtime database role must not be PostgreSQL superuser or have `BYPASSRLS`; `FORCE ROW LEVEL SECURITY` does not constrain superusers. Run migrations with a controlled schema-owner role and give the runtime role only the required DML privileges. Use `/health` for process liveness and `/api/health/storage` for readiness; the latter fails closed unless the expected Alembic revision and all forced tenant RLS policies are present.
 
@@ -87,7 +91,7 @@ docker compose -f docker-compose.local.yml run --rm --no-deps \
 
 For PostgreSQL, install the matching `pg_dump` and `pg_restore` client tools and set `SATARK_DATABASE_URL` to the empty target database. The restore command does not drop existing database objects. Test restores in an isolated environment before production use.
 
-The archive is **not encrypted**. Encrypt it with an approved KMS, age, or GPG workflow before off-host transfer; restrict file permissions and retention. Do not place backup archives inside the live evidence directory. Backup/restore code is not a substitute for scheduled restore drills, PostgreSQL WAL/PITR, or tested recovery objectives.
+The archive created directly by `scripts/satark_backup.py` is not encrypted. The production `scripts/run_satark_backup.sh` wrapper uploads it to Restic, which encrypts the off-host snapshot, and removes the temporary plaintext archive on normal/error exit. Direct/manual archive use must be encrypted with an approved KMS, age, or GPG workflow before off-host transfer; restrict file permissions and retention. Do not place backup archives inside the live evidence directory. Backup/restore code is not a substitute for scheduled restore drills, PostgreSQL WAL/PITR, or tested recovery objectives.
 
 ## Current limitations
 
