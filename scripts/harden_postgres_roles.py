@@ -101,6 +101,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO satark_backup"
             ))
             connection.execute(text("GRANT satark_runtime TO satark_backup"))
+            connection.execute(text("GRANT satark_rls_definer TO satark_backup"))
             connection.execute(text(
                 f"REVOKE CREATE ON DATABASE {database_identifier} FROM satark_runtime"
             ))
