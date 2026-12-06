@@ -234,15 +234,56 @@ export default function ImageReviewPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrError, setOcrError] = useState('');
+  const [ocrResult, setOcrResult] = useState<{ text: string; band: string | null; model: string | null; urls: string[] } | null>(null);
   const previewRef = useRef('');
 
   useEffect(() => () => {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
   }, []);
 
+  async function runLocalImageOcr() {
+    if (!preview) return;
+    setOcrBusy(true);
+    setOcrError('');
+    setOcrResult(null);
+    type OcrWorker = { recognize: (src: string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
+    let worker: OcrWorker | null = null;
+    try {
+      const { createWorker } = await import('tesseract.js');
+      worker = (await createWorker('eng', 1, {
+        workerPath: '/tesseract/worker.min.js',
+        corePath: '/tesseract/core',
+        langPath: '/tesseract/lang',
+      })) as unknown as OcrWorker;
+      const { data } = await worker.recognize(preview);
+      const text = (data?.text || '').trim().slice(0, 6000);
+      let band: string | null = null;
+      let model: string | null = null;
+      if (text) {
+        const { scoreMessage } = await import('../../lib/learned-models.mjs');
+        const scored = scoreMessage(text);
+        if (scored) {
+          band = scored.band;
+          model = scored.model === 'email' ? 'satark-email-v1' : 'satark-message-v1';
+        }
+      }
+      const urls = [...new Set([...text.matchAll(/https?:\/\/[^\s<>"')]+/gi)].map(m => m[0]))].slice(0, 10);
+      setOcrResult({ text, band, model, urls });
+    } catch (cause) {
+      setOcrError(cause instanceof Error ? cause.message : 'Local screenshot OCR could not run in this browser.');
+    } finally {
+      if (worker) await worker.terminate().catch(() => {});
+      setOcrBusy(false);
+    }
+  }
+
   async function inspectFile(file?: File) {
     setError('');
     setCopied(false);
+    setOcrError('');
+    setOcrResult(null);
     setInspection(null);
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = '';
@@ -380,6 +421,20 @@ export default function ImageReviewPage() {
             <div className="notice-panel" style={{ marginTop: '12px' }}>
               <strong>Embedded QR code detected</strong>
               <p>Decoded payload: <code>{inspection.qrPayload}</code>{inspection.qrHostBand ? ` · URL host risk: ${inspection.qrHostBand.toUpperCase()}` : ''}</p>
+            </div>
+          )}
+          <div className="actions" style={{ marginTop: '14px' }}>
+            <button type="button" className="btn btn-secondary" disabled={ocrBusy || !preview} onClick={() => void runLocalImageOcr()}>
+              {ocrBusy ? 'Running local OCR…' : 'Extract screenshot text (local OCR)'}
+            </button>
+          </div>
+          {ocrError && <p className="error-message" role="alert">{ocrError}</p>}
+          {ocrResult && (
+            <div className="notice-panel" style={{ marginTop: '12px' }}>
+              <strong>Local screenshot OCR</strong>
+              {ocrResult.band && <p>Text wording advisory ({ocrResult.model}): <strong>{ocrResult.band.toUpperCase()}</strong></p>}
+              {ocrResult.urls.length > 0 && <p>Extracted URLs: {ocrResult.urls.join(', ')}</p>}
+              <pre style={{ whiteSpace: 'pre-wrap', marginTop: '8px' }}>{ocrResult.text || 'No readable English text detected.'}</pre>
             </div>
           )}
         </section>}

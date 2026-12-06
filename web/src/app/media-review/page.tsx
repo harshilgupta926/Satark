@@ -217,6 +217,7 @@ function exportSummary(review: MediaReview) {
       '  Sampled preview SHA-256: ' + frame.sha256,
       '  Mean preview luminance (0–255): ' + frame.meanLuminance,
       '  Image-model frame advisory: ' + frame.forensicBand.toUpperCase(),
+      ...(frame.qrPayload ? ['  QR payload: ' + (frame.qrUrlSummary || frame.qrPayload)] : []),
     ].join('\n')),
     '',
     'Limitations',
@@ -233,6 +234,26 @@ function exportSummary(review: MediaReview) {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = 'satark-media-review-summary.txt';
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportJson(review: MediaReview) {
+  const payload = {
+    schema_version: 1,
+    fileName: review.fileName,
+    fileSha256: review.fileSha256,
+    metadata: review.metadata,
+    sampledAt: review.sampledAt,
+    qrPayloadsFound: review.frames.filter(f => Boolean(f.qrPayload)).length,
+    elevatedFrameCount: review.frames.filter(f => f.forensicBand === 'elevated' || f.forensicBand === 'high').length,
+    frames: review.frames.map(({ preview: _preview, ...rest }) => rest),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'satark-media-review-evidence.json';
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -438,6 +459,11 @@ export default function MediaReviewPage() {
               <span className="safe-chip"><Activity size={14} /> {review.frames.length} LOCAL SAMPLES</span>
             </div>
             <div className="local-review-hash"><span><Fingerprint size={15} /> Original file SHA-256</span><code>{review.fileSha256}</code></div>
+            <div className="local-review-stats">
+              <article className="local-review-stat"><span>QR payloads detected</span><strong>{review.frames.filter(f => Boolean(f.qrPayload)).length}</strong></article>
+              <article className="local-review-stat"><span>Elevated/High frame cues</span><strong>{review.frames.filter(f => f.forensicBand === 'elevated' || f.forensicBand === 'high').length} / {review.frames.length}</strong></article>
+              <article className="local-review-stat"><span>Deepfake verdict</span><strong>Not claimed</strong></article>
+            </div>
             <p className="hint">Each preview is an independently encoded JPEG sample. Its hash is a reproducible identifier for that preview—not a hash of the source video's original decoded frame or a proof of provenance.</p>
             <div className="media-frame-grid">
               {review.frames.map(frame => <article className="media-frame-card" key={frame.index}>
@@ -449,7 +475,7 @@ export default function MediaReviewPage() {
                 <code>SHA-256 {frame.sha256}</code>
               </article>)}
             </div>
-            <div className="actions"><button type="button" className="btn btn-primary" onClick={() => exportSummary(review)}><Download size={15} /> Export summary (TXT)</button><button type="button" className="btn btn-secondary" onClick={() => setReview(null)}><RotateCcw size={15} /> Clear sample report</button></div>
+            <div className="actions"><button type="button" className="btn btn-primary" onClick={() => exportSummary(review)}><Download size={15} /> Export summary (TXT)</button><button type="button" className="btn btn-secondary" onClick={() => exportJson(review)}><Download size={15} /> Export evidence (JSON)</button><button type="button" className="btn btn-secondary" onClick={() => setReview(null)}><RotateCcw size={15} /> Clear sample report</button></div>
           </section>
         )}
 

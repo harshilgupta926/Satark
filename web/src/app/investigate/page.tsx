@@ -52,6 +52,8 @@ type EmlSummary = {
   subject: string;
   replyToMismatch: boolean;
   authResults: { spf: string; dkim: string; dmarc: string };
+  authBoundaryNote: string;
+  attachments: Array<{ filename: string; riskyExtension: boolean }>;
   urls: string[];
   cues: string[];
 };
@@ -84,6 +86,8 @@ export default function InvestigatePage() {
       subject: parsed.subject || '',
       replyToMismatch: Boolean(parsed.replyToMismatch),
       authResults: parsed.authResults || { spf: 'unknown', dkim: 'unknown', dmarc: 'unknown' },
+      authBoundaryNote: parsed.authBoundaryNote || '',
+      attachments: parsed.attachments || [],
       urls: parsed.urls || [],
       cues: parsed.cues || [],
     });
@@ -186,6 +190,8 @@ export default function InvestigatePage() {
             <div className="notice-panel" aria-label="Parsed email headers">
               <strong>Email header inspection (local)</strong>
               <p className="hint">From: {emlInfo.from || 'Missing'} · Reply-To: {emlInfo.replyTo || 'None'} · SPF: {emlInfo.authResults.spf} · DKIM: {emlInfo.authResults.dkim} · DMARC: {emlInfo.authResults.dmarc}</p>
+              {emlInfo.authBoundaryNote && <p className="hint">{emlInfo.authBoundaryNote}</p>}
+              {emlInfo.attachments.length > 0 && <p className="hint">Attachments ({emlInfo.attachments.length}): {emlInfo.attachments.map(a => a.riskyExtension ? `${a.filename} [RISKY EXT]` : a.filename).join(', ')}</p>}
               {emlInfo.cues.length > 0 && <ul className="result-list">{emlInfo.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>}
               {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
             </div>
