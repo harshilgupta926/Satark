@@ -966,7 +966,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             "PostgreSQL tenant access function must use the NOLOGIN, non-bypass RLS owner.",
         )
     worker_role = connection.execute(text("""
-        SELECT rolcanlogin, rolsuper, rolbypassrls
+        SELECT rolcanlogin, rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication
         FROM pg_roles
         WHERE rolname = 'satark_worker'
     """)).one_or_none()
@@ -978,10 +978,21 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT'),
             pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
             pg_has_role('satark_runtime', 'satark_worker', 'MEMBER'),
             pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
             pg_has_role('satark_backup', 'satark_worker', 'MEMBER'),
+            pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
+            has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
+            has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT'),
+            has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT'),
+            has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT'),
             EXISTS (
                 SELECT 1 FROM pg_class AS relation
                 JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
@@ -990,7 +1001,10 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             )
     """)).one()
     if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
-            or any(bool(value) for value in worker_privileges)):
+            or bool(worker_role[3]) or bool(worker_role[4]) or bool(worker_role[5]) or bool(worker_role[6])
+            or any(bool(value) for value in worker_privileges[:13])
+            or any(not bool(value) for value in worker_privileges[13:21])
+            or bool(worker_privileges[21])):
         raise HTTPException(
             503,
             "PostgreSQL investigation worker role is missing or has unsafe privileges.",
