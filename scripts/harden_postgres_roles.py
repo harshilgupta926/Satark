@@ -28,12 +28,13 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     SELECT rolname, rolcanlogin, rolsuper, rolbypassrls,
                            rolinherit, rolcreatedb, rolcreaterole, rolreplication
                     FROM pg_roles
-                    WHERE rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_rls_definer', current_user)
+                    WHERE rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_ingest', 'satark_rls_definer', current_user)
                 """)).all()
             }
             runtime = roles.get("satark_runtime")
             backup = roles.get("satark_backup")
             worker = roles.get("satark_worker")
+            ingest = roles.get("satark_ingest")
             rls_definer = roles.get("satark_rls_definer")
             migration = roles.get(current_user)
             if rls_definer is None:
@@ -67,8 +68,30 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 "login": True, "superuser": False, "bypassrls": False,
                 "inherit": False, "createdb": False, "createrole": False, "replication": False,
             }
-            if runtime is None or backup is None or worker is None or migration is None:
-                raise RuntimeError("Required PostgreSQL migration, runtime, worker, or backup role is missing.")
+            ingest_password = os.getenv("SATARK_INGEST_DB_PASSWORD", "")
+            if len(ingest_password) < 32:
+                raise RuntimeError("SATARK_INGEST_DB_PASSWORD must contain at least 32 characters.")
+            ingest_password_literal = connection.execute(
+                text("SELECT quote_literal(:password)"), {"password": ingest_password}
+            ).scalar_one()
+            if ingest is None:
+                connection.execute(text(
+                    "CREATE ROLE satark_ingest LOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                    "NOCREATEROLE NOREPLICATION NOBYPASSRLS "
+                    f"PASSWORD {ingest_password_literal}"
+                ))
+            else:
+                connection.execute(text(
+                    "ALTER ROLE satark_ingest LOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                    "NOCREATEROLE NOREPLICATION NOBYPASSRLS "
+                    f"PASSWORD {ingest_password_literal}"
+                ))
+            ingest = {
+                "login": True, "superuser": False, "bypassrls": False,
+                "inherit": False, "createdb": False, "createrole": False, "replication": False,
+            }
+            if runtime is None or backup is None or worker is None or ingest is None or migration is None:
+                raise RuntimeError("Required PostgreSQL migration, runtime, worker, ingest, or backup role is missing.")
             if not runtime["login"] or runtime["superuser"] or runtime["bypassrls"]:
                 raise RuntimeError("satark_runtime must not be a superuser or have BYPASSRLS.")
             if not backup["login"] or not backup["bypassrls"] or backup["superuser"]:
@@ -104,6 +127,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             # to the migration owner before removing runtime schema privileges.
             connection.execute(text(f"REASSIGN OWNED BY satark_runtime TO {migration_role}"))
             connection.execute(text(f"REASSIGN OWNED BY satark_worker TO {migration_role}"))
+            connection.execute(text(f"REASSIGN OWNED BY satark_ingest TO {migration_role}"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM PUBLIC"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_runtime"))
             connection.execute(text(f"REVOKE CREATE ON DATABASE {database_identifier} FROM PUBLIC"))
@@ -124,6 +148,11 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM satark_worker"))
             connection.execute(text("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM satark_worker"))
             connection.execute(text("REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public FROM satark_worker"))
+            connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_ingest"))
+            connection.execute(text(f"REVOKE CREATE ON DATABASE {database_identifier} FROM satark_ingest"))
+            connection.execute(text("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM satark_ingest"))
+            connection.execute(text("REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM satark_ingest"))
+            connection.execute(text("REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public FROM satark_ingest"))
             connection.execute(text("REVOKE satark_runtime FROM satark_worker"))
             connection.execute(text("REVOKE satark_backup FROM satark_worker"))
             connection.execute(text("REVOKE satark_rls_definer FROM satark_worker"))
@@ -138,15 +167,19 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 FROM pg_auth_members AS membership
                 JOIN pg_roles AS granted ON granted.oid = membership.roleid
                 JOIN pg_roles AS member ON member.oid = membership.member
-                WHERE granted.rolname = 'satark_worker' OR member.rolname = 'satark_worker'
+                WHERE granted.rolname IN ('satark_worker', 'satark_ingest')
+                   OR member.rolname IN ('satark_worker', 'satark_ingest')
             """)).all()
             for granted_role, member_role in membership_edges:
-                if member_role == "satark_worker":
-                    connection.execute(text(f"REVOKE {quote(granted_role)} FROM satark_worker"))
+                if member_role in {"satark_worker", "satark_ingest"}:
+                    connection.execute(text(f"REVOKE {quote(granted_role)} FROM {quote(member_role)}"))
                 else:
                     connection.execute(text(f"REVOKE satark_worker FROM {quote(member_role)}"))
+                    connection.execute(text(f"REVOKE satark_ingest FROM {quote(member_role)}"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_worker"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_worker"))
+            connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_ingest"))
+            connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_ingest"))
             worker_table_privileges = {
                 "satark_investigation_jobs": "SELECT, UPDATE",
                 "satark_cases": "SELECT",
@@ -162,12 +195,29 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     connection.execute(text(
                         f"GRANT {privileges} ON TABLE public.{quote(table_name)} TO satark_worker"
                     ))
+            ingest_table_privileges = {
+                "satark_memberships": "SELECT",
+                "satark_cases": "SELECT",
+                "satark_evidence": "SELECT, INSERT",
+                "satark_ingestion_checkpoints": "SELECT, INSERT, UPDATE",
+                "satark_audit_events": "SELECT, INSERT",
+            }
+            for table_name, privileges in ingest_table_privileges.items():
+                if connection.execute(
+                    text("SELECT to_regclass(:table_name)"), {"table_name": f"public.{table_name}"}
+                ).scalar_one_or_none() is not None:
+                    connection.execute(text(
+                        f"GRANT {privileges} ON TABLE public.{quote(table_name)} TO satark_ingest"
+                    ))
             tenant_access_function = connection.execute(text(
                 "SELECT to_regprocedure('public.satark_has_tenant_access(character varying)')"
             )).scalar_one_or_none()
             if tenant_access_function is not None:
                 connection.execute(text(
                     "GRANT EXECUTE ON FUNCTION public.satark_has_tenant_access(character varying) TO satark_worker"
+                ))
+                connection.execute(text(
+                    "GRANT EXECUTE ON FUNCTION public.satark_has_tenant_access(character varying) TO satark_ingest"
                 ))
 
             # SECURITY DEFINER must never run as the superuser migration owner.
