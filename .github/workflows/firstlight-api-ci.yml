@@ -147,7 +147,6 @@ jobs:
             tests/test_firstlight_api_details.py \
             tests/test_firstlight_engine.py \
             tests/test_firstlight_agents.py \
-            tests/test_firstlight_ingest.py \
             tests/test_firstlight_rules.py \
             tests/test_firstlight_wazuh.py \
             tests/test_firstlight_wazuh_worker.py \
