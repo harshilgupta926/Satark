@@ -938,6 +938,22 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             503,
             "PostgreSQL runtime credentials must not own tenant-isolated tables.",
         )
+    definer_role = connection.execute(text("""
+        SELECT rolcanlogin, rolsuper, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = 'satark_rls_definer'
+    """)).one_or_none()
+    function_owner = connection.execute(text("""
+        SELECT pg_get_userbyid(proowner)
+        FROM pg_proc
+        WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
+    """)).scalar_one_or_none()
+    if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1])
+            or bool(definer_role[2]) or function_owner != "satark_rls_definer"):
+        raise HTTPException(
+            503,
+            "PostgreSQL tenant access function must use the NOLOGIN, non-bypass RLS owner.",
+        )
 
 
 @router.get("/health")
