@@ -1060,8 +1060,8 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
         )
     assert captured.value.status_code == 503
 
-    unsafe_worker_roles = []
-    for index in range(7):
+    unsafe_worker_roles = [(False, False, False, False, False, False, False)]
+    for index in range(1, 7):
         row = [False] * 7
         row[0] = True
         row[index] = True
@@ -1082,8 +1082,8 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
         assert captured.value.status_code == 503
         assert "investigation worker" in captured.value.detail
 
-    unsafe_ingest_roles = []
-    for index in range(7):
+    unsafe_ingest_roles = [(False, False, False, False, False, False, False)]
+    for index in range(1, 7):
         row = [False] * 7
         row[0] = True
         row[index] = True
