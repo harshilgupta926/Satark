@@ -5,7 +5,7 @@ import { LatticeLoader, ThoughtLine } from '../../components/react-bits';
 import ServiceReadiness from '../../components/service-readiness';
 import { useState } from 'react';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
-import { parseEml } from '../../lib/eml-parser.mjs';
+import { parseEmlWithHashes } from '../../lib/eml-parser.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
 
@@ -53,7 +53,7 @@ type EmlSummary = {
   replyToMismatch: boolean;
   authResults: { spf: string; dkim: string; dmarc: string };
   authBoundaryNote: string;
-  attachments: Array<{ filename: string; riskyExtension: boolean }>;
+  attachments: Array<{ filename: string; contentType?: string; sizeBytes?: number; sha256?: string; riskyExtension: boolean }>;
   urls: string[];
   cues: string[];
 };
@@ -75,7 +75,7 @@ export default function InvestigatePage() {
       return;
     }
     const text = await file.text();
-    const parsed = parseEml(text);
+    const parsed = await parseEmlWithHashes(text);
     if (!parsed.ok) {
       setError(parsed.error || 'Could not parse the .eml file.');
       return;
@@ -191,7 +191,7 @@ export default function InvestigatePage() {
               <strong>Email header inspection (local)</strong>
               <p className="hint">From: {emlInfo.from || 'Missing'} · Reply-To: {emlInfo.replyTo || 'None'} · SPF: {emlInfo.authResults.spf} · DKIM: {emlInfo.authResults.dkim} · DMARC: {emlInfo.authResults.dmarc}</p>
               {emlInfo.authBoundaryNote && <p className="hint">{emlInfo.authBoundaryNote}</p>}
-              {emlInfo.attachments.length > 0 && <p className="hint">Attachments ({emlInfo.attachments.length}): {emlInfo.attachments.map(a => a.riskyExtension ? `${a.filename} [RISKY EXT]` : a.filename).join(', ')}</p>}
+              {emlInfo.attachments.length > 0 && <p className="hint">Attachments ({emlInfo.attachments.length}): {emlInfo.attachments.map(a => `${a.filename}${a.riskyExtension ? ' [EXTENSION CUE]' : ''}${a.sha256 ? ` (${a.sha256.slice(0, 12)}…)` : ''}`).join(', ')}</p>}
               {emlInfo.cues.length > 0 && <ul className="result-list">{emlInfo.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>}
               {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
             </div>
