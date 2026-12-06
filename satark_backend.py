@@ -993,7 +993,6 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             ),
             has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
-            has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT'),
@@ -1009,8 +1008,8 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
             or bool(worker_role[3]) or bool(worker_role[4]) or bool(worker_role[5]) or bool(worker_role[6])
             or any(bool(value) for value in worker_privileges[:15])
-            or any(not bool(value) for value in worker_privileges[15:23])
-            or bool(worker_privileges[23])):
+            or any(not bool(value) for value in worker_privileges[15:22])
+            or bool(worker_privileges[22])):
         raise HTTPException(
             503,
             "PostgreSQL investigation worker role is missing or has unsafe privileges.",
