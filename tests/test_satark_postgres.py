@@ -340,6 +340,13 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             backend.set_rls_worker_context(worker_db)
             queued_jobs = worker_db.scalars(select(backend.InvestigationJob)).all()
             assert {row.tenant_id for row in queued_jobs} >= {tenant_id, outsider_tenant_id}
+            assert worker_db.scalars(select(backend.Case)).all() == []
+            backend.set_rls_user_context(worker_db, user_id)
+            visible_worker_cases = worker_db.scalars(select(backend.Case)).all()
+            assert visible_worker_cases and all(row.tenant_id == tenant_id for row in visible_worker_cases)
+            assert worker_db.scalar(select(backend.Case).where(
+                backend.Case.id == outsider_case.json()["case"]["id"]
+            )) is None
             with pytest.raises(DBAPIError):
                 worker_db.execute(text("SELECT id FROM satark_users")).all()
             worker_db.rollback()
