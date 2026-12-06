@@ -95,6 +95,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     raise RuntimeError("Tenant access SECURITY DEFINER function has an unsafe owner.")
 
             # pg_dump and the backup inventory need visibility across RLS tenants.
+            connection.execute(text("GRANT USAGE, CREATE ON SCHEMA public TO satark_backup"))
             connection.execute(text("GRANT SELECT ON ALL TABLES IN SCHEMA public TO satark_backup"))
             connection.execute(text(
                 "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO satark_backup"
