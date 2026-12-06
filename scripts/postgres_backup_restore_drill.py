@@ -19,6 +19,7 @@ from psycopg import sql
 from sqlalchemy.engine import make_url
 
 from scripts.satark_backup import create_backup, restore_backup, verify_backup
+from scripts.harden_postgres_roles import harden_postgres_roles
 
 
 def connect(url, *, autocommit: bool = False):
@@ -191,6 +192,10 @@ def main() -> int:
         )
         if restored_manifest.get("evidence_objects_rebased") != 1:
             raise RuntimeError("Restore did not rebase the evidence object reference.")
+
+        # Mirrors the API container's privileged startup step. It transfers
+        # the restored SECURITY DEFINER function to the NOLOGIN, non-bypass role.
+        harden_postgres_roles(restore_url.render_as_string(hide_password=False))
 
         with connect(restore_url) as restored:
             restored_marker = restored.execute(
