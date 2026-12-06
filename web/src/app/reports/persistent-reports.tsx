@@ -108,7 +108,7 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
       if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Could not save report snapshot.');
       await loadReports(tenant.id,caseId,session?.access_token);
       setNotice(localMode.active
-        ? 'Saved case-backed report snapshot on this device. Browser SHA-256: '+(data.report?.snapshot_sha256||data.snapshot_sha256)
+        ? 'Saved report snapshot on this device. Case-backed SHA-256: '+(data.report?.snapshot_sha256||data.snapshot_sha256)
         : 'Saved immutable case-backed report snapshot. SHA-256: '+(data.report?.snapshot_sha256||data.snapshot_sha256));
     }catch(e){setError(e instanceof Error?e.message:'Could not save report snapshot.');}
     finally{setBusy(false);}
