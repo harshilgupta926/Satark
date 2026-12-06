@@ -22,7 +22,8 @@ caches and are not redistributed by this repository.
 | satark-url-host-v1 | `zer0h/top-1000000-domains` (popularity-ranked domains) | no licence stated in the repository |
 | satark-message-v1 | Historical SMS Spam Collection v.1 (UCI) plus a third-party phishing-email corpus | UCI derivative: CC BY 4.0; the additional historical corpus has separate provenance and terms to verify |
 | satark-email-v1 | CEAS 2008 Live Spam Challenge corpus via `PHP4Life/Phishing-Email-Dataset` | redistribution terms not stated |
-| satark-pdf-v1 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
+| satark-pdf-v2 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity, deduplicated) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
+| satark-pdf-v1 (superseded) | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
 | satark-image-v1 | `Hemg/AI-vs-Real-images` (Hugging Face), 300-image subset | see the dataset card |
 | Android File Guard | EMBER2024 (Elastic) subset | see the EMBER2024 repository licence |
 

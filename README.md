@@ -63,7 +63,7 @@ a port of the Python one and is checked against it with a shared golden fixture.
 - [Wazuh API acceptance](docs/FIRSTLIGHT_WAZUH_API.md)
 - [Live response safety controls](docs/FIRSTLIGHT_LIVE_RESPONSE.md)
 - [Response approval executor design](docs/FIRSTLIGHT_RESPONSE_EXECUTOR.md)
-- [Project completion plan and acceptance gates](docs/PROJECT_COMPLETION_PLAN.md)
+- [Documentation index (File Guard, FIRSTLIGHT, Security & Operations)](docs/README.md)
 - [Exact-commit release gate](release-gate/EXACT_SHA.md)
 
 ### Self-hosted deployment
