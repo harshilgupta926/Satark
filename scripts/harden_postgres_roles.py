@@ -262,8 +262,12 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             """)).one()
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
-            if bool(unsafe[2]) or bool(unsafe[3]) or bool(unsafe[6]) or bool(unsafe[7]) or bool(unsafe[8]):
-                raise RuntimeError("satark_worker has unsafe DDL, RLS ownership, bypass, or authentication-table privileges.")
+            if (any(bool(unsafe[index]) for index in range(2, 17))
+                    or any(not bool(unsafe[index]) for index in range(17, 25))):
+                raise RuntimeError(
+                    "satark_worker has unsafe role attributes, DDL, RLS ownership, "
+                    "role memberships, authentication privileges, or missing task grants."
+                )
             if bool(unsafe[4]) or bool(unsafe[5]):
                 raise RuntimeError("satark_rls_definer must be NOLOGIN and must not have CREATE privileges.")
         return {"status": "hardened", "migration_role": current_user}
