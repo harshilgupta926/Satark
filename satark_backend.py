@@ -45,7 +45,7 @@ SESSION_TTL_DAYS = 14
 DUMMY_PASSWORD_HASH = PASSWORDS.hash("not-a-real-user-password-for-timing-equalization")
 MAX_UPLOAD = 4 * 1024 * 1024
 
-EXPECTED_SCHEMA_REVISION = "20261109_0011"
+EXPECTED_SCHEMA_REVISION = "20261207_0012"
 REQUIRED_SCHEMA_TABLES = (
     "satark_users", "satark_sessions", "satark_tenants", "satark_memberships",
     "satark_cases", "satark_case_notes", "satark_evidence", "satark_findings",
@@ -258,8 +258,6 @@ def _apply_satark_rls_identity(session, transaction, connection):
         user_id = session.info.get("satark_user_id")
         if user_id:
             connection.execute(text("SELECT set_config('satark.user_id', :user_id, true)"), {"user_id": user_id})
-        if session.info.get("satark_worker"):
-            connection.execute(text("SELECT set_config('satark.worker', 'on', true)"))
         invitation_token = session.info.get("satark_invitation_token")
         if invitation_token:
             connection.execute(text("SELECT set_config('satark.invitation_token', :token_hash, true)"), {"token_hash": invitation_token})
@@ -278,10 +276,18 @@ def set_rls_user_context(db: Session, user_id: str) -> None:
 
 
 def set_rls_worker_context(db: Session) -> None:
-    """Mark an internal worker transaction so it can claim durable queue rows."""
-    db.info["satark_worker"] = True
-    if db.in_transaction() and db.bind is not None and db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT set_config('satark.worker', 'on', true)"))
+    """Require the dedicated database login before accessing cross-tenant queue rows.
+
+    A custom PostgreSQL GUC can be set by any database role and is therefore not
+    an authorization boundary. Queue access is tied to current_user instead.
+    """
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        actual_role = db.execute(text("SELECT current_user")).scalar_one()
+        if actual_role != "satark_worker":
+            raise HTTPException(
+                503,
+                "Investigation workers must use the dedicated satark_worker database role.",
+            )
 
 
 def set_rls_invitation_context(db: Session, token_hash: str) -> None:
@@ -767,8 +773,13 @@ def require_membership(db: Session, user: User, tenant_id: str, roles: set[str] 
 
 
 def audit(db: Session, tenant_id: str, actor: str, event_type: str, payload: dict) -> None:
-    # Serialize audit-head reads/writes per tenant on PostgreSQL to prevent forked chains.
-    db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    # Serialize audit-head reads/writes per tenant without granting the worker
+    # UPDATE rights on the tenant row merely to acquire a lock.
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        lock_key = int.from_bytes(hashlib.sha256(tenant_id.encode("utf-8")).digest()[:8], "big", signed=True)
+        db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": lock_key})
+    else:
+        db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
     previous = db.scalar(select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.sequence.desc()).limit(1))
     previous_hash = previous.event_hash if previous else "0" * 64
     sequence = (previous.sequence + 1) if previous else 1
@@ -895,6 +906,116 @@ def initialize_self_hosted_backend():
         Base.metadata.create_all(engine)
 
 
+def _assert_postgres_runtime_role_is_safe(connection) -> None:
+    """Fail readiness when the API connects as a PostgreSQL RLS-bypass role.
+
+    FORCE ROW LEVEL SECURITY does not constrain superusers or roles with
+    BYPASSRLS. The API must use a dedicated least-privilege runtime role;
+    schema migrations and backups must use separate credentials.
+    """
+    role = connection.execute(text("""
+        SELECT rolsuper, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = current_user
+    """)).one_or_none()
+    if role is None or bool(role[0]) or bool(role[1]):
+        raise HTTPException(
+            503,
+            "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
+        )
+    create_privileges = connection.execute(text("""
+        SELECT
+            has_schema_privilege(current_user, 'public', 'CREATE'),
+            has_database_privilege(current_user, current_database(), 'CREATE')
+    """)).one()
+    if bool(create_privileges[0]) or bool(create_privileges[1]):
+        raise HTTPException(
+            503,
+            "PostgreSQL runtime credentials must not have CREATE privileges on the database or public schema.",
+        )
+    owns_rls_tables = connection.execute(text("""
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_class AS relation
+            JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+            WHERE namespace.nspname = 'public'
+              AND relation.relkind IN ('r', 'p')
+              AND relation.relrowsecurity
+              AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        )
+    """)).one()
+    if bool(owns_rls_tables[0]):
+        raise HTTPException(
+            503,
+            "PostgreSQL runtime credentials must not own tenant-isolated tables.",
+        )
+    definer_role = connection.execute(text("""
+        SELECT rolcanlogin, rolsuper, rolbypassrls
+        FROM pg_roles
+        WHERE rolname = 'satark_rls_definer'
+    """)).one_or_none()
+    function_owner = connection.execute(text("""
+        SELECT pg_get_userbyid(proowner)
+        FROM pg_proc
+        WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
+    """)).scalar_one_or_none()
+    if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1])
+            or bool(definer_role[2]) or function_owner != "satark_rls_definer"):
+        raise HTTPException(
+            503,
+            "PostgreSQL tenant access function must use the NOLOGIN, non-bypass RLS owner.",
+        )
+    worker_role = connection.execute(text("""
+        SELECT rolcanlogin, rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication
+        FROM pg_roles
+        WHERE rolname = 'satark_worker'
+    """)).one_or_none()
+    worker_privileges = connection.execute(text("""
+        SELECT
+            has_schema_privilege('satark_worker', 'public', 'CREATE'),
+            has_database_privilege('satark_worker', current_database(), 'CREATE'),
+            has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_auth_throttles', 'SELECT'),
+            pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
+            pg_has_role('satark_runtime', 'satark_worker', 'MEMBER'),
+            pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
+            pg_has_role('satark_backup', 'satark_worker', 'MEMBER'),
+            pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
+            EXISTS (
+                SELECT 1 FROM pg_auth_members
+                WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+                   OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+            ),
+            has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
+            has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT'),
+            (has_table_privilege('satark_worker', 'public.satark_findings', 'SELECT') AND has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT')),
+            (has_table_privilege('satark_worker', 'public.satark_reports', 'SELECT') AND has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT')),
+            (has_table_privilege('satark_worker', 'public.satark_audit_events', 'SELECT') AND has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT')),
+            EXISTS (
+                SELECT 1 FROM pg_class AS relation
+                JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+                WHERE namespace.nspname = 'public' AND relation.relrowsecurity
+                  AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+            )
+    """)).one()
+    if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
+            or bool(worker_role[3]) or bool(worker_role[4]) or bool(worker_role[5]) or bool(worker_role[6])
+            or any(bool(value) for value in worker_privileges[:15])
+            or any(not bool(value) for value in worker_privileges[15:22])
+            or bool(worker_privileges[22])):
+        raise HTTPException(
+            503,
+            "PostgreSQL investigation worker role is missing or has unsafe privileges.",
+        )
+
+
 @router.get("/health")
 @router.get("/health/storage")
 def storage_health():
@@ -921,6 +1042,10 @@ def storage_health():
                 except (InvalidToken, UnicodeDecodeError, ValueError):
                     raise HTTPException(503, "The configured MFA encryption key cannot decrypt enrolled factors.")
             if DB_URL.startswith("postgresql"):
+                # Verify the effective connection role, not merely that RLS
+                # policies exist. A superuser/BYPASSRLS API credential silently
+                # defeats every tenant policy even when FORCE RLS is enabled.
+                _assert_postgres_runtime_role_is_safe(connection)
                 revision = connection.execute(text(
                     "SELECT version_num FROM alembic_version"
                 )).scalar_one_or_none()

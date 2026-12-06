@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import os
 import json
 import re
 import sqlite3
@@ -89,7 +90,30 @@ class ResponseLedger:
     def __init__(self, database: str | Path, *, clock: Callable[[], datetime] | None = None):
         self.database = str(database)
         if self.database != ":memory:":
-            Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+            from satark_backend import _restrict_evidence_permissions
+
+            raw_path = Path(self.database).expanduser()
+            if raw_path.is_symlink() or not raw_path.name:
+                raise ResponseExecutionError("Response ledger path must be a regular file, not a symbolic link.")
+            parent = raw_path.parent.resolve()
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _restrict_evidence_permissions(parent, directory=True)
+            ledger_path = parent / raw_path.name
+            if ledger_path.exists():
+                if ledger_path.is_symlink() or not ledger_path.is_file():
+                    raise ResponseExecutionError("Response ledger path is not a regular file.")
+                _restrict_evidence_permissions(ledger_path, directory=False)
+            else:
+                flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+                try:
+                    descriptor = os.open(str(ledger_path), flags, 0o600)
+                except FileExistsError:
+                    if ledger_path.is_symlink() or not ledger_path.is_file():
+                        raise ResponseExecutionError("Response ledger path is not a regular file.") from None
+                else:
+                    os.close(descriptor)
+                    _restrict_evidence_permissions(ledger_path, directory=False)
+            self.database = str(ledger_path)
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._lock = threading.RLock()
         self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None, check_same_thread=False)
@@ -100,6 +124,14 @@ class ResponseLedger:
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
         self._initialize()
+        if self.database != ":memory:":
+            from satark_backend import _restrict_evidence_permissions
+            ledger_path = Path(self.database)
+            _restrict_evidence_permissions(ledger_path, directory=False)
+            for suffix in ("-wal", "-shm"):
+                sidecar = Path(self.database + suffix)
+                if sidecar.exists() and sidecar.is_file() and not sidecar.is_symlink():
+                    _restrict_evidence_permissions(sidecar, directory=False)
 
     def close(self) -> None:
         with self._lock:

@@ -34,6 +34,16 @@ on:
       - "tests/test_satark_backup.py"
       - "scripts/check_no_supabase_runtime.py"
       - "scripts/satark_backup.py"
+      - "scripts/harden_postgres_roles.py"
+      - "scripts/start_firstlight_api.sh"
+      - "Dockerfile.firstlight-backup"
+      - "requirements-s3.txt"
+      - "docker-compose.production.yml"
+      - "deploy/production.env.example"
+      - "docs/SELF_HOSTED_BACKEND.md"
+      - "docs/PRODUCTION_DEPLOYMENT.md"
+      - "docs/PRODUCTION_BACKUPS.md"
+      - "deploy/postgres-init/**"
       - "scripts/run_satark_backup.sh"
       - "Dockerfile.firstlight-backup"
       - "docs/PRODUCTION_BACKUPS.md"
@@ -175,9 +185,70 @@ jobs:
             tests/test_satark_backup.py \
             tests/test_satark_postgres.py
 
+      - name: Verify PostgreSQL runtime role is DML-only
+        env:
+          SATARK_DATABASE_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
+          SATARK_WORKER_DB_PASSWORD: satark-worker-test-password-long-enough
+          PGHOST: localhost
+          PGUSER: satark
+          PGPASSWORD: satark
+          PGDATABASE: satark_test
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER ROLE satark_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'runtime-test';
+          ALTER ROLE satark_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'backup-test';
+          ALTER ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
+          GRANT CREATE ON SCHEMA public TO satark_runtime;
+          CREATE TABLE IF NOT EXISTS public.satark_memberships (tenant_id varchar NOT NULL, user_id varchar NOT NULL);
+          CREATE OR REPLACE FUNCTION public.satark_has_tenant_access(target_tenant_id varchar)
+          RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+          AS $func$
+          SELECT EXISTS (SELECT 1 FROM public.satark_memberships WHERE tenant_id = target_tenant_id
+                         AND user_id = NULLIF(current_setting('satark.user_id', true), ''))
+          $func$;
+          CREATE TABLE public.role_hardening_existing (id integer PRIMARY KEY, value text NOT NULL);
+          INSERT INTO public.role_hardening_existing VALUES (1, 'before-hardening');
+          SQL
+          RUNTIME_URL="postgresql://satark_runtime:runtime-test@localhost:5432/satark_test"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_legacy_owned (id integer PRIMARY KEY, value text NOT NULL)"
+          python scripts/harden_postgres_roles.py
+          psql -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_future (id integer PRIMARY KEY, value text NOT NULL)"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "SELECT value FROM public.role_hardening_existing WHERE id = 1"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.role_hardening_existing VALUES (2, 'runtime-write')"
+          psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.role_hardening_future VALUES (1, 'future-default-privilege')"
+          python - "$RUNTIME_URL" <<'PY'
+          import subprocess
+          import sys
+          result = subprocess.run(
+              ["psql", sys.argv[1], "-v", "ON_ERROR_STOP=1", "-c",
+               "CREATE TABLE public.role_hardening_denied (id integer)"],
+              capture_output=True, text=True,
+          )
+          if result.returncode == 0:
+              raise SystemExit("Runtime role unexpectedly created a table.")
+          if "permission denied" not in result.stderr.lower():
+              raise SystemExit("Runtime DDL failed for an unexpected reason: " + result.stderr)
+          print("Runtime DDL correctly denied by PostgreSQL.")
+          PY
+          test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_runtime'")" = "f:f"
+          test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_backup'")" = "f:t"
+          test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls || ':' || rolinherit || ':' || rolcreatedb || ':' || rolcreaterole || ':' || rolreplication FROM pg_roles WHERE rolname='satark_worker'")" = "t:f:f:f:f:f:f"
+          test "$(psql -Atc "SELECT pg_has_role('satark_backup','satark_runtime','MEMBER')")" = "f"
+          test "$(psql -Atc "SELECT pg_has_role('satark_worker','satark_runtime','MEMBER') OR pg_has_role('satark_worker','satark_backup','MEMBER') OR pg_has_role('satark_worker','satark_rls_definer','MEMBER')")" = "f"
+          test "$(psql -Atc "SELECT count(*) FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='satark_worker') OR roleid=(SELECT oid FROM pg_roles WHERE rolname='satark_worker')")" = "0"
+          test "$(psql -Atc "SELECT has_table_privilege('satark_worker','public.satark_users','SELECT')")" = "f"
+          test "$(psql -Atc "SELECT has_table_privilege('satark_worker','public.satark_investigation_jobs','SELECT') AND has_table_privilege('satark_worker','public.satark_investigation_jobs','UPDATE')")" = "t"
+          test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_rls_definer'")" = "f:f:f"
+          test "$(psql -Atc "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.satark_has_tenant_access(character varying)')")" = "satark_rls_definer"
+          test "$(psql -Atc "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname='role_hardening_legacy_owned'")" = "satark"
+          BACKUP_URL="postgresql://satark_backup:backup-test@localhost:5432/satark_test"
+          psql "$BACKUP_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_backup_probe (id integer)"
+          psql -v ON_ERROR_STOP=1 -c "DROP TABLE public.role_hardening_backup_probe"
+
       - name: Perform isolated PostgreSQL backup and restore drill
         env:
           SATARK_TEST_POSTGRES_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
+          SATARK_WORKER_DB_PASSWORD: satark-worker-test-password-long-enough
           RUNNER_TEMP: ${{ runner.temp }}
         run: python scripts/postgres_backup_restore_drill.py
 
@@ -203,7 +274,10 @@ jobs:
           POSTGRES_PASSWORD: test-only-admin-password
           SATARK_RUNTIME_DB_PASSWORD: test-only-runtime-password
           SATARK_BACKUP_DB_PASSWORD: test-only-backup-password
+          SATARK_WORKER_DB_PASSWORD: test-only-worker-password-long-enough
           SATARK_DATABASE_URL: postgresql+psycopg://satark_runtime:test-only-runtime-password@db:5432/satark
+          SATARK_MIGRATION_DATABASE_URL: postgresql+psycopg://satark_admin:test-only-admin-password@db:5432/satark
+          SATARK_WORKER_DATABASE_URL: postgresql+psycopg://satark_worker:test-only-worker-password-long-enough@db:5432/satark
           SATARK_BACKUP_DATABASE_URL: postgresql+psycopg://satark_backup:test-only-backup-password@db:5432/satark
           SATARK_DOMAIN: satark.example.test
           ACME_EMAIL: ci@example.test
@@ -229,6 +303,7 @@ jobs:
           FIRSTLIGHT_WAZUH_ACTOR_ID: 00000000-0000-4000-8000-000000000003
         run: |
           sh -n deploy/postgres-init/01-create-roles.sh
+          sh -n scripts/start_firstlight_api.sh
           docker compose -f docker-compose.production.yml config --quiet
 
       - name: Build API and worker images

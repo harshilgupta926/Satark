@@ -934,3 +934,83 @@ def test_case_task_validation_and_assignee_permissions(client, monkeypatch):
         "tenant_id": tenant_id, "case_id": case["id"], "title": "Viewer task",
     }, headers=origin())
     assert denied_viewer_create.status_code == 403
+
+
+
+def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
+    from satark_backend import _assert_postgres_runtime_role_is_safe
+    from fastapi import HTTPException
+
+    class Result:
+        def __init__(self, row):
+            self.row = row
+
+        def one_or_none(self):
+            return self.row
+
+        def one(self):
+            return self.row
+
+        def scalar_one_or_none(self):
+            if isinstance(self.row, tuple):
+                return self.row[0]
+            return self.row
+
+    class Connection:
+        def __init__(self, row, privileges=(False, False), owns_rls_tables=False,
+                     definer_role=(False, False, False), function_owner="satark_rls_definer"):
+            self.row = row
+            self.privileges = privileges
+            self.owns_rls_tables = owns_rls_tables
+            self.definer_role = definer_role
+            self.function_owner = function_owner
+
+        def execute(self, statement):
+            statement_text = str(statement)
+            if "to_regprocedure" in statement_text:
+                return Result((self.function_owner,))
+            if "relrowsecurity" in statement_text:
+                return Result((self.owns_rls_tables,))
+            if "satark_rls_definer" in statement_text and "pg_roles" in statement_text:
+                return Result(self.definer_role)
+            if "pg_roles" in statement_text:
+                return Result(self.row)
+            return Result(self.privileges)
+
+    _assert_postgres_runtime_role_is_safe(Connection((False, False)))
+
+    for unsafe_role in ((True, False), (False, True), (True, True), None):
+        try:
+            _assert_postgres_runtime_role_is_safe(Connection(unsafe_role))
+        except HTTPException as exc:
+            assert exc.status_code == 503
+            assert "BYPASSRLS" in exc.detail
+        else:
+            raise AssertionError(f"Unsafe PostgreSQL role was accepted: {unsafe_role}")
+
+    for unsafe_privileges in ((True, False), (False, True), (True, True)):
+        try:
+            _assert_postgres_runtime_role_is_safe(Connection((False, False), unsafe_privileges))
+        except HTTPException as exc:
+            assert exc.status_code == 503
+            assert "CREATE privileges" in exc.detail
+        else:
+            raise AssertionError(f"Overprivileged PostgreSQL runtime role was accepted: {unsafe_privileges}")
+
+
+    try:
+        _assert_postgres_runtime_role_is_safe(Connection((False, False), (False, False), True))
+    except HTTPException as exc:
+        assert exc.status_code == 503
+        assert "own tenant-isolated tables" in exc.detail
+    else:
+        raise AssertionError("A PostgreSQL runtime role that owns RLS tables was accepted.")
+
+    for unsafe_definer in ((True, False, False), (False, True, False), (False, False, True), None):
+        try:
+            _assert_postgres_runtime_role_is_safe(Connection((False, False), definer_role=unsafe_definer))
+        except HTTPException as exc:
+            assert exc.status_code == 503
+            assert "NOLOGIN" in exc.detail
+        else:
+            raise AssertionError(f"Unsafe RLS function owner was accepted: {unsafe_definer}")

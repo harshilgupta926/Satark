@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timedelta, timezone
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -20,9 +21,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+import evidence_store
+
 from firstlight_wazuh import MAX_PAGE_SIZE, WazuhConnectorError, WazuhIndexerClient, WazuhIndexerConfig
 from satark_backend import (
-    Case, Evidence, IngestionCheckpoint, Membership, SessionLocal, Tenant, audit, set_rls_user_context, utcnow,
+    Case, Evidence, IngestionCheckpoint, Membership, SessionLocal, Tenant, audit,
+    _restrict_evidence_permissions, set_rls_user_context, utcnow,
 )
 
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
@@ -89,7 +93,10 @@ class WazuhSatarkWorker:
         self.page_size = page_size
         self.overlap = timedelta(seconds=overlap_seconds)
         self.initial_since = _parse_timestamp(initial_since, "FIRSTLIGHT_WAZUH_INITIAL_SINCE") if initial_since else None
-        self.evidence_dir = Path(evidence_dir or os.getenv("SATARK_EVIDENCE_DIR", "./data/evidence")).resolve()
+        raw_evidence_dir = Path(evidence_dir or os.getenv("SATARK_EVIDENCE_DIR", "./data/evidence")).expanduser()
+        if raw_evidence_dir.is_symlink():
+            raise WorkerConfigurationError("Evidence storage root must not be a symbolic link")
+        self.evidence_dir = raw_evidence_dir.resolve()
         agent_scope = hashlib.sha256(",".join(wazuh.config.allowed_agent_ids).encode("utf-8")).hexdigest()[:12]
         self.source_key = "wazuh-indexer:" + wazuh.config.index_pattern + ":" + agent_scope
         self._validate_target()
@@ -115,7 +122,7 @@ class WazuhSatarkWorker:
         try:
             membership = db.scalar(select(Membership).where(
                 Membership.tenant_id == self.tenant_id, Membership.user_id == self.actor_id,
-            ).with_for_update())
+            ))
             case = db.scalar(select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id))
             if not case or not membership or membership.role not in {"owner", "responder", "analyst"}:
                 raise WorkerConfigurationError("Target case or actor membership is no longer authorized")
@@ -190,26 +197,77 @@ class WazuhSatarkWorker:
         raw = snapshot.encode("utf-8")
         if not raw or len(raw) > MAX_SOURCE_BYTES:
             raise WorkerConfigurationError("Wazuh source snapshot exceeds the 4 MiB evidence limit")
-        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not hashlib.sha256(raw).hexdigest() == digest:
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), digest):
             raise WorkerConfigurationError("Wazuh source snapshot digest is invalid")
+        if evidence_store.backend_name() == "s3":
+            # Stable object identity makes replayed Wazuh windows idempotent and
+            # lets a retry reuse an already-written immutable source snapshot.
+            object_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"satark-wazuh:{self.tenant_id}:{self.case_id}:{digest}"))
+            try:
+                existing = evidence_store.get_object(
+                    evidence_store.build_location(self.tenant_id, self.case_id, object_id).uri()
+                )
+            except evidence_store.EvidenceNotFound:
+                existing = None
+            except evidence_store.EvidenceStoreError as exc:
+                raise WorkerConfigurationError("Wazuh S3 evidence storage is unavailable") from exc
+            if existing is not None:
+                if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
+                    raise WorkerConfigurationError("Existing Wazuh S3 source snapshot failed integrity verification")
+                return evidence_store.build_location(self.tenant_id, self.case_id, object_id).uri(), len(existing), False
+            try:
+                object_key = evidence_store.put_object(
+                    self.tenant_id, self.case_id, object_id, raw, digest
+                )
+            except evidence_store.EvidenceStoreError as exc:
+                raise WorkerConfigurationError("Wazuh S3 evidence storage is unavailable") from exc
+            return object_key, len(raw), True
+
         relative = f"{self.tenant_id}/{self.case_id}/wazuh/{digest}.json"
+        self.evidence_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _restrict_evidence_permissions(self.evidence_dir, directory=True)
         destination = (self.evidence_dir / relative).resolve()
         if self.evidence_dir not in destination.parents:
             raise WorkerConfigurationError("Evidence object path escaped the private storage root")
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        # Create each path component without following a pre-existing symlink.
+        current = self.evidence_dir
+        for part in Path(relative).parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise WorkerConfigurationError("Evidence storage path contains a symbolic link")
+            current.mkdir(mode=0o700, exist_ok=True)
+            _restrict_evidence_permissions(current, directory=True)
+        if destination.is_symlink():
+            raise WorkerConfigurationError("Evidence object must not be a symbolic link")
         if destination.exists():
+            if not destination.is_file():
+                raise WorkerConfigurationError("Existing Wazuh source snapshot is not a regular file")
             existing = destination.read_bytes()
-            if not hashlib.sha256(existing).hexdigest() == digest:
+            if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
                 raise WorkerConfigurationError("Existing Wazuh source snapshot failed integrity verification")
+            _restrict_evidence_permissions(destination, directory=False)
             return relative, len(existing), False
         temporary = destination.with_name(destination.name + "." + uuid.uuid4().hex + ".part")
+        descriptor = None
         try:
-            with temporary.open("xb") as handle:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(str(temporary), flags, 0o600)
+            with os.fdopen(descriptor, "wb") as handle:
+                descriptor = None
                 handle.write(raw)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, destination)
+            _restrict_evidence_permissions(destination, directory=False)
+            if os.name != "nt":
+                directory_fd = os.open(str(destination.parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
         finally:
+            if descriptor is not None:
+                os.close(descriptor)
             temporary.unlink(missing_ok=True)
         return relative, len(raw), True
 
@@ -227,10 +285,23 @@ class WazuhSatarkWorker:
         db = SessionLocal()
         set_rls_user_context(db, self.actor_id)
         try:
-            case = db.scalar(select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id).with_for_update())
+            if db.bind is not None and db.bind.dialect.name == "postgresql":
+                lock_key = int.from_bytes(
+                    hashlib.sha256(
+                        f"wazuh-evidence:{self.tenant_id}:{self.case_id}:{source_hash}".encode("utf-8")
+                    ).digest()[:8],
+                    "big",
+                    signed=True,
+                )
+                db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": lock_key})
+                case = db.scalar(select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id))
+            else:
+                case = db.scalar(
+                    select(Case).where(Case.id == self.case_id, Case.tenant_id == self.tenant_id).with_for_update()
+                )
             membership = db.scalar(select(Membership).where(
                 Membership.tenant_id == self.tenant_id, Membership.user_id == self.actor_id,
-            ).with_for_update())
+            ))
             if not case or not membership or membership.role not in {"owner", "responder", "analyst"}:
                 raise WorkerConfigurationError("Target case or actor membership is no longer authorized")
             existing = db.scalar(select(Evidence).where(
@@ -240,8 +311,9 @@ class WazuhSatarkWorker:
             ))
             if existing:
                 return False
+            stored_object_key = relative if evidence_store.is_s3_key(relative) else str((self.evidence_dir / relative).resolve())
             row = Evidence(
-                tenant_id=self.tenant_id, case_id=self.case_id, object_key=str((self.evidence_dir / relative).resolve()),
+                tenant_id=self.tenant_id, case_id=self.case_id, object_key=stored_object_key,
                 source_label="Wazuh", event_kind=record["event_kind"], observed_at=record["observed_at"],
                 summary=record["summary"], source_sha256=source_hash, size_bytes=byte_count,
                 content_type="application/json", original_filename="wazuh-source.json",
@@ -264,12 +336,18 @@ class WazuhSatarkWorker:
             if existing:
                 return False
             if created_object:
-                (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
+                if evidence_store.is_s3_key(relative):
+                    evidence_store.delete_object(relative)
+                else:
+                    (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
             raise
         except Exception:
             db.rollback()
             if created_object:
-                (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
+                if evidence_store.is_s3_key(relative):
+                    evidence_store.delete_object(relative)
+                else:
+                    (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
             raise
         finally:
             db.close()
@@ -292,7 +370,17 @@ class WazuhSatarkWorker:
                 )
                 db.add(row)
             else:
-                row.last_event_timestamp = cursor
+                # Multiple worker replicas can finish overlapping polls out of
+                # order. A late completion must never move the durable cursor
+                # backwards and force an unnecessary historical replay.
+                previous_cursor = row.last_event_timestamp
+                if previous_cursor.tzinfo is None:
+                    previous_cursor = previous_cursor.replace(tzinfo=timezone.utc)
+                candidate_cursor = cursor
+                if candidate_cursor.tzinfo is None:
+                    candidate_cursor = candidate_cursor.replace(tzinfo=timezone.utc)
+                if candidate_cursor > previous_cursor:
+                    row.last_event_timestamp = candidate_cursor
                 row.last_batch_count = count
                 row.last_status = status
                 row.last_error = error

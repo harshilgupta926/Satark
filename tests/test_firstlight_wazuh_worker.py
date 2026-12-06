@@ -102,6 +102,13 @@ def test_worker_persists_private_source_snapshot_evidence_and_checkpoint(databas
     assert first.metadata_json["source_object_path"].endswith(".json")
     raw = open(first.object_key, "rb").read()
     assert hashlib.sha256(raw).hexdigest() == first.source_sha256
+    if os.name != "nt":
+        import stat
+        stored = Path(first.object_key)
+        assert stat.S_IMODE(stored.stat().st_mode) == 0o600
+        assert stat.S_IMODE(stored.parent.stat().st_mode) == 0o700
+        assert stat.S_IMODE(stored.parents[1].stat().st_mode) == 0o700
+        assert stat.S_IMODE(stored.parents[2].stat().st_mode) == 0o700
     checkpoint = db.scalar(select(backend.IngestionCheckpoint))
     assert checkpoint.last_status == "ok"
     assert checkpoint.last_batch_count == 2
@@ -174,6 +181,26 @@ def test_worker_advances_checkpoint_after_empty_window(database):
         checkpoint_time = checkpoint_time.replace(tzinfo=timezone.utc)
     assert checkpoint_time > datetime(2026, 10, 20, tzinfo=timezone.utc)
     db.close()
+
+
+def test_checkpoint_cursor_never_regresses_after_out_of_order_worker_completion(database):
+    worker = seed_worker(FakeWazuh([]))
+    newer = datetime(2026, 11, 9, 12, 0, tzinfo=timezone.utc)
+    older = datetime(2026, 11, 9, 11, 0, tzinfo=timezone.utc)
+    worker._save_checkpoint(newer, 10, status="ok")
+    worker._save_checkpoint(older, 0, status="error", error="network_timeout_or_unavailable")
+
+    db = backend.SessionLocal()
+    try:
+        checkpoint = db.scalar(select(backend.IngestionCheckpoint))
+        cursor = checkpoint.last_event_timestamp
+        if cursor.tzinfo is None:
+            cursor = cursor.replace(tzinfo=timezone.utc)
+        assert cursor == newer
+        assert checkpoint.last_status == "error"
+        assert checkpoint.last_error == "network_timeout_or_unavailable"
+    finally:
+        db.close()
 
 
 def test_worker_does_not_advance_checkpoint_when_wazuh_page_fails(database):
@@ -258,3 +285,41 @@ def test_wazuh_retry_backoff_is_exponential_and_capped():
         _retry_delay(0, 1)
     with pytest.raises(ValueError):
         _retry_delay(30, 0)
+
+
+def test_worker_persists_wazuh_source_snapshots_to_configured_s3_backend(database, monkeypatch):
+    import evidence_store
+
+    monkeypatch.setenv("SATARK_EVIDENCE_BACKEND", "s3")
+    monkeypatch.setenv("SATARK_S3_BUCKET", "satark-evidence")
+    monkeypatch.setenv("SATARK_S3_PREFIX", "prod/")
+    timestamp = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+    item = event("s3-source", timestamp)
+    uploaded = {}
+
+    def missing(_key):
+        raise evidence_store.EvidenceNotFound("missing")
+
+    def put(tenant_id, case_id, evidence_id, raw, digest):
+        key = evidence_store.build_location(tenant_id, case_id, evidence_id).uri()
+        uploaded[key] = raw
+        return key
+
+    monkeypatch.setattr(evidence_store, "get_object", missing)
+    monkeypatch.setattr(evidence_store, "put_object", put)
+    result = seed_worker(FakeWazuh([item])).run_once()
+    assert result["persisted"] == 1
+
+    db = backend.SessionLocal()
+    try:
+        row = db.scalar(select(backend.Evidence).where(
+            backend.Evidence.tenant_id == TENANT,
+            backend.Evidence.case_id == CASE,
+        ))
+        assert row is not None
+        assert row.object_key.startswith("s3://satark-evidence/prod/")
+        assert uploaded[row.object_key]
+        assert hashlib.sha256(uploaded[row.object_key]).hexdigest() == row.source_sha256
+        assert row.metadata_json["source_object_path"] == row.object_key
+    finally:
+        db.close()

@@ -8,11 +8,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import signal
+import threading
 import time
 from datetime import timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select, update
 
 from firstlight_engine import investigate_case, sha256_record
 from firstlight_agents import run_independent_agents
@@ -30,20 +32,50 @@ def canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
+def _lease_is_current(job: InvestigationJob, now=None) -> bool:
+    lease_until = job.lease_until
+    if lease_until is None:
+        return False
+    if lease_until.tzinfo is None:
+        lease_until = lease_until.replace(tzinfo=timezone.utc)
+    return lease_until >= (now or utcnow())
+
+
 class InvestigationJobWorker:
-    def __init__(self, lease_seconds: int = 120):
+    def __init__(self, lease_seconds: int = 120, retry_base_seconds: float = 5):
         if not 15 <= lease_seconds <= 600:
             raise ValueError("lease_seconds must be between 15 and 600")
+        if not 1 <= float(retry_base_seconds) <= 60:
+            raise ValueError("retry_base_seconds must be between 1 and 60")
         self.lease_seconds = lease_seconds
+        self.retry_base_seconds = float(retry_base_seconds)
 
     def claim(self):
         db = SessionLocal()
         set_rls_worker_context(db)
         try:
             now = utcnow()
+            retry_ready_before = case(
+                (InvestigationJob.attempts <= 1,
+                    now - timedelta(seconds=self.retry_base_seconds)),
+                (InvestigationJob.attempts == 2,
+                    now - timedelta(seconds=min(60.0, self.retry_base_seconds * 2))),
+                (InvestigationJob.attempts == 3,
+                    now - timedelta(seconds=min(60.0, self.retry_base_seconds * 4))),
+                (InvestigationJob.attempts == 4,
+                    now - timedelta(seconds=min(60.0, self.retry_base_seconds * 8))),
+                else_=now - timedelta(seconds=min(60.0, self.retry_base_seconds * 16)),
+            )
+            queued_ready = (InvestigationJob.status == "queued") & or_(
+                InvestigationJob.attempts == 0,
+                InvestigationJob.attempts >= InvestigationJob.max_attempts,
+                InvestigationJob.updated_at <= retry_ready_before,
+            )
+            expired_running = (InvestigationJob.status == "running") & (
+                InvestigationJob.lease_until.is_(None) | (InvestigationJob.lease_until < now)
+            )
             query = (select(InvestigationJob)
-                .where(or_(InvestigationJob.status == "queued",
-                    (InvestigationJob.status == "running") & (InvestigationJob.lease_until < now)))
+                .where(or_(queued_ready, expired_running))
                 .order_by(InvestigationJob.created_at.asc())
                 .limit(1)
                 .with_for_update(skip_locked=True))
@@ -61,19 +93,56 @@ class InvestigationJobWorker:
             job.lease_until = now + timedelta(seconds=self.lease_seconds)
             job.updated_at = now
             db.commit()
-            return job.id
+            return job.id, job.attempts
         finally:
             db.close()
 
+    def _heartbeat(self, job_id: str, attempt: int, stop: threading.Event, lost: threading.Event) -> None:
+        interval = max(1.0, self.lease_seconds / 3)
+        while not stop.wait(interval):
+            db = SessionLocal()
+            try:
+                set_rls_worker_context(db)
+                now = utcnow()
+                result = db.execute(update(InvestigationJob).where(
+                    InvestigationJob.id == job_id,
+                    InvestigationJob.status == "running",
+                    InvestigationJob.attempts == attempt,
+                    InvestigationJob.lease_until >= now,
+                ).values(lease_until=now + timedelta(seconds=self.lease_seconds), updated_at=now))
+                db.commit()
+                if result.rowcount != 1:
+                    lost.set()
+                    return
+            except Exception:
+                db.rollback()
+                # Fail closed: a worker that cannot prove its lease is current
+                # must not publish a report or overwrite a newer attempt.
+                lost.set()
+                return
+            finally:
+                db.close()
+
     def run_once(self):
-        job_id = self.claim()
-        if not job_id:
+        claimed = self.claim()
+        if not claimed:
             return {"status": "idle"}
+        job_id, attempt = claimed
+        stop_heartbeat = threading.Event()
+        lease_lost = threading.Event()
+        heartbeat = threading.Thread(
+            target=self._heartbeat,
+            args=(job_id, attempt, stop_heartbeat, lease_lost),
+            name=f"firstlight-lease-{job_id[:8]}",
+            daemon=True,
+        )
+        heartbeat.start()
         db = SessionLocal()
         set_rls_worker_context(db)
         try:
             job = db.get(InvestigationJob, job_id)
-            if not job or job.status != "running":
+            if (not job or job.status != "running" or job.attempts != attempt
+                    or lease_lost.is_set()):
                 return {"status": "lost_lease", "job_id": job_id}
             set_rls_user_context(db, job.requested_by)
             case = db.scalar(select(Case).where(Case.id == job.case_id, Case.tenant_id == job.tenant_id))
@@ -193,6 +262,18 @@ class InvestigationJobWorker:
                     ))
             db.add(report)
             db.flush()
+            # Fence stale workers immediately before publishing results. A
+            # reclaimed job has a newer attempt number and cannot be overwritten.
+            if lease_lost.is_set():
+                raise ValueError("lease_lost")
+            current_job = db.scalar(select(InvestigationJob).where(
+                InvestigationJob.id == job_id
+            ).with_for_update().execution_options(populate_existing=True))
+            if (not current_job or current_job.status != "running"
+                    or current_job.attempts != attempt
+                    or not _lease_is_current(current_job)):
+                return {"status": "lost_lease", "job_id": job_id}
+            job = current_job
             job.status = "succeeded"
             job.result = payload
             job.result_sha256 = digest
@@ -201,33 +282,87 @@ class InvestigationJobWorker:
             job.updated_at = utcnow()
             audit(db, job.tenant_id, job.requested_by, "investigation.completed",
                 {"job_id": job.id, "report_id": report.id, "result_sha256": digest})
+            if lease_lost.is_set():
+                raise ValueError("lease_lost")
             db.commit()
             return {"status": "succeeded", "job_id": job.id, "result_sha256": digest}
         except Exception as exc:
             db.rollback()
+            if lease_lost.is_set() or str(exc) == "lease_lost":
+                return {"status": "lost_lease", "job_id": job_id}
             code = str(exc) if str(exc) in {
                 "case_not_found", "evidence_limit_exceeded", "evidence_object_missing",
                 "evidence_object_too_large", "case_evidence_bytes_exceeded", "result_too_large",
             } else "investigation_failed"
-            job = db.get(InvestigationJob, job_id)
-            if job:
+            job = db.scalar(select(InvestigationJob).where(
+                InvestigationJob.id == job_id
+            ).with_for_update())
+            if (job and job.status == "running" and job.attempts == attempt
+                    and _lease_is_current(job)):
                 job.error_code = code
                 job.status = "queued" if job.attempts < job.max_attempts else "failed"
                 job.lease_until = None
                 job.updated_at = utcnow()
                 db.commit()
-            return {"status": "failed", "job_id": job_id, "error_code": code}
+                return {"status": "failed", "job_id": job_id, "error_code": code}
+            return {"status": "lost_lease", "job_id": job_id}
         finally:
+            stop_heartbeat.set()
+            heartbeat.join(timeout=max(2.0, self.lease_seconds / 3 + 1))
             db.close()
 
 
+def _retry_delay(base_seconds: float, consecutive_failures: int) -> float:
+    """Bounded exponential backoff for database outages and failed job retries."""
+    base = max(1.0, float(base_seconds))
+    exponent = min(4, max(0, int(consecutive_failures) - 1))
+    return min(60.0, base * (2 ** exponent))
+
+
 def main():
-    poll = max(1, min(60, int(os.getenv("FIRSTLIGHT_JOB_POLL_SECONDS", "5"))))
-    worker = InvestigationJobWorker(int(os.getenv("FIRSTLIGHT_JOB_LEASE_SECONDS", "120")))
-    while True:
-        result = worker.run_once()
-        if result["status"] == "idle":
-            time.sleep(poll)
+    poll = max(1.0, min(60.0, float(os.getenv("FIRSTLIGHT_JOB_POLL_SECONDS", "5"))))
+    worker = InvestigationJobWorker(
+        int(os.getenv("FIRSTLIGHT_JOB_LEASE_SECONDS", "120")),
+        float(os.getenv("FIRSTLIGHT_JOB_RETRY_BASE_SECONDS", str(poll))),
+    )
+    stop = threading.Event()
+
+    def request_stop(_signum, _frame):
+        stop.set()
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+    consecutive_failures = 0
+    while not stop.is_set():
+        try:
+            result = worker.run_once()
+            status = result.get("status")
+            if status == "idle":
+                consecutive_failures = 0
+                stop.wait(poll)
+            elif status == "failed":
+                consecutive_failures += 1
+                delay = _retry_delay(poll, consecutive_failures)
+                print(json.dumps({
+                    "status": "retry_backoff",
+                    "error_code": result.get("error_code", "investigation_failed"),
+                    "retry_in_seconds": delay,
+                }), flush=True)
+                stop.wait(delay)
+            elif status == "lost_lease":
+                stop.wait(min(poll, 2.0))
+            else:
+                consecutive_failures = 0
+        except Exception:
+            consecutive_failures += 1
+            delay = _retry_delay(poll, consecutive_failures)
+            # Driver errors can contain connection strings; log only a safe code.
+            print(json.dumps({
+                "status": "worker_unavailable",
+                "error_code": "worker_unavailable",
+                "retry_in_seconds": delay,
+            }), flush=True)
+            stop.wait(delay)
 
 
 if __name__ == "__main__":

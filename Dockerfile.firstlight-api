@@ -22,7 +22,9 @@ COPY evidence_store.py ./evidence_store.py
 COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
 COPY scripts/satark_backup.py ./scripts/satark_backup.py
+COPY scripts/harden_postgres_roles.py ./scripts/harden_postgres_roles.py
+COPY scripts/start_firstlight_api.sh ./scripts/start_firstlight_api.sh
 RUN mkdir -p /data/evidence /backups && chown -R 10001:10001 /data /backups
 USER 10001:10001
 EXPOSE 8788
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn firstlight_api:app --host 0.0.0.0 --port 8788 --proxy-headers --forwarded-allow-ips=\"${SATARK_TRUSTED_PROXY_IPS:-*}\""]
+CMD ["sh", "/app/scripts/start_firstlight_api.sh"]

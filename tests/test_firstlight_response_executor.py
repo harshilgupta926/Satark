@@ -1,6 +1,10 @@
 from datetime import datetime, timedelta, timezone
+import os
 import sqlite3
+import stat
+import tempfile
 import unittest
+from pathlib import Path
 
 from firstlight_response_executor import ResponseExecutionError, ResponseLedger
 
@@ -30,6 +34,29 @@ class ResponseLedgerTests(unittest.TestCase):
     def approve(self):
         return self.ledger.decide(self.approval.approval_id, tenant_id="tenant-a", case_id="case-a",
                                   decided_by="approver-b", approve=True, decision_reason="Reviewed evidence")
+
+    def test_persistent_response_ledger_uses_private_file_and_directory_permissions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "private-ledger"
+            database = directory / "response.sqlite3"
+            ledger = ResponseLedger(database)
+            try:
+                ledger.create_approval(
+                    tenant_id="tenant-a", case_id="case-a", requested_by="analyst-a",
+                    action="wazuh.block_ip", target="001", reason="test",
+                    payload={"ip_address": "203.0.113.42"},
+                    idempotency_key="private-ledger-permissions-01",
+                )
+                if os.name != "nt":
+                    self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
+                    self.assertEqual(stat.S_IMODE(database.stat().st_mode), 0o600)
+                    for suffix in ("-wal", "-shm"):
+                        sidecar = Path(str(database) + suffix)
+                        if sidecar.exists():
+                            self.assertEqual(stat.S_IMODE(sidecar.stat().st_mode), 0o600)
+            finally:
+                ledger.close()
+
 
     def test_four_eyes_prevents_self_approval(self):
         with self.assertRaisesRegex(ResponseExecutionError, "requester cannot"):

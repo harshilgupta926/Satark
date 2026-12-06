@@ -4,14 +4,16 @@ The production backup service uses the open-source [Restic](https://restic.net/)
 
 ## Configure an independent destination
 
-Use a bucket/account that is not on the SATARK application host. For an S3-compatible provider, add these values to the private root `.env` file:
+Use a bucket/account that is not on the SATARK application host. For an S3-compatible Restic destination, put static AWS credentials in the optional gitignored `./secrets/aws-backup.env` file (or use the host's workload identity). Do not put credentials in the committed template or pass empty credential variables, which can shadow workload identity.
 
 ```dotenv
-RESTIC_REPOSITORY=s3:https://s3.example.net/your-private-bucket/satark
+# ./secrets/aws-backup.env — chmod 600; never commit
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-AWS_DEFAULT_REGION=...
+AWS_DEFAULT_REGION=us-east-1
 ```
+
+The S3 evidence store is configured separately with `SATARK_EVIDENCE_BACKEND=s3`, `SATARK_S3_BUCKET`, `SATARK_S3_PREFIX`, and `SATARK_S3_REGION` in the private root `.env`. Use separate optional files: `aws-api.env` (API read/write), `aws-evidence-read.env` (investigation GetObject only), `aws-evidence-write.env` (Wazuh read/write), and `aws-backup.env` (evidence read plus Restic repository access).
 
 Create `secrets/backup/restic-password` with a long, unique Restic repository password and protect it:
 
@@ -51,6 +53,7 @@ Do not restore over the live database or evidence volume. On an isolated recover
 2. Restore the snapshot to a temporary directory: `restic restore <snapshot-id> --target /recovery/restore`.
 3. Run `python scripts/satark_backup.py verify /recovery/restore/backups/satark-....tar.gz`.
 4. Restore into an empty isolated PostgreSQL database and evidence directory using `python scripts/satark_backup.py restore <archive> --database-url <isolated-target-url> --evidence-dir /recovery/evidence --response-ledger /recovery/firstlight-response.sqlite3`.
-5. Verify evidence hashes, FIRSTLIGHT response ledger integrity, login/MFA recovery, case access and application readiness before considering failover.
+5. Start the API on the isolated host with the dedicated migration/admin URL configured. Its startup hardener must transfer the restored tenant-access SECURITY DEFINER function to the NOLOGIN, non-bypass owner, reapply runtime DML grants, and complete migrations before the API starts.
+6. Wait for `/api/health/storage` to return HTTP 200, then verify evidence hashes, FIRSTLIGHT response ledger integrity, login/MFA recovery and cross-tenant isolation before considering failover. Do not expose the restored application while readiness is failing.
 
 The repository destination, access keys, password vault and recovery host must be independent of the production host. CI's local PostgreSQL round-trip test is not a substitute for a real off-host recovery exercise. The backup service fails closed if Restic is not configured or the remote repository is unavailable.
