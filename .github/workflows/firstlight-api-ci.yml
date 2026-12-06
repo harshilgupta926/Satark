@@ -216,10 +216,20 @@ jobs:
           psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "SELECT value FROM public.role_hardening_existing WHERE id = 1"
           psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.role_hardening_existing VALUES (2, 'runtime-write')"
           psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.role_hardening_future VALUES (1, 'future-default-privilege')"
-          if psql "$RUNTIME_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_denied (id integer)"; then
-            echo "Runtime role unexpectedly created a table." >&2
-            exit 1
-          fi
+          python - "$RUNTIME_URL" <<'PY'
+          import subprocess
+          import sys
+          result = subprocess.run(
+              ["psql", sys.argv[1], "-v", "ON_ERROR_STOP=1", "-c",
+               "CREATE TABLE public.role_hardening_denied (id integer)"],
+              capture_output=True, text=True,
+          )
+          if result.returncode == 0:
+              raise SystemExit("Runtime role unexpectedly created a table.")
+          if "permission denied" not in result.stderr.lower():
+              raise SystemExit("Runtime DDL failed for an unexpected reason: " + result.stderr)
+          print("Runtime DDL correctly denied by PostgreSQL.")
+          PY
           test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_runtime'")" = "f:f"
           test "$(psql -Atc "SELECT rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_backup'")" = "f:t"
           test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_rls_definer'")" = "f:f:f"
