@@ -190,8 +190,32 @@ class WazuhSatarkWorker:
         raw = snapshot.encode("utf-8")
         if not raw or len(raw) > MAX_SOURCE_BYTES:
             raise WorkerConfigurationError("Wazuh source snapshot exceeds the 4 MiB evidence limit")
-        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not hashlib.sha256(raw).hexdigest() == digest:
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), digest):
             raise WorkerConfigurationError("Wazuh source snapshot digest is invalid")
+        if evidence_store.backend_name() == "s3":
+            # Stable object identity makes replayed Wazuh windows idempotent and
+            # lets a retry reuse an already-written immutable source snapshot.
+            object_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"satark-wazuh:{self.tenant_id}:{self.case_id}:{digest}"))
+            try:
+                existing = evidence_store.get_object(
+                    evidence_store.build_location(self.tenant_id, self.case_id, object_id).uri()
+                )
+            except evidence_store.EvidenceNotFound:
+                existing = None
+            except evidence_store.EvidenceStoreError as exc:
+                raise WorkerConfigurationError("Wazuh S3 evidence storage is unavailable") from exc
+            if existing is not None:
+                if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
+                    raise WorkerConfigurationError("Existing Wazuh S3 source snapshot failed integrity verification")
+                return evidence_store.build_location(self.tenant_id, self.case_id, object_id).uri(), len(existing), False
+            try:
+                object_key = evidence_store.put_object(
+                    self.tenant_id, self.case_id, object_id, raw, digest
+                )
+            except evidence_store.EvidenceStoreError as exc:
+                raise WorkerConfigurationError("Wazuh S3 evidence storage is unavailable") from exc
+            return object_key, len(raw), True
+
         relative = f"{self.tenant_id}/{self.case_id}/wazuh/{digest}.json"
         destination = (self.evidence_dir / relative).resolve()
         if self.evidence_dir not in destination.parents:
@@ -199,7 +223,7 @@ class WazuhSatarkWorker:
         destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.exists():
             existing = destination.read_bytes()
-            if not hashlib.sha256(existing).hexdigest() == digest:
+            if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
                 raise WorkerConfigurationError("Existing Wazuh source snapshot failed integrity verification")
             return relative, len(existing), False
         temporary = destination.with_name(destination.name + "." + uuid.uuid4().hex + ".part")
@@ -240,8 +264,9 @@ class WazuhSatarkWorker:
             ))
             if existing:
                 return False
+            stored_object_key = relative if evidence_store.is_s3_key(relative) else str((self.evidence_dir / relative).resolve())
             row = Evidence(
-                tenant_id=self.tenant_id, case_id=self.case_id, object_key=str((self.evidence_dir / relative).resolve()),
+                tenant_id=self.tenant_id, case_id=self.case_id, object_key=stored_object_key,
                 source_label="Wazuh", event_kind=record["event_kind"], observed_at=record["observed_at"],
                 summary=record["summary"], source_sha256=source_hash, size_bytes=byte_count,
                 content_type="application/json", original_filename="wazuh-source.json",
@@ -264,12 +289,18 @@ class WazuhSatarkWorker:
             if existing:
                 return False
             if created_object:
-                (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
+                if evidence_store.is_s3_key(relative):
+                    evidence_store.delete_object(relative)
+                else:
+                    (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
             raise
         except Exception:
             db.rollback()
             if created_object:
-                (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
+                if evidence_store.is_s3_key(relative):
+                    evidence_store.delete_object(relative)
+                else:
+                    (self.evidence_dir / relative).resolve().unlink(missing_ok=True)
             raise
         finally:
             db.close()
