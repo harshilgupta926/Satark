@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import SiteHeader from '../site-header';
 import { LatticeLoader, ThoughtLine } from '../../components/react-bits';
 import ServiceReadiness from '../../components/service-readiness';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib/satark-auth';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
 import { parseEmlWithHashes } from '../../lib/eml-parser.mjs';
 
@@ -64,6 +66,89 @@ export default function InvestigatePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Analysis | null>(null);
+  const [caseTenantId, setCaseTenantId] = useState('');
+  const [caseOptions, setCaseOptions] = useState<Array<{ id: string; title: string; status: string }>>([]);
+  const [selectedCaseId, setSelectedCaseId] = useState('');
+  const [casesLoading, setCasesLoading] = useState(false);
+  const [savingCase, setSavingCase] = useState(false);
+  const [saveCaseError, setSaveCaseError] = useState('');
+  const [savedCaseId, setSavedCaseId] = useState('');
+
+  useEffect(() => {
+    if (!result) return;
+    let cancelled = false;
+    setCasesLoading(true);
+    setSaveCaseError('');
+    void (async () => {
+      try {
+        const tenants = await listMyTenants();
+        if (cancelled) return;
+        const active = getActiveTenant();
+        const chosenTenant = (active && tenants.some((t) => t.id === active) ? active : tenants[0]?.id) || '';
+        setCaseTenantId(chosenTenant);
+        if (!chosenTenant) {
+          setCaseOptions([]);
+          setSelectedCaseId('');
+          return;
+        }
+        const cases = (await listCases(chosenTenant)) as Array<{ id: string; title: string; status: string }>;
+        if (cancelled) return;
+        setCaseOptions(cases);
+        setSelectedCaseId((prev) => (prev && cases.some((c: { id: string }) => c.id === prev) ? prev : cases[0]?.id || ''));
+      } catch (err) {
+        if (!cancelled) setSaveCaseError(err instanceof Error ? err.message : 'Unable to load FIRSTLIGHT cases.');
+      } finally {
+        if (!cancelled) setCasesLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [result]);
+
+  async function saveToCase() {
+    if (!result || !caseTenantId || !selectedCaseId || savingCase) return;
+    setSavingCase(true);
+    setSaveCaseError('');
+    setSavedCaseId('');
+    try {
+      const session = await getSession();
+      const lines = [
+        `[Investigate] ${result.threat_category} (Risk ${result.risk_score}/100 · Model: ${result.model})`,
+        `Summary: ${result.summary}`,
+      ];
+      if (result.key_indicators.length > 0) {
+        lines.push(`Key indicators: ${result.key_indicators.slice(0, 6).join('; ')}`);
+      }
+      if (result.deterministic_signals.length > 0) {
+        lines.push(`Deterministic signals: ${result.deterministic_signals.slice(0, 6).join('; ')}`);
+      }
+      if (emlInfo) {
+        lines.push(`EML headers: From=${emlInfo.from || '(unknown)'}, Subject=${emlInfo.subject || '(none)'}, SPF=${emlInfo.authResults.spf}, DKIM=${emlInfo.authResults.dkim}, DMARC=${emlInfo.authResults.dmarc}`);
+      }
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+      const res = await fetch('/api/cases/notes', {
+        method: 'POST',
+        headers,
+        cache: 'no-store',
+        body: JSON.stringify({
+          tenant_id: caseTenantId,
+          case_id: selectedCaseId,
+          body: lines.join('\n'),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to save note (${res.status})`);
+      }
+      setSavedCaseId(selectedCaseId);
+    } catch (err) {
+      setSaveCaseError(err instanceof Error ? err.message : 'Unable to save analysis to case.');
+    } finally {
+      setSavingCase(false);
+    }
+  }
 
   async function loadEmlFile(file: File | null) {
     if (!file) return;
@@ -261,6 +346,45 @@ export default function InvestigatePage() {
               : <p className="field-note">No automated next steps were returned. Verify the source independently before acting.</p>}
             {result.limitations.length > 0 && <><h3>Limitations</h3><ul>{result.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
             <p className="hint">{result.notice} · Model: {result.model}</p>
+
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border, #263143)' }}>
+              <h3>Save to FIRSTLIGHT case</h3>
+              {casesLoading ? (
+                <p className="hint">Loading workspace cases…</p>
+              ) : caseOptions.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 8 }}>
+                  <label htmlFor="investigate-case-select" className="hint">Target case:</label>
+                  <select
+                    id="investigate-case-select"
+                    value={selectedCaseId}
+                    onChange={(e) => { setSelectedCaseId(e.target.value); setSavedCaseId(''); }}
+                    style={{ padding: '6px 10px', borderRadius: 6 }}
+                  >
+                    {caseOptions.map((c) => (
+                      <option key={c.id} value={c.id}>{c.title} ({c.status})</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={savingCase || !selectedCaseId}
+                    onClick={saveToCase}
+                  >
+                    {savingCase ? 'Saving…' : 'Save note to case'}
+                  </button>
+                  {savedCaseId && (
+                    <span className="hint" role="status">
+                      Saved to case. <Link href={`/firstlight?case_id=${encodeURIComponent(savedCaseId)}`}>Open in FIRSTLIGHT</Link>
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="hint">
+                  No cases found in this workspace yet. <Link href="/cases">Create a case</Link> to attach investigation notes.
+                </p>
+              )}
+              {saveCaseError && <p className="error" role="alert" style={{ marginTop: 8 }}>{saveCaseError}</p>}
+            </div>
           </section>}
         </section>
         <div className="notice-panel"><strong>How to read the result</strong><p>A risk score is a triage signal, not proof that content is malicious or safe. Verify important claims through a trusted channel you open independently.</p></div>
