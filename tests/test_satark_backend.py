@@ -956,9 +956,12 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
                 return self.row[0]
             return self.row
 
+        def scalar_one(self):
+            return self.scalar_one_or_none()
+
     class Connection:
-        def __init__(self, row, privileges=(False, False), owns_rls_tables=False,
-                     definer_role=(False, False, False), function_owner="satark_rls_definer"):
+        def __init__(self, row, privileges=(False, False, False), owns_rls_tables=False,
+                     definer_role=(False,) * 11, function_owner="satark_rls_definer"):
             self.row = row
             self.privileges = privileges
             self.owns_rls_tables = owns_rls_tables
@@ -968,11 +971,17 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
         def execute(self, statement):
             statement_text = str(statement)
             if "to_regprocedure" in statement_text:
-                return Result((self.function_owner,))
+                return Result((self.function_owner, ["search_path=pg_catalog, public, pg_temp"]))
             if "satark_worker" in statement_text and "has_table_privilege" in statement_text:
-                return Result((False,) * 15 + (True,) * 7 + (False,))
+                return Result((False,) * 16 + (True,) * 7 + (False,))
             if "satark_worker" in statement_text and "pg_roles" in statement_text:
                 return Result((True, False, False, False, False, False, False))
+            if "satark_ingest" in statement_text and "has_table_privilege" in statement_text:
+                return Result((False,) * 13 + (True,) * 9 + (False,))
+            if "satark_ingest" in statement_text and "pg_roles" in statement_text:
+                return Result((True, False, False, False, False, False, False))
+            if "pg_auth_members" in statement_text and "current_user" in statement_text:
+                return Result(False)
             if "relrowsecurity" in statement_text:
                 return Result((self.owns_rls_tables,))
             if "satark_rls_definer" in statement_text and "pg_roles" in statement_text:
@@ -997,7 +1006,7 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
             _assert_postgres_runtime_role_is_safe(Connection((False, False), unsafe_privileges))
         except HTTPException as exc:
             assert exc.status_code == 503
-            assert "CREATE privileges" in exc.detail
+            assert "CREATE or TEMP privileges" in exc.detail
         else:
             raise AssertionError(f"Overprivileged PostgreSQL runtime role was accepted: {unsafe_privileges}")
 

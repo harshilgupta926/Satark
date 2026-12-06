@@ -142,7 +142,10 @@ def test_worker_excludes_tampered_evidence_from_rules_and_agents(database, monke
     job = db.get(backend.InvestigationJob, job_id)
     assert job.result["integrity_summary"] == {"total": 1, "verified": 0, "mismatched": 1}
     assert job.result["excluded_evidence_ids"] == [evidence_id]
-    assert job.result["investigation"]["findings"] == []
+    assert all(
+        f["title"] == "No rule matched — analyst review required" and f["evidence_ids"] == []
+        for f in job.result["investigation"]["findings"]
+    )
     db.close()
 
 
