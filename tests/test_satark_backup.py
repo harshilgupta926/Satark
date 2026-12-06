@@ -179,7 +179,16 @@ class SatarkBackupTests(unittest.TestCase):
             self.assertFalse(target_database.exists())
 
 
-    def test_backup_refuses_s3_evidence_instead_of_creating_incomplete_archive(self):
+    def test_s3_evidence_is_exported_and_restored_without_original_bucket(self):
+        import hashlib
+        from evidence_store import get_object
+
+        tenant = "11111111-1111-4111-8111-111111111111"
+        case = "22222222-2222-4222-8222-222222222222"
+        evidence_id = "33333333-3333-4333-8333-333333333333"
+        payload = b"private S3 evidence bytes"
+        digest = hashlib.sha256(payload).hexdigest()
+        object_key = f"s3://satark-evidence/prod/{tenant}/{case}/{evidence_id}"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             database = root / "source.db"
@@ -187,15 +196,35 @@ class SatarkBackupTests(unittest.TestCase):
             evidence.mkdir()
             with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute(
-                    "CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, object_key TEXT, source_sha256 TEXT)"
+                    "CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, tenant_id TEXT, case_id TEXT, object_key TEXT, source_sha256 TEXT)"
                 )
                 connection.execute(
-                    "INSERT INTO satark_evidence(id, object_key, source_sha256) VALUES (?, ?, ?)",
-                    ("s3-object", "s3://private-bucket/tenant/case/object", "0" * 64),
+                    "INSERT INTO satark_evidence VALUES (?, ?, ?, ?, ?)",
+                    (evidence_id, tenant, case, object_key, digest),
                 )
-            with self.assertRaisesRegex(RuntimeError, "S3-backed evidence"):
-                create_backup(root / "incomplete.tar.gz", f"sqlite:///{database}", evidence)
-            self.assertFalse((root / "incomplete.tar.gz").exists())
+            with mock.patch.dict(os.environ, {
+                "SATARK_S3_BUCKET": "satark-evidence",
+                "SATARK_S3_PREFIX": "prod/",
+            }), mock.patch("evidence_store.get_object", return_value=payload):
+                archive = root / "s3-backup.tar.gz"
+                manifest = create_backup(archive, f"sqlite:///{database}", evidence)
+            self.assertEqual(manifest["evidence_backend"], "s3")
+            self.assertEqual(manifest["evidence_objects_verified"], 1)
+            self.assertEqual(verify_backup(archive)["evidence_backend"], "s3")
+
+            restored_database = root / "restored.db"
+            restored_evidence = root / "restored-evidence"
+            restore_backup(archive, f"sqlite:///{restored_database}", restored_evidence)
+            with closing(sqlite3.connect(restored_database)) as connection, connection:
+                restored_key = connection.execute(
+                    "SELECT object_key FROM satark_evidence WHERE id = ?", (evidence_id,)
+                ).fetchone()[0]
+            restored_path = Path(restored_key)
+            self.assertTrue(restored_path.is_file())
+            self.assertEqual(restored_path.read_bytes(), payload)
+            self.assertEqual(restored_key, str(
+                restored_evidence / "_satark_s3_export" / tenant / case / evidence_id
+            ))
 
     def test_backup_refuses_missing_or_tampered_referenced_evidence(self):
         with tempfile.TemporaryDirectory() as temporary:
