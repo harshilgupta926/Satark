@@ -51,7 +51,8 @@ python /app/scripts/satark_backup.py verify "$ARCHIVE"
 
 # Restic encrypts and uploads the archive to the independently configured
 # repository. A local archive is never reported as a successful offsite backup.
-restic backup --tag satark --host "$SATARK_BACKUP_HOST" "$ARCHIVE"
+RESTIC_BACKUP_OUTPUT=$(restic backup --json --tag satark --host "$SATARK_BACKUP_HOST" "$ARCHIVE")
+SNAPSHOT_ID=$(printf '%s\n' "$RESTIC_BACKUP_OUTPUT" | python -c 'import json,sys; rows=[json.loads(line) for line in sys.stdin if line.strip()]; summary=next((row for row in reversed(rows) if row.get("message_type") == "summary"), None); assert summary and summary.get("snapshot_id"), "Restic did not return a snapshot ID"; print(summary["snapshot_id"])')
 restic forget --tag satark \
   --keep-daily "${RESTIC_KEEP_DAILY:-7}" \
   --keep-weekly "${RESTIC_KEEP_WEEKLY:-4}" \
@@ -59,7 +60,7 @@ restic forget --tag satark \
   --prune
 # Verify after pruning so the integrity check covers the final repository state.
 restic check --read-data-subset="$RESTIC_CHECK_SUBSET"
-restic snapshots --json --tag satark | python -c 'import json,sys; rows=json.load(sys.stdin); assert rows, "No SATARK Restic snapshots are visible after backup"'
+restic snapshots --json --tag satark | python -c 'import json,sys; rows=json.load(sys.stdin); expected=sys.argv[1]; assert any(row.get("id") == expected or row.get("short_id") == expected[:8] for row in rows), "The newly created SATARK snapshot is not visible after retention pruning"' "$SNAPSHOT_ID"
 UPLOAD_VERIFIED=1
 
 echo "SATARK encrypted offsite backup and repository verification succeeded."
