@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Smoke-test the exact SATARK APK on an Android emulator.
 
-The accessibility hierarchy is viewport-scoped on some Android images, so
-inspect multiple scroll positions instead of assuming every card is visible
-in the first dump. This is a launch/UI smoke test, not physical-device QA.
+The check selects and scans a harmless fixture through Android DocumentsUI,
+verifies the rendered SHA-256 evidence output, and exercises scan-history
+filters. It is not full control coverage or physical-device QA.
 """
 from __future__ import annotations
 
