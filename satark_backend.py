@@ -923,6 +923,15 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             503,
             "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
         )
+    runtime_memberships = connection.execute(text("""
+        SELECT EXISTS (
+            SELECT 1 FROM pg_auth_members
+            WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+               OR roleid = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        )
+    """)).scalar_one()
+    if runtime_memberships:
+        raise HTTPException(503, "PostgreSQL runtime credentials must not have or grant role memberships.")
     create_privileges = connection.execute(text("""
         SELECT
             has_schema_privilege(current_user, 'public', 'CREATE'),
@@ -954,7 +963,12 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
         SELECT rolcanlogin, rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole,
                rolreplication, has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
                has_database_privilege('satark_rls_definer', current_database(), 'CREATE'),
-               has_database_privilege('satark_rls_definer', current_database(), 'TEMP')
+               has_database_privilege('satark_rls_definer', current_database(), 'TEMP'),
+               EXISTS (
+                   SELECT 1 FROM pg_auth_members
+                   WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_rls_definer')
+                      OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_rls_definer')
+               )
         FROM pg_roles
         WHERE rolname = 'satark_rls_definer'
     """)).one_or_none()
@@ -965,7 +979,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     """)).one_or_none()
     if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1]) or bool(definer_role[2])
             or bool(definer_role[3]) or bool(definer_role[4]) or bool(definer_role[5]) or bool(definer_role[6])
-            or bool(definer_role[7]) or bool(definer_role[8]) or bool(definer_role[9])
+            or bool(definer_role[7]) or bool(definer_role[8]) or bool(definer_role[9]) or bool(definer_role[10])
             or function_security is None or function_security[0] != "satark_rls_definer"
             or "search_path=pg_catalog, public, pg_temp" not in (function_security[1] or [])):
         raise HTTPException(
