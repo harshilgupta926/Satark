@@ -181,3 +181,49 @@ class SatarkBackupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+    def test_backup_refuses_s3_evidence_instead_of_creating_incomplete_archive(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            database = root / "source.db"
+            evidence = root / "evidence"
+            evidence.mkdir()
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, object_key TEXT, source_sha256 TEXT)"
+                )
+                connection.execute(
+                    "INSERT INTO satark_evidence(id, object_key, source_sha256) VALUES (?, ?, ?)",
+                    ("s3-object", "s3://private-bucket/tenant/case/object", "0" * 64),
+                )
+            with self.assertRaisesRegex(RuntimeError, "S3-backed evidence"):
+                create_backup(root / "incomplete.tar.gz", f"sqlite:///{database}", evidence)
+            self.assertFalse((root / "incomplete.tar.gz").exists())
+
+    def test_backup_refuses_missing_or_tampered_referenced_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            database = root / "source.db"
+            evidence = root / "evidence"
+            evidence.mkdir()
+            object_path = evidence / "record.json"
+            object_path.write_text('{"event":"original"}', encoding="utf-8")
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, object_key TEXT, source_sha256 TEXT)"
+                )
+                connection.execute(
+                    "INSERT INTO satark_evidence(id, object_key, source_sha256) VALUES (?, ?, ?)",
+                    ("evidence-1", str(object_path), "0" * 64),
+                )
+            with self.assertRaisesRegex(ValueError, "SHA-256 verification"):
+                create_backup(root / "tampered.tar.gz", f"sqlite:///{database}", evidence)
+            self.assertFalse((root / "tampered.tar.gz").exists())
+
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("UPDATE satark_evidence SET object_key = ?", (str(evidence / "missing.json"),))
+            with self.assertRaisesRegex(ValueError, "missing or outside"):
+                create_backup(root / "missing.tar.gz", f"sqlite:///{database}", evidence)
+            self.assertFalse((root / "missing.tar.gz").exists())
