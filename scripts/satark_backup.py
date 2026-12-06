@@ -617,11 +617,13 @@ def _harden_restored_postgres_runtime_access(database_url: str) -> None:
             if definer is None or definer["login"] or definer["superuser"] or definer["bypassrls"]:
                 raise RuntimeError("Restored database is missing the safe NOLOGIN satark_rls_definer role.")
 
-            connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_runtime"))
-            connection.execute(text("REVOKE CREATE ON DATABASE " +
-                engine.dialect.identifier_preparer.quote(connection.execute(text("SELECT current_database()")).scalar_one()) +
-                " FROM satark_runtime"))
-            connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_runtime"))
+            unsafe_runtime_ddl = connection.execute(text("""
+                SELECT
+                    has_schema_privilege('satark_runtime', 'public', 'CREATE'),
+                    has_database_privilege('satark_runtime', current_database(), 'CREATE')
+            """)).one()
+            if bool(unsafe_runtime_ddl[0]) or bool(unsafe_runtime_ddl[1]):
+                raise RuntimeError("Restored satark_runtime unexpectedly has PostgreSQL DDL privileges.")
             connection.execute(text(
                 "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO satark_runtime"
             ))
