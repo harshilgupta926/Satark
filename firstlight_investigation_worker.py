@@ -248,7 +248,7 @@ class InvestigationJobWorker:
                 raise ValueError("lease_lost")
             current_job = db.scalar(select(InvestigationJob).where(
                 InvestigationJob.id == job_id
-            ).with_for_update())
+            ).with_for_update().execution_options(populate_existing=True))
             if (not current_job or current_job.status != "running"
                     or current_job.attempts != attempt
                     or not _lease_is_current(current_job)):
