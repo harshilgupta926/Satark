@@ -27,6 +27,8 @@ type SampledFrame = {
   sha256: string;
   meanLuminance: number;
   forensicBand: string;
+  qrPayload?: string | null;
+  qrUrlSummary?: string | null;
   preview: string;
 };
 type MediaReview = {
@@ -95,6 +97,22 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
   context.drawImage(video, 0, 0, width, height);
 
   const pixels = context.getImageData(0, 0, width, height).data;
+  let qrPayload: string | null = null;
+  let qrUrlSummary: string | null = null;
+  try {
+    const { default: jsQR } = await import('jsqr');
+    const qr = jsQR(pixels, width, height);
+    if (qr?.data) {
+      qrPayload = qr.data.slice(0, 512);
+      if (/^https?:\/\//i.test(qrPayload)) {
+        const { inspectUrl } = await import('../../lib/url-inspection.mjs');
+        const urlInfo = inspectUrl(qrPayload);
+        if (urlInfo.ok) qrUrlSummary = `${urlInfo.hostname} — ${urlInfo.summary}`;
+      }
+    }
+  } catch {
+    qrPayload = null;
+  }
   let luminanceTotal = 0;
   let samples = 0;
   const stride = 4 * 16;
@@ -172,6 +190,8 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
     sha256: digest,
     meanLuminance: samples ? Math.round((luminanceTotal / samples) * 10) / 10 : 0,
     forensicBand,
+    qrPayload,
+    qrUrlSummary,
     preview,
   };
 }
@@ -425,6 +445,7 @@ export default function MediaReviewPage() {
                 <div className="media-frame-meta"><span>FRAME {String(frame.index).padStart(2, '0')}</span><strong>{frame.timestampSeconds.toFixed(2)} s</strong></div>
                 <div className="media-luminance"><span>Mean preview luminance</span><strong>{frame.meanLuminance} / 255</strong></div>
                 <div className="media-luminance"><span>Frame advisory (satark-image-v1)</span><strong>{frame.forensicBand.toUpperCase()}</strong></div>
+                {frame.qrPayload && <div className="media-luminance"><span>QR payload detected</span><strong>{frame.qrUrlSummary || frame.qrPayload}</strong></div>}
                 <code>SHA-256 {frame.sha256}</code>
               </article>)}
             </div>

@@ -98,7 +98,7 @@
       "name": "satark-image-v1",
       "task": "image-forensic-experimental",
       "version": "1.0.0-experimental",
-      "status": "production",
+      "status": "experimental",
       "artifact": "ml/models/image-v1.json",
       "sha256": "b1fcce0d46ec93504af43f2eec9e2ec1d538add68e4392c5d4f0252719720670",
       "artifact_bytes": 1507,

@@ -34,10 +34,11 @@ class ModelArtifactTests(unittest.TestCase):
         self.assertEqual(reg_ml, reg_web)
         registry = json.loads(reg_ml)
         prod_models = [m for m in registry["models"] if m["status"] == "production"]
-        self.assertEqual(len(prod_models), 5)
-        for entry in prod_models:
-            path = ROOT / entry["artifact"]
-            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry["sha256"], entry["name"])
+        self.assertEqual(len(prod_models), 4)
+        for entry in registry["models"]:
+            if entry["status"] in ("production", "experimental"):
+                path = ROOT / entry["artifact"]
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry["sha256"], entry["name"])
 
 
 if __name__ == "__main__":

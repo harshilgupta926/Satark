@@ -5,6 +5,7 @@ import { LatticeLoader, ThoughtLine } from '../../components/react-bits';
 import ServiceReadiness from '../../components/service-readiness';
 import { useState } from 'react';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
+import { parseEml } from '../../lib/eml-parser.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
 
@@ -45,11 +46,49 @@ type Analysis = {
   };
 };
 
+type EmlSummary = {
+  from: string;
+  replyTo: string;
+  subject: string;
+  replyToMismatch: boolean;
+  authResults: { spf: string; dkim: string; dmarc: string };
+  urls: string[];
+  cues: string[];
+};
+
 export default function InvestigatePage() {
   const [input, setInput] = useState('');
+  const [emlInfo, setEmlInfo] = useState<EmlSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Analysis | null>(null);
+
+  async function loadEmlFile(file: File | null) {
+    if (!file) return;
+    setError('');
+    setResult(null);
+    setEmlInfo(null);
+    if (file.size > 256 * 1024) {
+      setError('EML files must be 256 KiB or smaller.');
+      return;
+    }
+    const text = await file.text();
+    const parsed = parseEml(text);
+    if (!parsed.ok) {
+      setError(parsed.error || 'Could not parse the .eml file.');
+      return;
+    }
+    setEmlInfo({
+      from: parsed.from || '',
+      replyTo: parsed.replyTo || '',
+      subject: parsed.subject || '',
+      replyToMismatch: Boolean(parsed.replyToMismatch),
+      authResults: parsed.authResults || { spf: 'unknown', dkim: 'unknown', dmarc: 'unknown' },
+      urls: parsed.urls || [],
+      cues: parsed.cues || [],
+    });
+    setInput(parsed.bodyText || '');
+  }
 
   async function run() {
     const trimmed = input.trim();
@@ -141,13 +180,23 @@ export default function InvestigatePage() {
         <section className="form-panel" aria-labelledby="investigation-title">
           <h2 id="investigation-title">New investigation</h2>
           <p className="field-note">Local deterministic checks by default; no third-party AI key is required. If you configure your own Ollama instance, the submitted text is sent only to that self-hosted model. No third-party AI or reputation API is called in local-only mode. Never submit passwords, OTPs, private keys, or secrets.</p>
+          <label htmlFor="eml-file">Optional .eml email file (parsed locally, up to 256 KiB)</label>
+          <input id="eml-file" type="file" accept=".eml,message/rfc822" disabled={busy} onChange={event => void loadEmlFile(event.target.files?.[0] ?? null)} />
+          {emlInfo && (
+            <div className="notice-panel" aria-label="Parsed email headers">
+              <strong>Email header inspection (local)</strong>
+              <p className="hint">From: {emlInfo.from || 'Missing'} · Reply-To: {emlInfo.replyTo || 'None'} · SPF: {emlInfo.authResults.spf} · DKIM: {emlInfo.authResults.dkim} · DMARC: {emlInfo.authResults.dmarc}</p>
+              {emlInfo.cues.length > 0 && <ul className="result-list">{emlInfo.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+              {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
+            </div>
+          )}
           <label htmlFor="content">Suspicious URL or message</label>
           <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
             maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
           <div className="form-bottom">
             <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters</span>
             <div className="form-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setError(''); setResult(null); }} disabled={busy || !input}>
+              <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !emlInfo)}>
                 Clear
               </button>
               <button type="button" className="btn btn-primary" onClick={run} disabled={busy || !input.trim()}>
