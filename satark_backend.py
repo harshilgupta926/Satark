@@ -970,8 +970,19 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             has_schema_privilege('satark_worker', 'public', 'CREATE'),
             has_database_privilege('satark_worker', current_database(), 'CREATE'),
             has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT'),
             pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
-            pg_has_role('satark_runtime', 'satark_worker', 'MEMBER')
+            pg_has_role('satark_runtime', 'satark_worker', 'MEMBER'),
+            pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
+            pg_has_role('satark_backup', 'satark_worker', 'MEMBER'),
+            EXISTS (
+                SELECT 1 FROM pg_class AS relation
+                JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+                WHERE namespace.nspname = 'public' AND relation.relrowsecurity
+                  AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+            )
     """)).one()
     if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
             or any(bool(value) for value in worker_privileges)):
