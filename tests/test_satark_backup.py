@@ -139,7 +139,10 @@ class SatarkBackupTests(unittest.TestCase):
             restored_db = root / "restored.db"
             Path(str(restored_db) + "-wal").write_bytes(b"stale wal")
             with self.assertRaises(FileExistsError):
-                restore_backup(archive, f"sqlite:///{restored_db}", root / "restored-evidence")
+                restore_backup(
+                    archive, f"sqlite:///{restored_db}", root / "restored-evidence",
+                    root / "restored-ledger-a.sqlite3",
+                )
             self.assertFalse(restored_db.exists())
 
             Path(str(restored_db) + "-wal").unlink()
