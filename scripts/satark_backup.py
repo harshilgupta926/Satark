@@ -288,6 +288,7 @@ def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> list[
                     raise ValueError("A referenced evidence object failed SHA-256 verification.")
             inventory.append({
                 "id": evidence_id, "object_key": object_key, "backend": "filesystem",
+                "archive_path": resolved.relative_to(root).as_posix(),
                 "sha256": actual, "size_bytes": resolved.stat().st_size,
             })
         return inventory
@@ -369,6 +370,38 @@ def _safe_member_name(name: str) -> bool:
     return not path.is_absolute() and all(part not in {"", ".", ".."} for part in path.parts)
 
 
+def _verify_evidence_inventory(evidence_archive_path: Path, inventory: list[dict[str, Any]]) -> None:
+    """Verify each manifest-listed evidence object inside the nested evidence archive."""
+    expected: dict[str, dict[str, Any]] = {}
+    for item in inventory:
+        if not isinstance(item, dict):
+            raise ValueError("Backup evidence inventory contains an invalid entry.")
+        name = item.get("archive_path")
+        digest = item.get("sha256")
+        size = item.get("size_bytes")
+        if not isinstance(name, str) or not _safe_member_name(name):
+            raise ValueError("Backup evidence inventory contains an unsafe archive path.")
+        if name in expected or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("Backup evidence inventory contains duplicate paths or invalid digests.")
+        if not isinstance(size, int) or size < 0:
+            raise ValueError("Backup evidence inventory contains an invalid object size.")
+        expected[name] = item
+    with tarfile.open(evidence_archive_path, "r:gz") as archive:
+        members = archive.getmembers()
+        if any(not member.isfile() or not _safe_member_name(member.name) for member in members):
+            raise ValueError("Evidence archive contains an unsafe or unsupported entry.")
+        by_name = {member.name: member for member in members}
+        if len(by_name) != len(members):
+            raise ValueError("Evidence archive contains duplicate paths.")
+        for name, item in expected.items():
+            member = by_name.get(name)
+            if member is None or member.size != item["size_bytes"]:
+                raise ValueError("A manifest-listed evidence object is missing or has the wrong size.")
+            handle = archive.extractfile(member)
+            if handle is None or not hmac.compare_digest(sha256_stream(handle), item["sha256"]):
+                raise ValueError("A manifest-listed evidence object failed SHA-256 verification.")
+
+
 def verify_backup(archive_path: Path) -> dict[str, Any]:
     expected_names = {"manifest.json", "evidence.tar.gz"}
     with tarfile.open(archive_path, "r:gz") as archive:
@@ -410,6 +443,18 @@ def verify_backup(archive_path: Path) -> dict[str, Any]:
             digest = sha256_stream(source)
             if not hmac.compare_digest(digest, manifest["files"][name]):
                 raise ValueError(f"Backup checksum mismatch: {name}")
+        inventory = manifest.get("evidence_inventory")
+        if inventory is not None:
+            if not isinstance(inventory, list) or manifest.get("evidence_objects_verified") != len(inventory):
+                raise ValueError("Backup evidence inventory count is invalid.")
+            with tempfile.TemporaryDirectory(prefix="satark-verify-evidence-") as temporary:
+                nested = Path(temporary) / "evidence.tar.gz"
+                source = archive.extractfile(by_name["evidence.tar.gz"])
+                if source is None:
+                    raise ValueError("Backup evidence archive cannot be read.")
+                with nested.open("xb") as handle:
+                    shutil.copyfileobj(source, handle)
+                _verify_evidence_inventory(nested, inventory)
         return manifest
 
 
