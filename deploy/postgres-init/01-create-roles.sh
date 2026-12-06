@@ -11,7 +11,6 @@ CREATE ROLE satark_runtime LOGIN PASSWORD :'runtime_password';
 CREATE ROLE satark_backup LOGIN NOINHERIT BYPASSRLS PASSWORD :'backup_password';
 CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT satark_runtime TO satark_backup;
-GRANT satark_rls_definer TO satark_backup;
 
 REVOKE CREATE ON DATABASE satark FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
