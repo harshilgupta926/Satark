@@ -14,7 +14,7 @@ import time
 from datetime import timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, or_, select, update
 
 from firstlight_engine import investigate_case, sha256_record
 from firstlight_agents import run_independent_agents
@@ -42,21 +42,40 @@ def _lease_is_current(job: InvestigationJob, now=None) -> bool:
 
 
 class InvestigationJobWorker:
-    def __init__(self, lease_seconds: int = 120):
+    def __init__(self, lease_seconds: int = 120, retry_base_seconds: float = 5):
         if not 15 <= lease_seconds <= 600:
             raise ValueError("lease_seconds must be between 15 and 600")
+        if not 1 <= float(retry_base_seconds) <= 60:
+            raise ValueError("retry_base_seconds must be between 1 and 60")
         self.lease_seconds = lease_seconds
+        self.retry_base_seconds = float(retry_base_seconds)
 
     def claim(self):
         db = SessionLocal()
         set_rls_worker_context(db)
         try:
             now = utcnow()
+            retry_ready_before = case(
+                (InvestigationJob.attempts <= 1,
+                    now - timedelta(seconds=self.retry_base_seconds)),
+                (InvestigationJob.attempts == 2,
+                    now - timedelta(seconds=min(60.0, self.retry_base_seconds * 2))),
+                (InvestigationJob.attempts == 3,
+                    now - timedelta(seconds=min(60.0, self.retry_base_seconds * 4))),
+                (InvestigationJob.attempts == 4,
+                    now - timedelta(seconds=min(60.0, self.retry_base_seconds * 8))),
+                else_=now - timedelta(seconds=min(60.0, self.retry_base_seconds * 16)),
+            )
+            queued_ready = (InvestigationJob.status == "queued") & or_(
+                InvestigationJob.attempts == 0,
+                InvestigationJob.attempts >= InvestigationJob.max_attempts,
+                InvestigationJob.updated_at <= retry_ready_before,
+            )
+            expired_running = (InvestigationJob.status == "running") & (
+                InvestigationJob.lease_until.is_(None) | (InvestigationJob.lease_until < now)
+            )
             query = (select(InvestigationJob)
-                .where(or_(InvestigationJob.status == "queued",
-                    (InvestigationJob.status == "running") & (
-                        InvestigationJob.lease_until.is_(None) | (InvestigationJob.lease_until < now)
-                    )))
+                .where(or_(queued_ready, expired_running))
                 .order_by(InvestigationJob.created_at.asc())
                 .limit(1)
                 .with_for_update(skip_locked=True))
@@ -302,7 +321,10 @@ def _retry_delay(base_seconds: float, consecutive_failures: int) -> float:
 
 def main():
     poll = max(1.0, min(60.0, float(os.getenv("FIRSTLIGHT_JOB_POLL_SECONDS", "5"))))
-    worker = InvestigationJobWorker(int(os.getenv("FIRSTLIGHT_JOB_LEASE_SECONDS", "120")))
+    worker = InvestigationJobWorker(
+        int(os.getenv("FIRSTLIGHT_JOB_LEASE_SECONDS", "120")),
+        float(os.getenv("FIRSTLIGHT_JOB_RETRY_BASE_SECONDS", str(poll))),
+    )
     stop = threading.Event()
 
     def request_stop(_signum, _frame):
