@@ -4,7 +4,7 @@ The production backup service uses the open-source [Restic](https://restic.net/)
 
 ## Configure an independent destination
 
-Use a bucket/account that is not on the SATARK application host. For an S3-compatible Restic destination, put static AWS credentials in the optional gitignored `./secrets/aws.env` file (or use the host's workload identity). Do not put credentials in the committed template or pass empty credential variables, which can shadow workload identity.
+Use a bucket/account that is not on the SATARK application host. For an S3-compatible Restic destination, put static AWS credentials in the optional gitignored `./secrets/aws-backup.env` file (or use the host's workload identity). Do not put credentials in the committed template or pass empty credential variables, which can shadow workload identity.
 
 ```dotenv
 # ./secrets/aws.env — chmod 600; never commit
