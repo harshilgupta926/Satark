@@ -49,7 +49,7 @@ def main():
         key = msg.strip().lower()
         if lab in ("ham", "spam") and msg and key not in seen:  # drop exact duplicates so they cannot straddle the split
             seen.add(key); rows.append((msg, 1 if lab == "spam" else 0))
-    sources = ["SMS Spam Collection v.1 (UCI; mirror justmarkham/pycon-2016-tutorial)"]
+    sources = ["UCI SMS Spam Collection (Almeida & Hidalgo, 2011; CC BY 4.0; privacy-minimized committed derivative)"]
     hashes = {"sms_tsv": hashlib.sha256(open(a.data, "rb").read()).hexdigest()}
     if a.email_csv:
         import csv

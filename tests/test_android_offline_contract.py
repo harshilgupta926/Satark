@@ -52,17 +52,19 @@ class AndroidOfflineContractTests(unittest.TestCase):
         theme = styles.find("./style[@name='AppTheme']")
         self.assertIsNotNone(theme)
         values = {item.attrib.get("name"): item.text for item in theme.findall("item")}
-        self.assertEqual(values.get("android:colorAccent"), "#FFD23F")
-        self.assertEqual(values.get("android:statusBarColor"), "#0B0A1A")
+        self.assertEqual(values.get("android:colorAccent"), "#8CF5D4")
+        self.assertEqual(values.get("android:statusBarColor"), "#080A10")
+        self.assertEqual(values.get("android:navigationBarColor"), "#080A10")
 
     def test_android_16_target_and_edge_to_edge_insets(self):
         gradle = (ANDROID / "app/build.gradle.kts").read_text(encoding="utf-8")
         self.assertIn("targetSdk = 36", gradle)
         self.assertIn('androidx.core:core-ktx:1.16.0', gradle)
         source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
         self.assertIn("WindowCompat.setDecorFitsSystemWindows(window, false)", source)
-        self.assertIn("WindowInsetsCompat.Type.systemBars()", source)
-        self.assertIn("ViewCompat.requestApplyInsets(scroll)", source)
+        self.assertIn("WindowInsets.safeDrawing", compose)
+        self.assertIn("windowInsetsPadding(WindowInsets.safeDrawing)", compose)
 
     def test_android_python_has_no_network_client_imports(self):
         sources = list((ANDROID / "app/src/main/python").rglob("*.py"))
@@ -132,17 +134,26 @@ class AndroidOfflineContractTests(unittest.TestCase):
     def test_android_history_exposes_local_hash_chain_verification(self):
         bridge = (ANDROID / "app/src/main/python/android_bridge.py").read_text(encoding="utf-8")
         activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
         self.assertIn("def verify_scan_audit", bridge)
         self.assertIn('callAttr("verify_scan_audit"', activity)
-        self.assertIn('Verify local evidence chain', activity)
+        self.assertIn('Verify local evidence chain', compose)
         self.assertIn('audit?.optString("entry_sha256")', activity)
         self.assertIn("not a digital signature or remote proof of authenticity", activity)
 
+    def test_android_history_results_do_not_overwrite_scan_status(self):
+        source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        history = source.split("private fun showHistory", 1)[1].split("private fun exportLatestEvidenceReport", 1)[0]
+        self.assertIn("resultsText = when", history)
+        self.assertIn('resultsText = "HISTORY UNAVAILABLE · "', history)
+        self.assertNotIn("statusText = \"LOCAL HISTORY", history)
+
     def test_android_history_exposes_search_and_exact_verdict_filter(self):
         activity = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
+        compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
         bridge = (ANDROID / "app/src/main/python/android_bridge.py").read_text(encoding="utf-8")
         history = (ROOT / "file_guard/history.py").read_text(encoding="utf-8")
-        self.assertIn('Search and filter scan history', activity)
+        self.assertIn('Search and filter scan history', compose)
         self.assertIn('Filename, SHA-256, or file type', activity)
         self.assertIn('callAttr("scan_history", filesDir.absolutePath, search, verdict)', activity)
         self.assertIn('def scan_history(app_data_dir, search="", verdict="")', bridge)
@@ -205,8 +216,9 @@ class AndroidOfflineContractTests(unittest.TestCase):
 
     def test_foreground_batch_scan_shows_per_file_progress_and_stops_between_files(self):
         source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
-        self.assertIn('actionButton("Cancel after current file")', source)
-        self.assertIn('status.text = "SCANNING FILE " + (index + 1)', source)
+        compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
+        self.assertIn('Cancel after current file', compose)
+        self.assertIn('statusText = "SCANNING FILE " + (index + 1)', source)
         self.assertIn('if (cancelScanRequested.get()) {', source)
         self.assertIn('"NOT SCANNED · " + cancelledCount + " file(s) were cancelled before scanning started."', source)
         self.assertIn('putInt("last_scan_cancelled", cancelledCount)', source)
@@ -238,7 +250,7 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn("installBundledSnapshotIfMissing()", bridge)
         self.assertIn("ensurePython()", bridge)
         self.assertIn("Python.getInstance()", bridge)
-        self.assertIn("READY · OFFLINE ENGINE STARTS ON FIRST USE", on_create)
+        self.assertIn('private var statusText by mutableStateOf("READY · OFFLINE ENGINE STARTS ON FIRST USE")', source)
         self.assertIn("private fun ensurePython()", source)
 
     def test_android_installs_only_checksum_verified_bundled_historical_database(self):
@@ -250,7 +262,8 @@ class AndroidOfflineContractTests(unittest.TestCase):
         self.assertIn('metadata.optString("dataset_revision") != pinnedRevision', source)
         self.assertIn("actualSha256 != expectedSha256", source)
         self.assertIn('File(filesDir, "file_guard_intelligence.sqlite3")', source)
-        self.assertIn("Restore bundled EMBER2024 APK starter snapshot", source)
+        compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("Restore bundled EMBER2024 APK starter", compose)
         self.assertIn("Build pinned EMBER2024 APK starter database", workflow)
         self.assertIn("Package verified historical starter database into offline app", workflow)
 
@@ -270,7 +283,7 @@ class AndroidOfflineContractTests(unittest.TestCase):
 
     def test_dataset_import_has_a_historical_snapshot_id_default(self):
         source = (ANDROID / "app/src/main/java/com/satark/mobile/MainActivity.kt").read_text(encoding="utf-8")
-        self.assertIn('setText("EMBER2024-2024-12-14")', source)
+        self.assertIn('private var datasetSourceText by mutableStateOf("EMBER2024-2024-12-14")', source)
         self.assertIn("EMBER2024 IMPORT REQUIRES BOTH PROVENANCE MANIFESTS", source)
 
     def test_share_intake_limit_is_explicit_and_never_silently_drops_files(self):
@@ -317,7 +330,8 @@ class AndroidOfflineContractTests(unittest.TestCase):
         clear = source[source.index("private fun clearDataset"):source.index("private fun removeFolderAccess")]
         self.assertIn('remove("bundled_snapshot_id")', clear)
         self.assertIn("NO HISTORICAL SNAPSHOT INSTALLED", clear)
-        self.assertIn('actionButton("Clear local threat dataset")', source)
+        compose = (ANDROID / "app/src/main/java/com/satark/mobile/SatarkFileGuardScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("Clear local threat dataset", compose)
         self.assertIn('.setTitle("Clear local threat dataset?")', source)
 
 if __name__ == "__main__":
