@@ -77,10 +77,14 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             $body$
         """)
         connection.exec_driver_sql("GRANT satark_runtime TO satark_backup")
+    worker_password = "satark-worker-test-password-long-enough"
+    monkeypatch.setenv("SATARK_WORKER_DB_PASSWORD", worker_password)
     harden_postgres_roles(url)
 
     app_url = make_url(url).set(username="satark_runtime", password="satark-runtime-test-password")
+    worker_url = make_url(url).set(username="satark_worker", password=worker_password)
     app_engine = create_engine(app_url, pool_pre_ping=True)
+    worker_engine = create_engine(worker_url, pool_pre_ping=True)
     backend.SessionLocal.configure(bind=app_engine)
     monkeypatch.setattr(backend, "engine", app_engine)
     monkeypatch.setattr(backend, "DB_URL", app_url.render_as_string(hide_password=False))
@@ -88,7 +92,7 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
         with TestClient(app, base_url="http://testserver") as client:
             readiness = client.get("/api/health/storage")
             assert readiness.status_code == 200, readiness.text
-            assert readiness.json()["schema_revision"] == "20261109_0011"
+            assert readiness.json()["schema_revision"] == "20261207_0012"
             assert readiness.json()["tenant_rls"] is True
             headers = {"Origin": "http://testserver"}
             signup = client.post("/api/auth/signup", json={
@@ -181,7 +185,11 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             job_id = first.json()["job"]["id"]
             assert second.json()["job"]["id"] == job_id
 
+            # The queue worker must use its own PostgreSQL identity. The API's
+            # runtime role cannot set a custom GUC to acquire queue-wide access.
+            backend.SessionLocal.configure(bind=worker_engine)
             result = InvestigationJobWorker().run_once()
+            backend.SessionLocal.configure(bind=app_engine)
             assert result["status"] == "succeeded"
             assert result["job_id"] == job_id
             status = client.get("/api/firstlight/jobs", params={"tenant_id": tenant_id, "job_id": job_id})
@@ -268,6 +276,15 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             outsider_workspace = outsider.post("/api/workspaces", json={"name": "Other Tenant"}, headers=headers)
             assert outsider_workspace.status_code == 201
             outsider_tenant_id = outsider_workspace.json()["id"]
+            outsider_case = outsider.post("/api/cases", json={
+                "tenant_id": outsider_tenant_id, "title": "Other tenant queued case", "severity": "medium",
+            }, headers=headers)
+            assert outsider_case.status_code == 201, outsider_case.text
+            outsider_job = outsider.post("/api/firstlight/jobs", json={
+                "tenant_id": outsider_tenant_id, "case_id": outsider_case.json()["case"]["id"],
+                "idempotency_key": "postgres-outsider-job-0001",
+            }, headers=headers)
+            assert outsider_job.status_code == 202, outsider_job.text
             db = backend.SessionLocal()
             backend.set_rls_user_context(db, user_id)
             assert db.scalar(select(backend.Case).where(
@@ -279,6 +296,32 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             # The table policy is deliberately self-only, even inside a tenant.
             # Co-member enumeration is available only through the authorized API.
             assert {row.user_id for row in visible_memberships} == {user_id}
+
+            # The legacy worker GUC is now inert: the API runtime role cannot
+            # use it to enumerate another tenant's investigation jobs.
+            db.execute(text("SELECT set_config('satark.worker', 'on', true)"))
+            visible_jobs = db.scalars(select(backend.InvestigationJob)).all()
+            assert visible_jobs and all(row.tenant_id == tenant_id for row in visible_jobs)
+            with pytest.raises(Exception, match="dedicated satark_worker"):
+                backend.set_rls_worker_context(db)
+            db.rollback()
+            db.close()
+
+            # The dedicated worker can see queue rows across tenants, but it
+            # cannot read authentication records or bypass tenant-scoped case data.
+            backend.SessionLocal.configure(bind=worker_engine)
+            worker_db = backend.SessionLocal()
+            backend.set_rls_worker_context(worker_db)
+            queued_jobs = worker_db.scalars(select(backend.InvestigationJob)).all()
+            assert {row.tenant_id for row in queued_jobs} >= {tenant_id, outsider_tenant_id}
+            with pytest.raises(DBAPIError):
+                worker_db.execute(text("SELECT id FROM satark_users")).all()
+            worker_db.rollback()
+            worker_db.close()
+            backend.SessionLocal.configure(bind=app_engine)
+
+            db = backend.SessionLocal()
+            backend.set_rls_user_context(db, user_id)
             db.add(backend.Case(
                 tenant_id=outsider_tenant_id, title="RLS write attempt",
                 created_by=user_id,
@@ -306,6 +349,7 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
                 restored_evidence = tmp_path / "restored-postgres-evidence"
                 restored_manifest = restore_backup(backup_archive, target_url, restored_evidence)
                 assert restored_manifest["evidence_objects_rebased"] >= 1
+                harden_postgres_roles(target_url)
                 target_engine = create_engine(target_url, pool_pre_ping=True)
                 with target_engine.connect() as connection:
                     object_keys = connection.execute(text(
@@ -324,6 +368,7 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
                     )
                     admin.execute(f'DROP DATABASE IF EXISTS "{target_name}"')
     finally:
+        worker_engine.dispose()
         app_engine.dispose()
         backend.SessionLocal.configure(bind=original_engine)
         engine.dispose()
