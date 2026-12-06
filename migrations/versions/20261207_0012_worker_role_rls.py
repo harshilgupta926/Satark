@@ -47,17 +47,14 @@ def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name != "postgresql":
         return
+    # Never restore the user-settable satark.worker GUC as an authorization
+    # bypass, even during rollback. Older workers may stop claiming jobs until
+    # the dedicated role migration is reapplied; tenant isolation stays closed.
     op.execute("DROP POLICY IF EXISTS satark_investigation_jobs_tenant_isolation ON public.satark_investigation_jobs")
     op.execute("""
         CREATE POLICY satark_investigation_jobs_tenant_isolation ON public.satark_investigation_jobs
-        USING (
-            public.satark_has_tenant_access(tenant_id)
-            OR current_setting('satark.worker', true) = 'on'
-        )
-        WITH CHECK (
-            public.satark_has_tenant_access(tenant_id)
-            OR current_setting('satark.worker', true) = 'on'
-        )
+        USING (public.satark_has_tenant_access(tenant_id))
+        WITH CHECK (public.satark_has_tenant_access(tenant_id))
     """)
     op.execute("DROP POLICY IF EXISTS satark_memberships_tenant_isolation ON public.satark_memberships")
     op.execute("""
@@ -65,11 +62,9 @@ def downgrade() -> None:
         USING (
             user_id = NULLIF(current_setting('satark.user_id', true), '')
             OR tenant_id = NULLIF(current_setting('satark.membership_admin_tenant', true), '')
-            OR current_setting('satark.worker', true) = 'on'
         )
         WITH CHECK (
             user_id = NULLIF(current_setting('satark.user_id', true), '')
             OR tenant_id = NULLIF(current_setting('satark.membership_admin_tenant', true), '')
-            OR current_setting('satark.worker', true) = 'on'
         )
     """)
