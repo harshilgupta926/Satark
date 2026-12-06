@@ -25,7 +25,7 @@ services:
       context: .
       dockerfile: Dockerfile.firstlight-api
     env_file:
-      - path: ./secrets/aws.env
+      - path: ./secrets/aws-api.env
         required: false
     environment:
       SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set a URL using postgresql+psycopg and the private runtime DB password}
@@ -97,7 +97,7 @@ services:
         sleep "${SATARK_BACKUP_INTERVAL_SECONDS:-86400}"
       done
     env_file:
-      - path: ./secrets/aws.env
+      - path: ./secrets/aws-backup.env
         required: false
     environment:
       SATARK_BACKUP_DATABASE_URL: ${SATARK_BACKUP_DATABASE_URL:?Set the satark_backup BYPASSRLS connection URL}
@@ -140,7 +140,7 @@ services:
       context: .
       dockerfile: Dockerfile.firstlight-investigation-worker
     env_file:
-      - path: ./secrets/aws.env
+      - path: ./secrets/aws-evidence-read.env
         required: false
     environment:
       SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set SATARK_DATABASE_URL}
@@ -176,7 +176,7 @@ services:
       context: .
       dockerfile: Dockerfile.firstlight-worker
     env_file:
-      - path: ./secrets/aws.env
+      - path: ./secrets/aws-evidence-write.env
         required: false
     environment:
       SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set SATARK_DATABASE_URL}
