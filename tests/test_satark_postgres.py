@@ -78,13 +78,17 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
         """)
         connection.exec_driver_sql("GRANT satark_runtime TO satark_backup")
     worker_password = "satark-worker-test-password-long-enough"
+    ingest_password = "satark-ingest-test-password-long-enough"
     monkeypatch.setenv("SATARK_WORKER_DB_PASSWORD", worker_password)
+    monkeypatch.setenv("SATARK_INGEST_DB_PASSWORD", ingest_password)
     harden_postgres_roles(url)
 
     app_url = make_url(url).set(username="satark_runtime", password="satark-runtime-test-password")
     worker_url = make_url(url).set(username="satark_worker", password=worker_password)
+    ingest_url = make_url(url).set(username="satark_ingest", password=ingest_password)
     app_engine = create_engine(app_url, pool_pre_ping=True)
     worker_engine = create_engine(worker_url, pool_pre_ping=True)
+    ingest_engine = create_engine(ingest_url, pool_pre_ping=True)
     backend.SessionLocal.configure(bind=app_engine)
     monkeypatch.setattr(backend, "engine", app_engine)
     monkeypatch.setattr(backend, "DB_URL", app_url.render_as_string(hide_password=False))
@@ -94,6 +98,14 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             assert readiness.status_code == 200, readiness.text
             assert readiness.json()["schema_revision"] == "20261207_0012"
             assert readiness.json()["tenant_rls"] is True
+            with app_engine.connect() as connection:
+                function_security = connection.execute(text("""
+                    SELECT pg_get_userbyid(proowner), proconfig
+                    FROM pg_proc
+                    WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
+                """)).one()
+                assert function_security[0] == "satark_rls_definer"
+                assert "search_path=pg_catalog, public, pg_temp" in (function_security[1] or [])
             headers = {"Origin": "http://testserver"}
             signup = client.post("/api/auth/signup", json={
                 "email": "postgres@example.test", "password": "Correct-Horse-Battery-42"
@@ -249,11 +261,14 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
                 config = Config()
                 def fetch_alerts(self, *, limit, since, until, offset, include_source_snapshot=False):
                     return [wazuh_event][offset:offset + limit]
+            # Wazuh ingestion uses its own non-bypass role, not the broad API runtime login.
+            backend.SessionLocal.configure(bind=ingest_engine)
             wazuh_worker = WazuhSatarkWorker(
                 wazuh=FakeWazuh(), tenant_id=tenant_id, case_id=case_id,
                 actor_id=user_id, initial_since="2026-11-08T00:00:00Z", page_size=1,
             )
             wazuh_result = wazuh_worker.run_once()
+            backend.SessionLocal.configure(bind=app_engine)
             assert wazuh_result["status"] == "ok", wazuh_result
             db = backend.SessionLocal()
             backend.set_rls_user_context(db, user_id)
@@ -265,6 +280,17 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
                 backend.Evidence.event_kind == "security_alert",
             )) is not None
             db.close()
+
+            backend.SessionLocal.configure(bind=ingest_engine)
+            ingest_db = backend.SessionLocal()
+            backend.set_rls_user_context(ingest_db, user_id)
+            with pytest.raises(DBAPIError):
+                ingest_db.execute(text("SELECT id FROM satark_users")).all()
+            with pytest.raises(DBAPIError):
+                ingest_db.execute(text("SELECT id FROM satark_investigation_jobs")).all()
+            ingest_db.rollback()
+            ingest_db.close()
+            backend.SessionLocal.configure(bind=app_engine)
 
             # A different account and tenant must remain invisible even when
             # application code issues an unscoped SQL query.
@@ -314,6 +340,13 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             backend.set_rls_worker_context(worker_db)
             queued_jobs = worker_db.scalars(select(backend.InvestigationJob)).all()
             assert {row.tenant_id for row in queued_jobs} >= {tenant_id, outsider_tenant_id}
+            assert worker_db.scalars(select(backend.Case)).all() == []
+            backend.set_rls_user_context(worker_db, user_id)
+            visible_worker_cases = worker_db.scalars(select(backend.Case)).all()
+            assert visible_worker_cases and all(row.tenant_id == tenant_id for row in visible_worker_cases)
+            assert worker_db.scalar(select(backend.Case).where(
+                backend.Case.id == outsider_case.json()["case"]["id"]
+            )) is None
             with pytest.raises(DBAPIError):
                 worker_db.execute(text("SELECT id FROM satark_users")).all()
             worker_db.rollback()
@@ -368,6 +401,7 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
                     )
                     admin.execute(f'DROP DATABASE IF EXISTS "{target_name}"')
     finally:
+        ingest_engine.dispose()
         worker_engine.dispose()
         app_engine.dispose()
         backend.SessionLocal.configure(bind=original_engine)

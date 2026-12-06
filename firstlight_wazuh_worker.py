@@ -356,6 +356,15 @@ class WazuhSatarkWorker:
         db = SessionLocal()
         set_rls_user_context(db, self.actor_id)
         try:
+            if db.bind is not None and db.bind.dialect.name == "postgresql":
+                lock_key = int.from_bytes(
+                    hashlib.sha256(
+                        f"wazuh-checkpoint:{self.tenant_id}:{self.case_id}:{self.source_key}".encode("utf-8")
+                    ).digest()[:8],
+                    "big",
+                    signed=True,
+                )
+                db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": lock_key})
             row = db.scalar(select(IngestionCheckpoint).where(
                 IngestionCheckpoint.tenant_id == self.tenant_id,
                 IngestionCheckpoint.case_id == self.case_id,

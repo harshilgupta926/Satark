@@ -108,6 +108,44 @@ def test_worker_persists_optional_local_agent_results_without_replacing_determin
     db.close()
 
 
+def test_worker_excludes_tampered_evidence_from_rules_and_agents(database, monkeypatch):
+    tenant_id, case_id, user_id, job_id = seed_job()
+    root = Path(os.environ["SATARK_EVIDENCE_DIR"])
+    object_dir = root / tenant_id / case_id
+    object_dir.mkdir(parents=True, exist_ok=True)
+    raw = b'{"process":"powershell.exe","parent":"OUTLOOK.EXE"}'
+    object_path = object_dir / "tampered-evidence.json"
+    object_path.write_bytes(raw)
+    evidence_id = "77777777-7777-4777-8777-777777777777"
+    db = backend.SessionLocal()
+    db.add(backend.Evidence(
+        id=evidence_id, tenant_id=tenant_id, case_id=case_id, object_key=str(object_path),
+        source_label="EDR", event_kind="process", observed_at=backend.utcnow(),
+        summary="Untrusted process event", source_sha256="0" * 64,
+        size_bytes=len(raw), content_type="application/json",
+        original_filename="tampered-evidence.json",
+        metadata_json={"source_details": {"process": "powershell.exe", "parent": "OUTLOOK.EXE"}},
+        created_by=user_id,
+    ))
+    db.commit()
+    db.close()
+    observed = []
+    monkeypatch.setattr(
+        "firstlight_investigation_worker.run_independent_agents",
+        lambda evidence: observed.extend(evidence) or {"enabled": False, "mode": "deterministic_only", "agents": [], "limitations": []},
+    )
+
+    outcome = InvestigationJobWorker().run_once()
+    assert outcome["status"] == "succeeded"
+    assert observed == []
+    db = backend.SessionLocal()
+    job = db.get(backend.InvestigationJob, job_id)
+    assert job.result["integrity_summary"] == {"total": 1, "verified": 0, "mismatched": 1}
+    assert job.result["excluded_evidence_ids"] == [evidence_id]
+    assert job.result["investigation"]["findings"] == []
+    db.close()
+
+
 def test_worker_keeps_deterministic_result_when_local_agents_fail(database, monkeypatch):
     tenant_id, case_id, user_id, job_id = seed_job()
     monkeypatch.setenv("FIRSTLIGHT_MODEL_AGENTS_ENABLED", "true")

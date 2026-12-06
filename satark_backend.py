@@ -914,24 +914,34 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     schema migrations and backups must use separate credentials.
     """
     role = connection.execute(text("""
-        SELECT rolsuper, rolbypassrls
+        SELECT rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication
         FROM pg_roles
         WHERE rolname = current_user
     """)).one_or_none()
-    if role is None or bool(role[0]) or bool(role[1]):
+    if role is None or any(bool(value) for value in role):
         raise HTTPException(
             503,
             "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
         )
+    runtime_memberships = connection.execute(text("""
+        SELECT EXISTS (
+            SELECT 1 FROM pg_auth_members
+            WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+               OR roleid = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        )
+    """)).scalar_one()
+    if runtime_memberships:
+        raise HTTPException(503, "PostgreSQL runtime credentials must not have or grant role memberships.")
     create_privileges = connection.execute(text("""
         SELECT
             has_schema_privilege(current_user, 'public', 'CREATE'),
-            has_database_privilege(current_user, current_database(), 'CREATE')
+            has_database_privilege(current_user, current_database(), 'CREATE'),
+            has_database_privilege(current_user, current_database(), 'TEMP')
     """)).one()
-    if bool(create_privileges[0]) or bool(create_privileges[1]):
+    if any(bool(value) for value in create_privileges):
         raise HTTPException(
             503,
-            "PostgreSQL runtime credentials must not have CREATE privileges on the database or public schema.",
+            "PostgreSQL runtime credentials must not have CREATE or TEMP privileges on the database or public schema.",
         )
     owns_rls_tables = connection.execute(text("""
         SELECT EXISTS (
@@ -950,17 +960,28 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             "PostgreSQL runtime credentials must not own tenant-isolated tables.",
         )
     definer_role = connection.execute(text("""
-        SELECT rolcanlogin, rolsuper, rolbypassrls
+        SELECT rolcanlogin, rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole,
+               rolreplication, has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
+               has_database_privilege('satark_rls_definer', current_database(), 'CREATE'),
+               has_database_privilege('satark_rls_definer', current_database(), 'TEMP'),
+               EXISTS (
+                   SELECT 1 FROM pg_auth_members
+                   WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_rls_definer')
+                      OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_rls_definer')
+               )
         FROM pg_roles
         WHERE rolname = 'satark_rls_definer'
     """)).one_or_none()
-    function_owner = connection.execute(text("""
-        SELECT pg_get_userbyid(proowner)
+    function_security = connection.execute(text("""
+        SELECT pg_get_userbyid(proowner), proconfig
         FROM pg_proc
         WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
-    """)).scalar_one_or_none()
-    if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1])
-            or bool(definer_role[2]) or function_owner != "satark_rls_definer"):
+    """)).one_or_none()
+    if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1]) or bool(definer_role[2])
+            or bool(definer_role[3]) or bool(definer_role[4]) or bool(definer_role[5]) or bool(definer_role[6])
+            or bool(definer_role[7]) or bool(definer_role[8]) or bool(definer_role[9]) or bool(definer_role[10])
+            or function_security is None or function_security[0] != "satark_rls_definer"
+            or "search_path=pg_catalog, public, pg_temp" not in (function_security[1] or [])):
         raise HTTPException(
             503,
             "PostgreSQL tenant access function must use the NOLOGIN, non-bypass RLS owner.",
@@ -973,7 +994,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     worker_privileges = connection.execute(text("""
         SELECT
             has_schema_privilege('satark_worker', 'public', 'CREATE'),
-            has_database_privilege('satark_worker', current_database(), 'CREATE'),
+            (has_database_privilege('satark_worker', current_database(), 'CREATE') OR has_database_privilege('satark_worker', current_database(), 'TEMP')),
             has_table_privilege('satark_worker', 'public.satark_users', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_sessions', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_mfa_factors', 'SELECT'),
@@ -981,6 +1002,7 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_auth_throttles', 'SELECT'),
+            has_table_privilege('satark_worker', 'public.satark_ingestion_checkpoints', 'SELECT'),
             pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
             pg_has_role('satark_runtime', 'satark_worker', 'MEMBER'),
             pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
@@ -1007,12 +1029,61 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     """)).one()
     if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
             or bool(worker_role[3]) or bool(worker_role[4]) or bool(worker_role[5]) or bool(worker_role[6])
-            or any(bool(value) for value in worker_privileges[:15])
-            or any(not bool(value) for value in worker_privileges[15:22])
-            or bool(worker_privileges[22])):
+            or any(bool(value) for value in worker_privileges[:16])
+            or any(not bool(value) for value in worker_privileges[16:23])
+            or bool(worker_privileges[23])):
         raise HTTPException(
             503,
             "PostgreSQL investigation worker role is missing or has unsafe privileges.",
+        )
+    ingest_role = connection.execute(text("""
+        SELECT rolcanlogin, rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication
+        FROM pg_roles
+        WHERE rolname = 'satark_ingest'
+    """)).one_or_none()
+    ingest_privileges = connection.execute(text("""
+        SELECT
+            has_schema_privilege('satark_ingest', 'public', 'CREATE'),
+            (has_database_privilege('satark_ingest', current_database(), 'CREATE') OR has_database_privilege('satark_ingest', current_database(), 'TEMP')),
+            has_table_privilege('satark_ingest', 'public.satark_users', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_sessions', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_mfa_factors', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_password_reset_tokens', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_email_verification_tokens', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_workspace_invitations', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_auth_throttles', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_investigation_jobs', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_findings', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_reports', 'SELECT'),
+            EXISTS (
+                SELECT 1 FROM pg_auth_members
+                WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_ingest')
+                   OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_ingest')
+            ),
+            has_table_privilege('satark_ingest', 'public.satark_memberships', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_cases', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_evidence', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_evidence', 'INSERT'),
+            has_table_privilege('satark_ingest', 'public.satark_ingestion_checkpoints', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_ingestion_checkpoints', 'INSERT'),
+            has_table_privilege('satark_ingest', 'public.satark_ingestion_checkpoints', 'UPDATE'),
+            has_table_privilege('satark_ingest', 'public.satark_audit_events', 'SELECT'),
+            has_table_privilege('satark_ingest', 'public.satark_audit_events', 'INSERT'),
+            EXISTS (
+                SELECT 1 FROM pg_class AS relation
+                JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+                WHERE namespace.nspname = 'public' AND relation.relrowsecurity
+                  AND relation.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'satark_ingest')
+            )
+    """)).one()
+    if (ingest_role is None or not bool(ingest_role[0]) or bool(ingest_role[1]) or bool(ingest_role[2])
+            or bool(ingest_role[3]) or bool(ingest_role[4]) or bool(ingest_role[5]) or bool(ingest_role[6])
+            or any(bool(value) for value in ingest_privileges[:13])
+            or any(not bool(value) for value in ingest_privileges[13:22])
+            or bool(ingest_privileges[22])):
+        raise HTTPException(
+            503,
+            "PostgreSQL Wazuh ingestion role is missing or has unsafe privileges.",
         )
 
 

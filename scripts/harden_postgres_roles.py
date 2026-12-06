@@ -129,6 +129,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text(f"REASSIGN OWNED BY satark_worker TO {migration_role}"))
             connection.execute(text(f"REASSIGN OWNED BY satark_ingest TO {migration_role}"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM PUBLIC"))
+            connection.execute(text(f"REVOKE TEMPORARY ON DATABASE {database_identifier} FROM PUBLIC, satark_runtime, satark_worker, satark_ingest"))
             connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_runtime"))
             connection.execute(text(f"REVOKE CREATE ON DATABASE {database_identifier} FROM PUBLIC"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_runtime"))
@@ -167,15 +168,16 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 FROM pg_auth_members AS membership
                 JOIN pg_roles AS granted ON granted.oid = membership.roleid
                 JOIN pg_roles AS member ON member.oid = membership.member
-                WHERE granted.rolname IN ('satark_worker', 'satark_ingest')
-                   OR member.rolname IN ('satark_worker', 'satark_ingest')
+                WHERE granted.rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_ingest', 'satark_rls_definer')
+                   OR member.rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_ingest', 'satark_rls_definer')
             """)).all()
             for granted_role, member_role in membership_edges:
-                if member_role in {"satark_worker", "satark_ingest"}:
+                application_roles = {"satark_runtime", "satark_backup", "satark_worker", "satark_ingest", "satark_rls_definer"}
+                if member_role in application_roles:
                     connection.execute(text(f"REVOKE {quote(granted_role)} FROM {quote(member_role)}"))
                 else:
-                    connection.execute(text(f"REVOKE satark_worker FROM {quote(member_role)}"))
-                    connection.execute(text(f"REVOKE satark_ingest FROM {quote(member_role)}"))
+                    for application_role in application_roles:
+                        connection.execute(text(f"REVOKE {quote(application_role)} FROM {quote(member_role)}"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_worker"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_worker"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_ingest"))
@@ -239,6 +241,10 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 connection.execute(text(
                     "ALTER FUNCTION public.satark_has_tenant_access(character varying) OWNER TO satark_rls_definer"
                 ))
+                connection.execute(text(
+                    "ALTER FUNCTION public.satark_has_tenant_access(character varying) "
+                    "SET search_path = pg_catalog, public, pg_temp"
+                ))
                 connection.execute(text("REVOKE CREATE ON SCHEMA public FROM satark_rls_definer"))
                 function_owner = connection.execute(text("""
                     SELECT pg_get_userbyid(proowner)
@@ -290,9 +296,9 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             unsafe = connection.execute(text("""
                 SELECT
                     has_schema_privilege('satark_runtime', 'public', 'CREATE'),
-                    has_database_privilege('satark_runtime', current_database(), 'CREATE'),
+                    (has_database_privilege('satark_runtime', current_database(), 'CREATE') OR has_database_privilege('satark_runtime', current_database(), 'TEMP')),
                     has_schema_privilege('satark_worker', 'public', 'CREATE'),
-                    has_database_privilege('satark_worker', current_database(), 'CREATE'),
+                    (has_database_privilege('satark_worker', current_database(), 'CREATE') OR has_database_privilege('satark_worker', current_database(), 'TEMP')),
                     has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
                     (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'satark_rls_definer'),
                     (SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication
@@ -310,6 +316,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     CASE WHEN to_regclass('public.satark_email_verification_tokens') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT') ELSE false END,
                     CASE WHEN to_regclass('public.satark_workspace_invitations') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT') ELSE false END,
                     CASE WHEN to_regclass('public.satark_auth_throttles') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_auth_throttles', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_ingestion_checkpoints') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_ingestion_checkpoints', 'SELECT') ELSE false END,
                     pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
@@ -328,8 +335,8 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             """)).one()
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
-            if (any(bool(unsafe[index]) for index in (2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18))
-                    or any(not bool(unsafe[index]) for index in range(19, 26))):
+            if (any(bool(unsafe[index]) for index in (2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19))
+                    or any(not bool(unsafe[index]) for index in range(20, 27))):
                 raise RuntimeError(
                     "satark_worker has unsafe role attributes, DDL, RLS ownership, "
                     "role memberships, authentication privileges, or missing task grants."
@@ -337,7 +344,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             ingest_unsafe = connection.execute(text("""
                 SELECT
                     has_schema_privilege('satark_ingest', 'public', 'CREATE'),
-                    has_database_privilege('satark_ingest', current_database(), 'CREATE'),
+                    (has_database_privilege('satark_ingest', current_database(), 'CREATE') OR has_database_privilege('satark_ingest', current_database(), 'TEMP')),
                     (SELECT rolsuper OR rolbypassrls OR rolinherit OR rolcreatedb OR rolcreaterole OR rolreplication
                      FROM pg_roles WHERE rolname = 'satark_ingest'),
                     EXISTS (
@@ -379,6 +386,16 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 )
             if bool(unsafe[4]) or bool(unsafe[5]):
                 raise RuntimeError("satark_rls_definer must be NOLOGIN and must not have CREATE privileges.")
+            for application_role in ("satark_runtime", "satark_backup", "satark_rls_definer"):
+                has_membership = connection.execute(text("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM pg_auth_members
+                        WHERE member = (SELECT oid FROM pg_roles WHERE rolname = :role_name)
+                           OR roleid = (SELECT oid FROM pg_roles WHERE rolname = :role_name)
+                    )
+                """), {"role_name": application_role}).scalar_one()
+                if has_membership:
+                    raise RuntimeError(application_role + " must not have or grant PostgreSQL role memberships.")
         return {"status": "hardened", "migration_role": current_user}
     finally:
         engine.dispose()
