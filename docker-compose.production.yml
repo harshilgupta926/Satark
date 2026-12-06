@@ -28,7 +28,8 @@ services:
       - path: ./secrets/aws.env
         required: false
     environment:
-      SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set a URL using postgresql+psycopg and the private DB password}
+      SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set a URL using postgresql+psycopg and the private runtime DB password}
+      SATARK_MIGRATION_DATABASE_URL: ${SATARK_MIGRATION_DATABASE_URL:?Set the privileged startup migration URL}
       SATARK_EVIDENCE_DIR: /data/evidence
       SATARK_EVIDENCE_BACKEND: ${SATARK_EVIDENCE_BACKEND:-filesystem}
       SATARK_S3_BUCKET: ${SATARK_S3_BUCKET:-}
