@@ -19,9 +19,9 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
         with engine.begin() as connection:
             current_user = connection.execute(text("SELECT current_user")).scalar_one()
             roles = {
-                row[0]: {"superuser": bool(row[1]), "bypassrls": bool(row[2])}
+                row[0]: {"login": bool(row[1]), "superuser": bool(row[2]), "bypassrls": bool(row[3])}
                 for row in connection.execute(text("""
-                    SELECT rolname, rolsuper, rolbypassrls
+                    SELECT rolname, rolcanlogin, rolsuper, rolbypassrls
                     FROM pg_roles
                     WHERE rolname IN ('satark_runtime', 'satark_backup', 'satark_rls_definer', current_user)
                 """)).all()
@@ -34,16 +34,16 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 connection.execute(text(
                     "CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS"
                 ))
-                rls_definer = {"superuser": False, "bypassrls": False}
+                rls_definer = {"login": False, "superuser": False, "bypassrls": False}
             if runtime is None or backup is None or migration is None:
                 raise RuntimeError("Required PostgreSQL migration, runtime, or backup role is missing.")
-            if runtime["superuser"] or runtime["bypassrls"]:
+            if not runtime["login"] or runtime["superuser"] or runtime["bypassrls"]:
                 raise RuntimeError("satark_runtime must not be a superuser or have BYPASSRLS.")
-            if not backup["bypassrls"] or backup["superuser"]:
+            if not backup["login"] or not backup["bypassrls"] or backup["superuser"]:
                 raise RuntimeError("satark_backup must have BYPASSRLS but must not be a superuser.")
-            if rls_definer["superuser"] or rls_definer["bypassrls"]:
+            if rls_definer["login"] or rls_definer["superuser"] or rls_definer["bypassrls"]:
                 raise RuntimeError("satark_rls_definer must not be a superuser or have BYPASSRLS.")
-            if not migration["superuser"]:
+            if not migration["login"] or not migration["superuser"]:
                 raise RuntimeError("SATARK_MIGRATION_DATABASE_URL must use the dedicated PostgreSQL admin role.")
 
             quote = engine.dialect.identifier_preparer.quote
