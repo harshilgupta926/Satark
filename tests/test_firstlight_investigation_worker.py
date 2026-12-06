@@ -325,3 +325,15 @@ def test_worker_reclaims_running_job_with_missing_lease(database):
     claimed = InvestigationJobWorker().claim()
     assert claimed is not None
     assert claimed[0] == job_id
+
+
+
+def test_worker_retry_backoff_is_bounded_and_exponential():
+    from firstlight_investigation_worker import _retry_delay
+
+    assert _retry_delay(5, 1) == 5
+    assert _retry_delay(5, 2) == 10
+    assert _retry_delay(5, 3) == 20
+    assert _retry_delay(5, 5) == 60
+    assert _retry_delay(5, 20) == 60
+    assert _retry_delay(0, 1) == 1
