@@ -194,36 +194,50 @@ class SatarkBackupTests(unittest.TestCase):
             database = root / "source.db"
             evidence = root / "evidence"
             evidence.mkdir()
+            filesystem_id = "44444444-4444-4444-8444-444444444444"
+            filesystem_payload = b"private filesystem evidence bytes"
+            filesystem_digest = hashlib.sha256(filesystem_payload).hexdigest()
+            filesystem_path = evidence / tenant / case / "filesystem.json"
+            filesystem_path.parent.mkdir(parents=True)
+            filesystem_path.write_bytes(filesystem_payload)
             with closing(sqlite3.connect(database)) as connection, connection:
                 connection.execute(
                     "CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, tenant_id TEXT, case_id TEXT, object_key TEXT, source_sha256 TEXT)"
                 )
-                connection.execute(
+                connection.executemany(
                     "INSERT INTO satark_evidence VALUES (?, ?, ?, ?, ?)",
-                    (evidence_id, tenant, case, object_key, digest),
+                    [
+                        (evidence_id, tenant, case, object_key, digest),
+                        (filesystem_id, tenant, case, str(filesystem_path), filesystem_digest),
+                    ],
                 )
             with mock.patch.dict(os.environ, {
                 "SATARK_S3_BUCKET": "satark-evidence",
                 "SATARK_S3_PREFIX": "prod/",
             }), mock.patch("evidence_store.get_object", return_value=payload):
-                archive = root / "s3-backup.tar.gz"
+                archive = root / "mixed-backup.tar.gz"
                 manifest = create_backup(archive, f"sqlite:///{database}", evidence)
-            self.assertEqual(manifest["evidence_backend"], "s3")
-            self.assertEqual(manifest["evidence_objects_verified"], 1)
-            self.assertEqual(verify_backup(archive)["evidence_backend"], "s3")
+            self.assertEqual(manifest["evidence_backend"], "mixed")
+            self.assertEqual(manifest["evidence_objects_verified"], 2)
+            self.assertEqual(verify_backup(archive)["evidence_backend"], "mixed")
 
             restored_database = root / "restored.db"
             restored_evidence = root / "restored-evidence"
             restore_backup(archive, f"sqlite:///{restored_database}", restored_evidence)
             with closing(sqlite3.connect(restored_database)) as connection, connection:
-                restored_key = connection.execute(
-                    "SELECT object_key FROM satark_evidence WHERE id = ?", (evidence_id,)
-                ).fetchone()[0]
-            restored_path = Path(restored_key)
-            self.assertTrue(restored_path.is_file())
-            self.assertEqual(restored_path.read_bytes(), payload)
-            self.assertEqual(restored_key, str(
+                restored_keys = dict(connection.execute(
+                    "SELECT id, object_key FROM satark_evidence"
+                ).fetchall())
+            restored_s3_path = Path(restored_keys[evidence_id])
+            restored_fs_path = Path(restored_keys[filesystem_id])
+            self.assertTrue(restored_s3_path.is_file())
+            self.assertEqual(restored_s3_path.read_bytes(), payload)
+            self.assertEqual(restored_fs_path.read_bytes(), filesystem_payload)
+            self.assertEqual(restored_keys[evidence_id], str(
                 restored_evidence / "_satark_s3_export" / tenant / case / evidence_id
+            ))
+            self.assertEqual(restored_keys[filesystem_id], str(
+                restored_evidence / tenant / case / "filesystem.json"
             ))
 
     def test_backup_refuses_missing_or_tampered_referenced_evidence(self):
@@ -251,6 +265,47 @@ class SatarkBackupTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing or outside"):
                 create_backup(root / "missing.tar.gz", f"sqlite:///{database}", evidence)
             self.assertFalse((root / "missing.tar.gz").exists())
+
+
+    def test_s3_backup_refuses_tampered_or_unavailable_remote_objects(self):
+        import hashlib
+        from evidence_store import EvidenceStoreError
+
+        tenant = "11111111-1111-4111-8111-111111111111"
+        case = "22222222-2222-4222-8222-222222222222"
+        evidence_id = "33333333-3333-4333-8333-333333333333"
+        original = b"expected private evidence"
+        digest = hashlib.sha256(original).hexdigest()
+        object_key = f"s3://satark-evidence/prod/{tenant}/{case}/{evidence_id}"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            database = root / "source.db"
+            evidence = root / "evidence"
+            evidence.mkdir()
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE satark_evidence (id TEXT PRIMARY KEY, tenant_id TEXT, case_id TEXT, object_key TEXT, source_sha256 TEXT)"
+                )
+                connection.execute(
+                    "INSERT INTO satark_evidence VALUES (?, ?, ?, ?, ?)",
+                    (evidence_id, tenant, case, object_key, digest),
+                )
+            env = {
+                "SATARK_S3_BUCKET": "satark-evidence",
+                "SATARK_S3_PREFIX": "prod/",
+            }
+            with mock.patch.dict(os.environ, env), mock.patch(
+                "evidence_store.get_object", return_value=b"tampered evidence"
+            ):
+                with self.assertRaisesRegex(ValueError, "SHA-256 verification"):
+                    create_backup(root / "tampered.tar.gz", f"sqlite:///{database}", evidence)
+            with mock.patch.dict(os.environ, env), mock.patch(
+                "evidence_store.get_object", side_effect=EvidenceStoreError("provider unavailable")
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Unable to export an S3 evidence object"):
+                    create_backup(root / "unavailable.tar.gz", f"sqlite:///{database}", evidence)
+            self.assertFalse((root / "tampered.tar.gz").exists())
+            self.assertFalse((root / "unavailable.tar.gz").exists())
 
 
 if __name__ == "__main__":
