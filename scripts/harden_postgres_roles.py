@@ -149,7 +149,6 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_worker"))
             worker_table_privileges = {
                 "satark_investigation_jobs": "SELECT, UPDATE",
-                "satark_memberships": "SELECT",
                 "satark_cases": "SELECT",
                 "satark_evidence": "SELECT",
                 "satark_findings": "SELECT, INSERT",
@@ -271,7 +270,6 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     ),
                     CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT') ELSE true END,
                     CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE') ELSE true END,
-                    CASE WHEN to_regclass('public.satark_memberships') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT') ELSE true END,
                     CASE WHEN to_regclass('public.satark_cases') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT') ELSE true END,
                     CASE WHEN to_regclass('public.satark_evidence') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT') ELSE true END,
                     CASE WHEN to_regclass('public.satark_findings') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT') ELSE true END,
@@ -281,7 +279,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
             if (any(bool(unsafe[index]) for index in (2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18))
-                    or any(not bool(unsafe[index]) for index in range(19, 27))):
+                    or any(not bool(unsafe[index]) for index in range(19, 26))):
                 raise RuntimeError(
                     "satark_worker has unsafe role attributes, DDL, RLS ownership, "
                     "role memberships, authentication privileges, or missing task grants."
