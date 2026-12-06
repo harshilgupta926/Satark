@@ -29,7 +29,7 @@ Open `http://localhost:3000`. The default local Compose stack uses SQLite and a 
 
 Set `SATARK_DATABASE_URL` to the PostgreSQL connection string for the `satark_runtime` role. It is DML-only and must not own schema objects, have `CREATE` on the database/schema, be a superuser, or have `BYPASSRLS`.
 
-Set `SATARK_MIGRATION_DATABASE_URL` to a separate privileged PostgreSQL administrator connection. The startup script uses it to harden role privileges and apply Alembic migrations, then unsets it before launching the API process. Set `SATARK_BACKUP_DATABASE_URL` to the separate `satark_backup` role, which has `BYPASSRLS` only for backup/restore. Never reuse the migration or backup URL as the runtime URL.
+Set `SATARK_MIGRATION_DATABASE_URL` to a separate privileged PostgreSQL administrator connection. The startup script uses it to harden role privileges and apply Alembic migrations, then unsets it before launching the API process. Set `SATARK_BACKUP_DATABASE_URL` to the separate `satark_backup` role, which has `BYPASSRLS` only for backup/restore. The internal `satark_rls_definer` role is NOLOGIN, has no RLS bypass, and owns only the SECURITY DEFINER membership lookup function; it can read membership rows only under the caller's RLS context. Never reuse the migration or backup URL as the runtime URL.
 
 ~~~text
 SATARK_DATABASE_URL=postgresql+psycopg://satark_runtime:REDACTED@db.internal:5432/satark
