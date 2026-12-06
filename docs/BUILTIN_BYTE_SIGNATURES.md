@@ -31,4 +31,4 @@ The scanner reports these as `BUILTIN_PATTERN_MATCH` signals and a **Suspicious*
 
 ## Testing
 
-Synthetic fixtures exercise positive and negative cases in `tests/test_file_guard.py` and the exact Android bridge in `tests/test_android_bridge.py`. These are deterministic regression tests, not real-world accuracy measurements. Use the independently labelled corpus evaluator in [DETECTION_EVALUATION.md](DETECTION_EVALUATION.md) to report metrics from a lawful, representative test set.
+Synthetic fixtures exercise positive and negative cases in `tests/test_file_guard.py` and the exact Android bridge in `tests/test_android_bridge.py`. These are deterministic regression tests, not real-world accuracy measurements. Use the independently labelled corpus evaluator in `scripts/evaluate_file_guard.py` to report metrics from a lawful, representative test set.
