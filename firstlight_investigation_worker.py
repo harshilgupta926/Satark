@@ -173,7 +173,7 @@ class InvestigationJobWorker:
                 integrity.append({"evidence_id": item.id, "valid": valid,
                     "status": "VERIFIED" if valid else "HASH MISMATCH"})
                 details = {}
-                if item.content_type == "application/json":
+                if valid and item.content_type == "application/json":
                     try:
                         parsed = json.loads(raw.decode("utf-8"))
                         details = item.metadata_json if isinstance(item.metadata_json, dict) and item.metadata_json else (parsed if isinstance(parsed, dict) else {})
@@ -190,13 +190,17 @@ class InvestigationJobWorker:
                 if created_at.tzinfo is None:
                     created_at = created_at.replace(tzinfo=timezone.utc)
                 record = {"event_id": item.id, "timestamp": observed_at.isoformat(),
-                    "source": item.source_label, "kind": item.event_kind, "summary": item.summary,
+                    "source": item.source_label, "kind": item.event_kind,
+                    "summary": item.summary if valid else "[Evidence excluded: stored-byte digest mismatch]",
                     "details": details}
                 envelopes.append({"evidence_id": item.id, "record": record,
                     "sha256": sha256_record(record) if valid else "0" * 64,
                     "collected_at": created_at.isoformat(),
                     "integrity_status": "verified" if valid else "mismatch"})
-            result = investigate_case({"case_id": case.id, "title": case.title}, envelopes)
+            # A mismatched evidence object is reported in the integrity summary,
+            # but its bytes and database metadata are never fed to the rules or agents.
+            trusted_envelopes = [item for item in envelopes if item["integrity_status"] == "verified"]
+            result = investigate_case({"case_id": case.id, "title": case.title}, trusted_envelopes)
             agent_events = [{
                 "id": item["record"]["event_id"],
                 "time": item["record"]["timestamp"],
@@ -205,7 +209,7 @@ class InvestigationJobWorker:
                 "summary": item["record"]["summary"],
                 "details": item["record"]["details"],
                 "integrity": item["integrity_status"],
-            } for item in envelopes]
+            } for item in trusted_envelopes]
             try:
                 agent_analysis = run_independent_agents(agent_events)
             except Exception:
@@ -220,9 +224,12 @@ class InvestigationJobWorker:
                     "verified": sum(1 for x in integrity if x["valid"]),
                     "mismatched": sum(1 for x in integrity if not x["valid"])},
                 "investigation": result, "agent_analysis": agent_analysis,
+                "excluded_evidence_ids": [item["evidence_id"] for item in envelopes
+                    if item["integrity_status"] != "verified"],
                 "limitations": ["Only evidence already stored in this SATARK case was analyzed.",
                     "Stored-byte digest checks do not prove original source authenticity.",
                     "Optional local model analysis is advisory; deterministic findings remain authoritative.",
+                    "Evidence with mismatched stored-byte digests was excluded from analysis.",
                     "No live response action was executed."]}
             encoded = canonical(payload)
             if len(encoded) > MAX_RESULT_BYTES:
