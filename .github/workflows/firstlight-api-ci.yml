@@ -235,6 +235,7 @@ jobs:
           test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls || ':' || rolinherit || ':' || rolcreatedb || ':' || rolcreaterole || ':' || rolreplication FROM pg_roles WHERE rolname='satark_worker'")" = "t:f:f:f:f:f:f"
           test "$(psql -Atc "SELECT pg_has_role('satark_backup','satark_runtime','MEMBER')")" = "f"
           test "$(psql -Atc "SELECT pg_has_role('satark_worker','satark_runtime','MEMBER') OR pg_has_role('satark_worker','satark_backup','MEMBER') OR pg_has_role('satark_worker','satark_rls_definer','MEMBER')")" = "f"
+          test "$(psql -Atc "SELECT count(*) FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='satark_worker') OR roleid=(SELECT oid FROM pg_roles WHERE rolname='satark_worker')")" = "0"
           test "$(psql -Atc "SELECT has_table_privilege('satark_worker','public.satark_users','SELECT')")" = "f"
           test "$(psql -Atc "SELECT has_table_privilege('satark_worker','public.satark_investigation_jobs','SELECT') AND has_table_privilege('satark_worker','public.satark_investigation_jobs','UPDATE')")" = "t"
           test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_rls_definer'")" = "f:f:f"
