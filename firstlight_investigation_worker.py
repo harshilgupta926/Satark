@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import signal
 import threading
 import time
 from datetime import timedelta, timezone
@@ -292,13 +293,54 @@ class InvestigationJobWorker:
             db.close()
 
 
+def _retry_delay(base_seconds: float, consecutive_failures: int) -> float:
+    """Bounded exponential backoff for database outages and failed job retries."""
+    base = max(1.0, float(base_seconds))
+    exponent = min(4, max(0, int(consecutive_failures) - 1))
+    return min(60.0, base * (2 ** exponent))
+
+
 def main():
-    poll = max(1, min(60, int(os.getenv("FIRSTLIGHT_JOB_POLL_SECONDS", "5"))))
+    poll = max(1.0, min(60.0, float(os.getenv("FIRSTLIGHT_JOB_POLL_SECONDS", "5"))))
     worker = InvestigationJobWorker(int(os.getenv("FIRSTLIGHT_JOB_LEASE_SECONDS", "120")))
-    while True:
-        result = worker.run_once()
-        if result["status"] == "idle":
-            time.sleep(poll)
+    stop = threading.Event()
+
+    def request_stop(_signum, _frame):
+        stop.set()
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+    consecutive_failures = 0
+    while not stop.is_set():
+        try:
+            result = worker.run_once()
+            status = result.get("status")
+            if status == "idle":
+                consecutive_failures = 0
+                stop.wait(poll)
+            elif status == "failed":
+                consecutive_failures += 1
+                delay = _retry_delay(poll, consecutive_failures)
+                print(json.dumps({
+                    "status": "retry_backoff",
+                    "error_code": result.get("error_code", "investigation_failed"),
+                    "retry_in_seconds": delay,
+                }), flush=True)
+                stop.wait(delay)
+            elif status == "lost_lease":
+                stop.wait(min(poll, 2.0))
+            else:
+                consecutive_failures = 0
+        except Exception:
+            consecutive_failures += 1
+            delay = _retry_delay(poll, consecutive_failures)
+            # Driver errors can contain connection strings; log only a safe code.
+            print(json.dumps({
+                "status": "worker_unavailable",
+                "error_code": "worker_unavailable",
+                "retry_in_seconds": delay,
+            }), flush=True)
+            stop.wait(delay)
 
 
 if __name__ == "__main__":
