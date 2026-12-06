@@ -12,6 +12,7 @@ if [ -n "${SATARK_MIGRATION_DATABASE_URL:-}" ]; then
   SATARK_DATABASE_URL="$SATARK_MIGRATION_DATABASE_URL" python /app/scripts/harden_postgres_roles.py
   unset SATARK_MIGRATION_DATABASE_URL
 unset SATARK_WORKER_DB_PASSWORD
+unset SATARK_INGEST_DB_PASSWORD
 else
   # Never attempt PostgreSQL DDL with the API runtime credential.
   case "$SATARK_DATABASE_URL" in
