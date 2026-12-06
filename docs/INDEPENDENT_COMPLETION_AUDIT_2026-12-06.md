@@ -714,3 +714,37 @@ The project should not be called fully complete until:
 - stale documentation and legacy architecture are resolved without deleting required product behavior.
 
 This is a practical completion plan, not a claim that all of these tests have already passed.
+
+
+## 14. Follow-up evidence captured during this audit (2026-12-06)
+
+After the initial write-up, I queried the exact-main GitHub Actions history and inspected the relevant production smoke logs.
+
+### Exact-main CI and security results
+
+For main commit `7533dd326bf5296e06c7a0d144ef21329823f39c`:
+- General CI: **success** — https://github.com/kaustubhdua/Satark/actions/runs/47619907781
+- CodeQL: **success** — https://github.com/kaustubhdua/Satark/actions/runs/47619907755
+- Security/dependency audit: **success** — https://github.com/kaustubhdua/Satark/actions/runs/47619907788
+  - Python dependency audit passed.
+  - npm dependency audit passed.
+  - Gitleaks full-history secret scan passed.
+
+Web CI and FIRSTLIGHT API CI success runs visible in the same history were attached to the immediately preceding commit `e17f00aa6b69abb8d8fe0970fcbf56d15d2b1ceb`, not the current main SHA at the time of inspection. Do not report those as exact-main passes until they are run for the current SHA.
+
+### Production smoke results
+
+- A production smoke run initially failed because the Vercel alias still served `c4d84868825371c36f7f3030383a30429cdfef81` while main had advanced to `7533dd326bf5296e06c7a0d144ef21329823f39c`. The route checks passed; the final commit-identity check correctly failed.
+- A subsequent deployment-status smoke run passed for main commit `7533dd326bf5296e06c7a0d144ef21329823f39c`: https://github.com/kaustubhdua/Satark/actions/runs/47620022763
+- The successful smoke verified HTTP 200 and required security headers for `/`, `/investigate`, `/firstlight`, `/reports`, `/learn` and `/login`.
+- It verified browser-only mode: `/api/cases`, `/api/findings` and `/api/reports` returned 503 with `no-store`, so the Vercel server does not claim to persist those records.
+- It verified `GET /api/analyze` returns 405 with `no-store`, and a harmless synthetic `POST /api/analyze` returns a structured response.
+- It verified `/api/version` reports the exact current main commit.
+- The authenticated production smoke step **was skipped**. Therefore production smoke does not verify a hosted FIRSTLIGHT API, authenticated case persistence or real tenant isolation.
+- The reported rate-limit mode was `shared-upstash`, with `sharedAcrossInstances=true`.
+
+### What this changes
+
+The live deployment is not simply stale: the later exact-SHA smoke passed. The deployment is explicitly operating in **browser-only** mode, which is a valid documented mode for the frontend but does not constitute a production deployment of the hosted FIRSTLIGHT persistence and Wazuh services. Treat these as separate product scopes.
+
+The live homepage, `/investigate` and `/firstlight` pages were also read through a public page fetch. Their server-rendered content was present. This still does not constitute interactive browser acceptance: forms, buttons, client-side state, file uploads, authentication, browser storage and mobile interactions were not clicked or exercised in this audit.
