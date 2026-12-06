@@ -18,6 +18,7 @@ import android.widget.Spinner
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -121,29 +122,29 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            setBackgroundColor(0xFF080F1D.toInt())
+            setBackgroundColor(Arcade.BG)
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(24), dp(20), dp(32))
-            setBackgroundColor(0xFF080F1D.toInt())
+            setBackgroundColor(Arcade.BG)
         }
 
-        content.addView(text("SATARK  /  ON-DEVICE SECURITY", 11f, 0xFF9B8CFF.toInt(), true))
-        content.addView(text("File Guard", 34f, 0xFFF3F5FF.toInt(), true))
+        content.addView(text("SATARK  /  ON-DEVICE SECURITY", 11f, Arcade.PINK, true))
+        content.addView(text("File Guard", 34f, Arcade.INK, true))
         content.addView(text(
             "Private file inspection. Fingerprints and signatures stay on this device.",
-            15f, 0xFFB8C2D8.toInt(), false
+            15f, Arcade.MUTED, false
         ))
 
-        val hero = panel()
-        hero.addView(text("LOCAL ENGINE", 11f, 0xFF78E0C1.toInt(), true))
-        hero.addView(text("Your files. Checked locally.", 21f, 0xFFF3F5FF.toInt(), true))
+        val hero = panel(Arcade.PINK)
+        hero.addView(text("LOCAL ENGINE", 11f, Arcade.GREEN, true))
+        hero.addView(text("Your files. Checked locally.", 21f, Arcade.INK, true))
         hero.addView(text(
             "No cloud scan, no account, no remote reputation lookup. Share an attachment to SATARK or choose it below.",
-            13f, 0xFFB8C2D8.toInt(), false
+            13f, Arcade.MUTED, false
         ))
-        status = text("READY · OFFLINE SCANNING", 12f, 0xFF78E0C1.toInt(), true)
+        status = text("READY · OFFLINE SCANNING", 12f, Arcade.GREEN, true)
         val foregroundScanAt = prefs.getLong("last_scan_ms", 0L)
         val folderScanAt = prefs.getLong("last_folder_scan_ms", 0L)
         val lastScanAt = maxOf(foregroundScanAt, folderScanAt)
@@ -178,9 +179,9 @@ class MainActivity : Activity() {
         hero.addView(status)
         content.addView(hero, panelParams())
 
-        val scanPanel = panel()
+        val scanPanel = panel(Arcade.CYAN)
         scanPanel.addView(sectionTitle("Quick scan"))
-        scanPanel.addView(text("Inspect one or more files shared from WhatsApp, Telegram, your browser or file manager.", 13f, 0xFFB8C2D8.toInt(), false))
+        scanPanel.addView(text("Inspect one or more files shared from WhatsApp, Telegram, your browser or file manager.", 13f, Arcade.MUTED, false))
         scanPanel.addView(primaryActionButton("Choose files to scan") { chooseFile() })
         cancelBatchButton = actionButton("Cancel after current file") { requestScanCancellation() }.apply {
             visibility = android.view.View.GONE
@@ -188,9 +189,9 @@ class MainActivity : Activity() {
         scanPanel.addView(cancelBatchButton)
         content.addView(scanPanel, panelParams())
 
-        val folderPanel = panel()
+        val folderPanel = panel(Arcade.GREEN)
         folderPanel.addView(sectionTitle("Folder protection"))
-        folderPanel.addView(text("Choose a folder you control. Scheduled rescans are best-effort and may be deferred by Android.", 13f, 0xFFB8C2D8.toInt(), false))
+        folderPanel.addView(text("Choose a folder you control. Scheduled rescans are best-effort and may be deferred by Android.", 13f, Arcade.MUTED, false))
         folderPanel.addView(primaryActionButton("Choose a folder to monitor") { chooseFolder() })
         folderPanel.addView(actionButton("Scan selected folder now") { enqueueFolderScan() })
         folderPanel.addView(actionButton("Frequent scan · every 15 min (best-effort)") { enableFrequentScan() })
@@ -198,22 +199,24 @@ class MainActivity : Activity() {
         folderPanel.addView(actionButton("Stop background scans") { stopBackgroundScans() })
         content.addView(folderPanel, panelParams())
 
-        val intelligencePanel = panel()
+        val intelligencePanel = panel(Arcade.YELLOW)
         intelligencePanel.addView(sectionTitle("Historical intelligence"))
-        intelligencePanel.addView(text("Import a fixed, provenance-labelled snapshot. No dataset refresh happens during scans.", 13f, 0xFFB8C2D8.toInt(), false))
+        intelligencePanel.addView(text("Import a fixed, provenance-labelled snapshot. No dataset refresh happens during scans.", 13f, Arcade.MUTED, false))
         datasetSource = EditText(this).apply {
             hint = "Dataset source / snapshot ID"
             setText("EMBER2024-2024-12-14")
-            setTextColor(0xFFF3F5FF.toInt())
-            setHintTextColor(0xFF8D9AB2.toInt())
+            setTextColor(Arcade.INK)
+            setHintTextColor(Arcade.HINT)
+            typeface = bodyFont
+            textSize = 18f
             setSingleLine(true)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF596A8A.toInt())
+            background = pixelDrawable(Arcade.BG, Arcade.CYAN, false)
+            setPadding(dp(12), dp(10), dp(16), dp(14))
         }
         intelligencePanel.addView(datasetSource, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(8) })
-        datasetStatus = text("HISTORICAL SNAPSHOT · INSTALLED AND VERIFIED ON FIRST ENGINE USE", 12f, 0xFF78E0C1.toInt(), true)
+        datasetStatus = text("HISTORICAL SNAPSHOT · INSTALLED AND VERIFIED ON FIRST ENGINE USE", 12f, Arcade.GREEN, true)
         intelligencePanel.addView(datasetStatus)
         intelligencePanel.addView(primaryActionButton("Import snapshot CSV + manifests") { chooseDataset() })
         intelligencePanel.addView(actionButton("View dataset coverage") { showDatasetStats() })
@@ -221,33 +224,47 @@ class MainActivity : Activity() {
         intelligencePanel.addView(actionButton("Restore bundled EMBER2024 APK starter snapshot") { restoreBundledSnapshot() })
         content.addView(intelligencePanel, panelParams())
 
-        val historyPanel = panel()
+        val historyPanel = panel(Arcade.CYAN)
         historyPanel.addView(sectionTitle("Scan history"))
-        historyPanel.addView(text("Review previous local scans and their saved evidence reports.", 13f, 0xFFB8C2D8.toInt(), false))
+        historyPanel.addView(text("Review previous local scans and their saved evidence reports.", 13f, Arcade.MUTED, false))
         historyPanel.addView(primaryActionButton("Search and filter scan history") { chooseHistoryFilters() })
         historyPanel.addView(actionButton("Export latest evidence report") { exportLatestEvidenceReport() })
         historyPanel.addView(actionButton("Verify local evidence chain") { verifyAuditChain() })
         historyPanel.addView(actionButton("Clear local scan history") { clearHistory() })
         content.addView(historyPanel, panelParams())
 
-        val privacyPanel = panel()
+        val privacyPanel = panel(Arcade.PINK)
         privacyPanel.addView(sectionTitle("Privacy and access boundary"))
         privacyPanel.addView(text(
             "SATARK reads raw bytes only to calculate SHA-256 and inspect bounded signatures. It does not extract document text, read messages or chat databases, OCR, preview, unpack or execute files. Android allows access only to files you share or folders you explicitly grant; private WhatsApp and Telegram storage remains inaccessible.",
-            13f, 0xFFB8C2D8.toInt(), false
+            13f, Arcade.MUTED, false
         ))
         privacyPanel.addView(text(
             "WorkManager is not continuous 24/7 protection. A no-match result is not proof that a file is safe.",
-            12f, 0xFFFFD28A.toInt(), true
+            12f, Arcade.AMBER, true
         ))
         privacyPanel.addView(actionButton("Remove folder access and stop scheduled scans") { removeFolderAccess() })
         content.addView(privacyPanel, panelParams())
 
-        val resultsPanel = panel()
+        val resultsPanel = panel(Arcade.GREEN)
         resultsPanel.addView(sectionTitle("Latest scan results"))
-        results = text("No scans yet. Share a file to SATARK or choose files above. Results and evidence are stored locally.", 13f, 0xFFE4E9F6.toInt(), false)
+        results = text("No scans yet. Share a file to SATARK or choose files above. Results and evidence are stored locally.", 13f, Arcade.INK, false)
         resultsPanel.addView(results)
         content.addView(resultsPanel, panelParams())
+
+        val animationsOn = android.provider.Settings.Global.getFloat(
+            contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+        ) > 0f
+        if (animationsOn) {
+            val steps = android.view.animation.Interpolator { t -> Math.floor((t * 5f).toDouble()).toFloat() / 5f }
+            for (index in 0 until content.childCount) {
+                val child = content.getChildAt(index)
+                child.alpha = 0f
+                child.translationY = dp(14).toFloat()
+                child.animate().alpha(1f).translationY(0f).setStartDelay(index * 40L).setDuration(220L)
+                    .setInterpolator(steps).start()
+            }
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { _, windowInsets ->
             val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -261,61 +278,80 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun panel(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(16), dp(18), dp(16))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0xFF121E32.toInt())
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), 0xFF263854.toInt())
+    private val displayFont: android.graphics.Typeface? by lazy { ResourcesCompat.getFont(this, R.font.press_start_2p) }
+    private val bodyFont: android.graphics.Typeface? by lazy { ResourcesCompat.getFont(this, R.font.vt323) }
+
+    // Flat, square "pixel" surface with a hard black drop shadow. When pressed the face slides onto the shadow.
+    private fun pixelDrawable(face: Int, edge: Int, pressed: Boolean): android.graphics.drawable.Drawable {
+        val shadow = android.graphics.drawable.GradientDrawable().apply { setColor(Arcade.BLACK) }
+        val surface = android.graphics.drawable.GradientDrawable().apply {
+            setColor(face)
+            setStroke(dp(3), edge)
         }
+        val layers = android.graphics.drawable.LayerDrawable(arrayOf(shadow, surface))
+        val offset = dp(4)
+        layers.setLayerInset(0, offset, offset, 0, 0)
+        if (pressed) layers.setLayerInset(1, offset, offset, 0, 0) else layers.setLayerInset(1, 0, 0, offset, offset)
+        return layers
+    }
+
+    private fun panel(accent: Int = Arcade.CYAN): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = pixelDrawable(Arcade.PANEL, accent, false)
+        setPadding(dp(18), dp(16), dp(22), dp(20))
     }
 
     private fun panelParams() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { setMargins(0, dp(10), 0, dp(4)) }
+    ).apply { setMargins(0, dp(10), 0, dp(6)) }
 
     private fun sectionTitle(value: String): TextView =
-        text(value, 17f, 0xFFF3F5FF.toInt(), true)
+        text(value, 17f, Arcade.YELLOW, true)
 
+    // Labels use the pixel display face; running text uses the terminal face, which is narrower and easier to read.
     private fun text(value: String, size: Float, color: Int, bold: Boolean): TextView =
         TextView(this).apply {
             text = value
-            textSize = size
             setTextColor(color)
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setLineSpacing(dp(2).toFloat(), 1.04f)
+            if (bold) {
+                typeface = displayFont
+                textSize = maxOf(size * 0.6f, 10f)
+                setLineSpacing(dp(4).toFloat(), 1f)
+            } else {
+                typeface = bodyFont
+                textSize = size * 1.3f
+                setLineSpacing(dp(1).toFloat(), 1.05f)
+            }
             setPadding(0, dp(5), 0, dp(8))
         }
 
-    private fun actionButton(label: String, action: () -> Unit): Button =
+    private fun arcadeButton(label: String, face: Int, edge: Int, ink: Int, size: Float, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             isAllCaps = false
-            textSize = 13f
-            setTextColor(0xFFDCE6F8.toInt())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF253650.toInt())
+            textSize = size
+            typeface = bodyFont
+            setTextColor(ink)
+            stateListAnimator = null
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), pixelDrawable(face, edge, true))
+                addState(intArrayOf(android.R.attr.state_focused), pixelDrawable(face, Arcade.PINK, false))
+                addState(intArrayOf(), pixelDrawable(face, edge, false))
+            }
+            minHeight = dp(52)
+            setPadding(dp(16), dp(10), dp(20), dp(14))
             setOnClickListener { action() }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, dp(5), 0, dp(5)) }
+            ).apply { setMargins(0, dp(6), 0, dp(6)) }
         }
 
+    private fun actionButton(label: String, action: () -> Unit): Button =
+        arcadeButton(label, Arcade.KEY, Arcade.CYAN, Arcade.INK, 17f, action)
+
     private fun primaryActionButton(label: String, action: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            isAllCaps = false
-            textSize = 14f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF081521.toInt())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF78E0C1.toInt())
-            setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, dp(7), 0, dp(7)) }
-        }
+        arcadeButton(label, Arcade.YELLOW, Arcade.BLACK, Arcade.BG, 19f, action)
 
     private fun chooseFile() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -535,8 +571,8 @@ class MainActivity : Activity() {
             hint = "Filename, SHA-256, or file type"
             isSingleLine = true
             filters = arrayOf(android.text.InputFilter.LengthFilter(256))
-            setTextColor(0xFFF3F5FF.toInt())
-            setHintTextColor(0xFF8D9AB2.toInt())
+            setTextColor(Arcade.INK)
+            setHintTextColor(Arcade.HINT)
         }
         val verdict = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, choices).also {
@@ -548,9 +584,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(text("Search the newest 100 matching local records by filename, SHA-256, or detected type.",
-                13f, 0xFFB8C2D8.toInt(), false))
+                13f, Arcade.MUTED, false))
             addView(search)
-            addView(text("Verdict filter", 13f, 0xFFB8C2D8.toInt(), true))
+            addView(text("Verdict filter", 13f, Arcade.MUTED, true))
             addView(verdict)
         }
         AlertDialog.Builder(this)
@@ -1228,4 +1264,21 @@ class MainActivity : Activity() {
         private const val IMMEDIATE_FOLDER_SCAN_NAME = "satark-file-guard-immediate-folder-scan"
         private const val MAX_SHARED_FILES = 20
     }
+}
+
+
+// Design tokens for the arcade look. Keep in step with web/src/app/satark-arcade-reboot.css.
+private object Arcade {
+    val BG = 0xFF0B0A1A.toInt()
+    val PANEL = 0xFF15112E.toInt()
+    val KEY = 0xFF1D1745.toInt()
+    val INK = 0xFFF4F1FF.toInt()
+    val MUTED = 0xFFC4BEE8.toInt()
+    val HINT = 0xFF9189C4.toInt()
+    val PINK = 0xFFFF4FA3.toInt()
+    val CYAN = 0xFF2EE6F6.toInt()
+    val YELLOW = 0xFFFFD23F.toInt()
+    val GREEN = 0xFF3DFF9A.toInt()
+    val AMBER = 0xFFFFB347.toInt()
+    val BLACK = 0xFF000000.toInt()
 }
