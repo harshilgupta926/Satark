@@ -29,7 +29,7 @@
       "tactics": [
         "collection"
       ],
-      "description": "Adversaries may configure mailbox forwarding rules to collect copies of messages. Forwarding configuration changes require authorization and destination review.",
+      "description": "Adversaries may configure mailbox forwarding rules to collect copies of messages. A forwarding change is an investigative lead, not proof of mailbox compromise; verify authorization and destination.",
       "url": "https://attack.mitre.org/techniques/T1114/003/"
     },
     {

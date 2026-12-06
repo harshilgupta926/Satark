@@ -45,7 +45,7 @@ def validate_attack_catalog() -> None:
     if not snapshot.get("copyright_notice") or not snapshot.get("terms_of_use"):
         raise ValueError("ATT&CK attribution and terms-of-use notice are required")
     for technique_id, item in _TECHNIQUES.items():
-        if not re.fullmatch(r"T\\d{4}(?:\\.\\d{3})?", technique_id):
+        if not re.fullmatch(r"T\d{4}(?:\.\d{3})?", technique_id):
             raise ValueError(f"Invalid ATT&CK technique ID: {technique_id}")
         if not all(isinstance(item.get(field), str) and item[field].strip() for field in ("name", "description", "url")):
             raise ValueError(f"Incomplete ATT&CK metadata: {technique_id}")
