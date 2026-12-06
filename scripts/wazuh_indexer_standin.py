@@ -222,7 +222,8 @@ def serve(port: int, user: str, password: str, log: str = SAMPLE_LOG, cert: str 
           host: str = "127.0.0.1") -> ThreadingHTTPServer:
     server = ThreadingHTTPServer((host, port), make_handler(Store(build_alerts(log)), user, password))
     if cert and key:
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(cert, key)
         server.socket = context.wrap_socket(server.socket, server_side=True)
     return server

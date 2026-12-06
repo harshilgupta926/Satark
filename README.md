@@ -76,6 +76,7 @@ Everything is environment variables; `.env.example` and `deploy/production.env.e
 - `SATARK_SMTP_*` — password reset, invitations and e-mail verification.
 - `SATARK_REQUIRE_MFA`, `SATARK_MFA_ENCRYPTION_KEY` — TOTP MFA.
 - `FIRSTLIGHT_WAZUH_INDEXER_URL` / `_USERNAME` / `_PASSWORD` / `_ALLOWED_AGENT_IDS` — telemetry. Use a read-only Indexer user.
+- Optional local AI: `scripts/setup-ollama.sh` (or `.ps1`) installs Ollama after asking, then pulls a small model (default `qwen2.5:3b`). It is advisory only, and SATARK's deterministic analysis still works without it. A browser or server hosted on Vercel cannot reach an Ollama running on your own computer, so use it only when SATARK runs on the same machine or private network.
 - `SATARK_ENABLE_LIVE_RESPONSE` and `FIRSTLIGHT_WAZUH_MANAGER_*` — live response, off by default, private Wazuh lab only.
 
 ## Tests
