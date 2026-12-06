@@ -671,7 +671,7 @@ def _assert_postgres_target_empty(database_url: str) -> None:
                         FROM pg_type AS type_row
                         JOIN pg_namespace AS nsp ON nsp.oid = type_row.typnamespace
                         WHERE nsp.nspname = 'public'
-                          AND type_row.typtype IN ('e', 'd')
+                          AND type_row.typtype IN ('c', 'd', 'e', 'm', 'r')
                     )
                     OR EXISTS (
                         SELECT 1
