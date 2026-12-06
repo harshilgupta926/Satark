@@ -656,6 +656,47 @@ def _harden_restored_postgres_runtime_access(database_url: str) -> None:
         engine.dispose()
 
 
+def _assert_postgres_target_empty(database_url: str) -> None:
+    """Refuse to restore into a database that already contains application objects."""
+    engine = create_engine(database_url, pool_pre_ping=True)
+    try:
+        with engine.connect() as connection:
+            occupied = connection.execute(text("""
+                SELECT
+                    EXISTS (
+                        SELECT 1
+                        FROM pg_class AS relation
+                        JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'public'
+                          AND relation.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM pg_proc AS procedure
+                        JOIN pg_namespace AS namespace ON namespace.oid = procedure.pronamespace
+                        WHERE namespace.nspname = 'public'
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM pg_type AS type
+                        JOIN pg_namespace AS namespace ON namespace.oid = type.typnamespace
+                        WHERE namespace.nspname = 'public'
+                          AND type.typtype IN ('e', 'd')
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM pg_namespace
+                        WHERE nspname NOT IN ('public', 'pg_catalog', 'information_schema')
+                          AND nspname NOT LIKE 'pg_toast%%'
+                          AND nspname NOT LIKE 'pg_temp_%%'
+                    )
+            """)).scalar_one()
+        if occupied:
+            raise FileExistsError("Target PostgreSQL database must be empty before restore.")
+    finally:
+        engine.dispose()
+
+
 def restore_backup(
     archive_path: Path,
     target_database_url: str,
@@ -686,6 +727,7 @@ def restore_backup(
         if not target_url.drivername.startswith("postgresql"):
             raise ValueError("A PostgreSQL backup requires a PostgreSQL target URL.")
         _require_postgres_bypass_rls(target_database_url, "restore")
+        _assert_postgres_target_empty(target_database_url)
         if not shutil.which("pg_restore"):
             raise RuntimeError("pg_restore is required to restore PostgreSQL.")
         target_db = None
