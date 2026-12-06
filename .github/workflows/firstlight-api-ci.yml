@@ -222,6 +222,9 @@ jobs:
           test "$(psql -Atc "SELECT rolcanlogin || ':' || rolsuper || ':' || rolbypassrls FROM pg_roles WHERE rolname='satark_rls_definer'")" = "f:f:f"
           test "$(psql -Atc "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid=to_regprocedure('public.satark_has_tenant_access(character varying)')")" = "satark_rls_definer"
           test "$(psql -Atc "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname='role_hardening_legacy_owned'")" = "satark"
+          BACKUP_URL="postgresql://satark_backup:backup-test@localhost:5432/satark_test"
+          psql "$BACKUP_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.role_hardening_backup_probe (id integer)"
+          psql -v ON_ERROR_STOP=1 -c "DROP TABLE public.role_hardening_backup_probe"
 
       - name: Perform isolated PostgreSQL backup and restore drill
         env:
