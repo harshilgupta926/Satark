@@ -862,7 +862,7 @@ def _sqlite_target_path(url) -> Path:
     for suffix in ("-wal", "-shm", "-journal"):
         sidecar = Path(str(raw_path) + suffix)
         if sidecar.exists() or sidecar.is_symlink():
-            raise ValueError(f"Target SQLite database sidecar must be absent: {sidecar}")
+            raise FileExistsError(f"Target SQLite database sidecar must be absent: {sidecar}")
     return raw_path.resolve()
 
 
