@@ -8,6 +8,8 @@ if [ -n "${SATARK_MIGRATION_DATABASE_URL:-}" ]; then
   # API process is launched after the variable is removed from its environment.
   SATARK_DATABASE_URL="$SATARK_MIGRATION_DATABASE_URL" python /app/scripts/harden_postgres_roles.py
   SATARK_DATABASE_URL="$SATARK_MIGRATION_DATABASE_URL" alembic upgrade head
+  # Alembic may have created or replaced the SECURITY DEFINER RLS function.
+  SATARK_DATABASE_URL="$SATARK_MIGRATION_DATABASE_URL" python /app/scripts/harden_postgres_roles.py
   unset SATARK_MIGRATION_DATABASE_URL
 else
   # Local SQLite/self-hosted development keeps the single-URL migration path.
