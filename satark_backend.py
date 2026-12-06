@@ -926,12 +926,13 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     create_privileges = connection.execute(text("""
         SELECT
             has_schema_privilege(current_user, 'public', 'CREATE'),
-            has_database_privilege(current_user, current_database(), 'CREATE')
+            has_database_privilege(current_user, current_database(), 'CREATE'),
+            has_database_privilege(current_user, current_database(), 'TEMP')
     """)).one()
-    if bool(create_privileges[0]) or bool(create_privileges[1]):
+    if any(bool(value) for value in create_privileges):
         raise HTTPException(
             503,
-            "PostgreSQL runtime credentials must not have CREATE privileges on the database or public schema.",
+            "PostgreSQL runtime credentials must not have CREATE or TEMP privileges on the database or public schema.",
         )
     owns_rls_tables = connection.execute(text("""
         SELECT EXISTS (
@@ -950,17 +951,23 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             "PostgreSQL runtime credentials must not own tenant-isolated tables.",
         )
     definer_role = connection.execute(text("""
-        SELECT rolcanlogin, rolsuper, rolbypassrls
+        SELECT rolcanlogin, rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole,
+               rolreplication, has_schema_privilege('satark_rls_definer', 'public', 'CREATE'),
+               has_database_privilege('satark_rls_definer', current_database(), 'CREATE'),
+               has_database_privilege('satark_rls_definer', current_database(), 'TEMP')
         FROM pg_roles
         WHERE rolname = 'satark_rls_definer'
     """)).one_or_none()
-    function_owner = connection.execute(text("""
-        SELECT pg_get_userbyid(proowner)
+    function_security = connection.execute(text("""
+        SELECT pg_get_userbyid(proowner), proconfig
         FROM pg_proc
         WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
-    """)).scalar_one_or_none()
-    if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1])
-            or bool(definer_role[2]) or function_owner != "satark_rls_definer"):
+    """)).one_or_none()
+    if (definer_role is None or bool(definer_role[0]) or bool(definer_role[1]) or bool(definer_role[2])
+            or bool(definer_role[3]) or bool(definer_role[4]) or bool(definer_role[5]) or bool(definer_role[6])
+            or bool(definer_role[7]) or bool(definer_role[8]) or bool(definer_role[9])
+            or function_security is None or function_security[0] != "satark_rls_definer"
+            or "search_path=pg_catalog, public, pg_temp" not in (function_security[1] or [])):
         raise HTTPException(
             503,
             "PostgreSQL tenant access function must use the NOLOGIN, non-bypass RLS owner.",
