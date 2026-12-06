@@ -2,7 +2,7 @@
 // bit-for-bit compatible with the Python reference (ml/train_*.py); parity is enforced by tests.
 import urlModel from './models/url-host-v2.json' with { type: 'json' };
 import messageModel from './models/message-v1.json' with { type: 'json' };
-import emailModel from './models/email-v1.json' with { type: 'json' };
+import emailModel from './models/email-v2.json' with { type: 'json' };
 import pdfModel from './models/pdf-v2.json' with { type: 'json' };
 import imageModel from './models/image-v1.json' with { type: 'json' };
 

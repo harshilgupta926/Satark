@@ -107,7 +107,7 @@
       "name": "satark-email-v1",
       "task": "email-phishing",
       "version": "1.0.0",
-      "status": "production",
+      "status": "superseded",
       "artifact": "ml/models/email-v1.json",
       "sha256": "b8b85f14b3f0093b971eb07f8519ca92deb2bd64abed1a8d49c651d1e496e3ef",
       "artifact_bytes": 167887,
@@ -128,6 +128,32 @@
       },
       "previous_version": null,
       "limitations": "Does not isolate sender or campaign provenance; advisory signal only."
+    },
+    {
+      "name": "satark-email-v2",
+      "task": "email-phishing",
+      "version": "2.0.0",
+      "status": "production",
+      "artifact": "ml/models/email-v2.json",
+      "sha256": "127729b2e613f6403ae75bc7dd342c9d950dc7ee48967cce40a5fdcc9af0e190",
+      "artifact_bytes": 346849,
+      "architecture": "L2 binary logistic regression (16,000 word 1-2-gram + cue tokens, first 3,000 chars)",
+      "training_dataset": "Apache SpamAssassin (Apache-2.0) + Dizzzy0x00/LLMGen-Phishing-Email-Dataset (Apache-2.0) + darkknight25/phishing_benign_email_dataset (MIT); 6,166 deduplicated emails, sender-domain-disjoint 5-fold",
+      "thresholds": {
+        "elevated": -0.136931,
+        "high": 2.611675
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "sender_disjoint_holdout_1256": {
+          "roc_auc": 0.9715,
+          "recall_high": 0.8275,
+          "precision_high": 0.9755,
+          "fpr_high": 0.0206
+        }
+      },
+      "previous_version": "satark-email-v1",
+      "limitations": "Advisory English wording signal (first 3,000 chars); always pair with MIME/SPF/DKIM/DMARC and URL inspection."
     },
     {
       "name": "satark-pdf-v1",
