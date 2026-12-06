@@ -248,6 +248,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     CASE WHEN to_regclass('public.satark_password_reset_tokens') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_password_reset_tokens', 'SELECT') ELSE false END,
                     CASE WHEN to_regclass('public.satark_email_verification_tokens') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_email_verification_tokens', 'SELECT') ELSE false END,
                     CASE WHEN to_regclass('public.satark_workspace_invitations') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_workspace_invitations', 'SELECT') ELSE false END,
+                    CASE WHEN to_regclass('public.satark_auth_throttles') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_auth_throttles', 'SELECT') ELSE false END,
                     pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
@@ -263,7 +264,7 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
             if (any(bool(unsafe[index]) for index in range(2, 17))
-                    or any(not bool(unsafe[index]) for index in range(17, 25))):
+                    or any(not bool(unsafe[index]) for index in range(18, 26))):
                 raise RuntimeError(
                     "satark_worker has unsafe role attributes, DDL, RLS ownership, "
                     "role memberships, authentication privileges, or missing task grants."
