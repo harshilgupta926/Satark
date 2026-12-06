@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 from pathlib import Path
 from datetime import timedelta
 
@@ -257,3 +258,70 @@ def test_worker_rerun_updates_existing_findings_without_unique_conflict(database
     db.close()
     assert len(findings) >= 1
     assert any("Unusual process ancestry" in row.title for row in findings)
+
+
+def test_worker_heartbeat_renews_current_lease(database):
+    tenant_id, case_id, user_id, job_id = seed_job()
+    worker = InvestigationJobWorker(lease_seconds=15)
+    claimed = worker.claim()
+    assert claimed is not None
+    claimed_id, attempt = claimed
+    assert claimed_id == job_id
+    db = backend.SessionLocal()
+    before = db.get(backend.InvestigationJob, job_id).lease_until
+    db.close()
+
+    class StopAfterOneHeartbeat:
+        def __init__(self):
+            self.calls = 0
+
+        def wait(self, _interval):
+            self.calls += 1
+            return self.calls > 1
+
+    lost = threading.Event()
+    worker._heartbeat(job_id, attempt, StopAfterOneHeartbeat(), lost)
+    assert not lost.is_set()
+    db = backend.SessionLocal()
+    after = db.get(backend.InvestigationJob, job_id).lease_until
+    db.close()
+    assert after > before
+
+
+def test_worker_heartbeat_refuses_to_renew_a_reclaimed_attempt(database):
+    tenant_id, case_id, user_id, job_id = seed_job()
+    worker = InvestigationJobWorker(lease_seconds=15)
+    claimed = worker.claim()
+    assert claimed is not None
+    claimed_id, attempt = claimed
+    assert claimed_id == job_id
+    db = backend.SessionLocal()
+    job = db.get(backend.InvestigationJob, job_id)
+    job.attempts = attempt + 1
+    db.commit()
+    db.close()
+
+    class StopAfterOneHeartbeat:
+        def __init__(self):
+            self.calls = 0
+
+        def wait(self, _interval):
+            self.calls += 1
+            return self.calls > 1
+
+    lost = threading.Event()
+    worker._heartbeat(job_id, attempt, StopAfterOneHeartbeat(), lost)
+    assert lost.is_set()
+
+
+def test_worker_reclaims_running_job_with_missing_lease(database):
+    tenant_id, case_id, user_id, job_id = seed_job()
+    db = backend.SessionLocal()
+    job = db.get(backend.InvestigationJob, job_id)
+    job.status = "running"
+    job.lease_until = None
+    db.commit()
+    db.close()
+    claimed = InvestigationJobWorker().claim()
+    assert claimed is not None
+    assert claimed[0] == job_id
