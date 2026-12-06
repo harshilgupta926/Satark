@@ -952,13 +952,17 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
             return self.row
 
     class Connection:
-        def __init__(self, row, privileges=(False, False)):
+        def __init__(self, row, privileges=(False, False), owns_rls_tables=False):
             self.row = row
             self.privileges = privileges
+            self.owns_rls_tables = owns_rls_tables
 
         def execute(self, statement):
-            if "pg_roles" in str(statement):
+            statement_text = str(statement)
+            if "pg_roles" in statement_text:
                 return Result(self.row)
+            if "relrowsecurity" in statement_text:
+                return Result((self.owns_rls_tables,))
             return Result(self.privileges)
 
     _assert_postgres_runtime_role_is_safe(Connection((False, False)))
@@ -980,3 +984,12 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
             assert "CREATE privileges" in exc.detail
         else:
             raise AssertionError(f"Overprivileged PostgreSQL runtime role was accepted: {unsafe_privileges}")
+
+
+    try:
+        _assert_postgres_runtime_role_is_safe(Connection((False, False), (False, False), True))
+    except HTTPException as exc:
+        assert exc.status_code == 503
+        assert "own tenant-isolated tables" in exc.detail
+    else:
+        raise AssertionError("A PostgreSQL runtime role that owns RLS tables was accepted.")
