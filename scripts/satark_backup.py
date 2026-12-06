@@ -672,23 +672,23 @@ def _assert_postgres_target_empty(database_url: str) -> None:
                     )
                     OR EXISTS (
                         SELECT 1
-                        FROM pg_proc AS procedure
-                        JOIN pg_namespace AS namespace ON namespace.oid = procedure.pronamespace
-                        WHERE namespace.nspname = 'public'
+                        FROM pg_proc AS proc_row
+                        JOIN pg_namespace AS nsp ON nsp.oid = proc_row.pronamespace
+                        WHERE nsp.nspname = 'public'
                     )
                     OR EXISTS (
                         SELECT 1
-                        FROM pg_type AS type
-                        JOIN pg_namespace AS namespace ON namespace.oid = type.typnamespace
-                        WHERE namespace.nspname = 'public'
-                          AND type.typtype IN ('e', 'd')
+                        FROM pg_type AS type_row
+                        JOIN pg_namespace AS nsp ON nsp.oid = type_row.typnamespace
+                        WHERE nsp.nspname = 'public'
+                          AND type_row.typtype IN ('e', 'd')
                     )
                     OR EXISTS (
                         SELECT 1
                         FROM pg_namespace
                         WHERE nspname NOT IN ('public', 'pg_catalog', 'information_schema')
-                          AND nspname NOT LIKE 'pg_toast%%'
-                          AND nspname NOT LIKE 'pg_temp_%%'
+                          AND nspname NOT LIKE 'pg_toast%'
+                          AND nspname NOT LIKE 'pg_temp_%'
                     )
             """)).scalar_one()
         if occupied:
