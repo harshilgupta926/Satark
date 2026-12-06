@@ -262,6 +262,8 @@ class InvestigationJobWorker:
             job.updated_at = utcnow()
             audit(db, job.tenant_id, job.requested_by, "investigation.completed",
                 {"job_id": job.id, "report_id": report.id, "result_sha256": digest})
+            if lease_lost.is_set():
+                raise ValueError("lease_lost")
             db.commit()
             return {"status": "succeeded", "job_id": job.id, "result_sha256": digest}
         except Exception as exc:
