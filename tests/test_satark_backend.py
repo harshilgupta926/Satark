@@ -969,12 +969,12 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
             statement_text = str(statement)
             if "to_regprocedure" in statement_text:
                 return Result((self.function_owner,))
+            if "relrowsecurity" in statement_text:
+                return Result((self.owns_rls_tables,))
             if "satark_rls_definer" in statement_text and "pg_roles" in statement_text:
                 return Result(self.definer_role)
             if "pg_roles" in statement_text:
                 return Result(self.row)
-            if "relrowsecurity" in statement_text:
-                return Result((self.owns_rls_tables,))
             return Result(self.privileges)
 
     _assert_postgres_runtime_role_is_safe(Connection((False, False)))
