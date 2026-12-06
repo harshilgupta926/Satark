@@ -31,6 +31,15 @@ def canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
+def _lease_is_current(job: InvestigationJob, now=None) -> bool:
+    lease_until = job.lease_until
+    if lease_until is None:
+        return False
+    if lease_until.tzinfo is None:
+        lease_until = lease_until.replace(tzinfo=timezone.utc)
+    return lease_until >= (now or utcnow())
+
+
 class InvestigationJobWorker:
     def __init__(self, lease_seconds: int = 120):
         if not 15 <= lease_seconds <= 600:
@@ -242,8 +251,7 @@ class InvestigationJobWorker:
             ).with_for_update())
             if (not current_job or current_job.status != "running"
                     or current_job.attempts != attempt
-                    or current_job.lease_until is None
-                    or current_job.lease_until < utcnow()):
+                    or not _lease_is_current(current_job)):
                 return {"status": "lost_lease", "job_id": job_id}
             job = current_job
             job.status = "succeeded"
@@ -268,7 +276,7 @@ class InvestigationJobWorker:
                 InvestigationJob.id == job_id
             ).with_for_update())
             if (job and job.status == "running" and job.attempts == attempt
-                    and job.lease_until is not None and job.lease_until >= utcnow()):
+                    and _lease_is_current(job)):
                 job.error_code = code
                 job.status = "queued" if job.attempts < job.max_attempts else "failed"
                 job.lease_until = None
