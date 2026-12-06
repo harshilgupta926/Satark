@@ -121,6 +121,37 @@ class SatarkBackupTests(unittest.TestCase):
                 import stat
                 self.assertEqual(stat.S_IMODE(restored_ledger.stat().st_mode), 0o600)
 
+    def test_restore_rejects_stale_sqlite_database_and_ledger_sidecars(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            database = root / "source.db"
+            evidence = root / "evidence"
+            evidence.mkdir()
+            ledger = root / "ledger.sqlite3"
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute("CREATE TABLE incidents (id INTEGER PRIMARY KEY)")
+            with closing(sqlite3.connect(ledger)) as connection, connection:
+                connection.execute("CREATE TABLE response_events (id INTEGER PRIMARY KEY)")
+            archive = root / "backup.tar.gz"
+            with mock.patch.dict("os.environ", {"FIRSTLIGHT_RESPONSE_DB": str(ledger)}):
+                create_backup(archive, f"sqlite:///{database}", evidence)
+
+            restored_db = root / "restored.db"
+            Path(str(restored_db) + "-wal").write_bytes(b"stale wal")
+            with self.assertRaises(FileExistsError):
+                restore_backup(archive, f"sqlite:///{restored_db}", root / "restored-evidence")
+            self.assertFalse(restored_db.exists())
+
+            Path(str(restored_db) + "-wal").unlink()
+            restored_ledger = root / "restored-ledger.sqlite3"
+            Path(str(restored_ledger) + "-shm").write_bytes(b"stale shm")
+            with self.assertRaises(FileExistsError):
+                restore_backup(
+                    archive, f"sqlite:///{restored_db}", root / "restored-evidence", restored_ledger
+                )
+            self.assertFalse(restored_db.exists())
+            self.assertFalse(restored_ledger.exists())
+
     def test_backup_checksum_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
