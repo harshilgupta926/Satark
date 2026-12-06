@@ -209,6 +209,27 @@ def test_worker_retries_failure_then_marks_job_failed(database, monkeypatch):
     db.close()
 
 
+def test_worker_retry_backoff_is_persisted_across_worker_instances(database, monkeypatch):
+    tenant_id, case_id, user_id, job_id = seed_job()
+    monkeypatch.setattr("firstlight_investigation_worker.investigate_case",
+                        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("synthetic failure")))
+    first_worker = InvestigationJobWorker(retry_base_seconds=30)
+    assert first_worker.run_once()["status"] == "failed"
+
+    # A second process/worker must observe the persisted delay, not immediately
+    # reclaim the queued job just because it has a fresh in-memory retry counter.
+    second_worker = InvestigationJobWorker(retry_base_seconds=30)
+    assert second_worker.claim() is None
+
+    db = backend.SessionLocal()
+    job = db.get(backend.InvestigationJob, job_id)
+    job.updated_at = backend.utcnow() - timedelta(seconds=31)
+    db.commit()
+    db.close()
+    claimed = second_worker.claim()
+    assert claimed == (job_id, 2)
+
+
 def test_worker_uses_expired_lease_for_recovery(database):
     tenant_id, case_id, user_id, job_id = seed_job()
     db = backend.SessionLocal()
