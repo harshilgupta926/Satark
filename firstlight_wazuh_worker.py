@@ -92,7 +92,10 @@ class WazuhSatarkWorker:
         self.page_size = page_size
         self.overlap = timedelta(seconds=overlap_seconds)
         self.initial_since = _parse_timestamp(initial_since, "FIRSTLIGHT_WAZUH_INITIAL_SINCE") if initial_since else None
-        self.evidence_dir = Path(evidence_dir or os.getenv("SATARK_EVIDENCE_DIR", "./data/evidence")).resolve()
+        raw_evidence_dir = Path(evidence_dir or os.getenv("SATARK_EVIDENCE_DIR", "./data/evidence")).expanduser()
+        if raw_evidence_dir.is_symlink():
+            raise WorkerConfigurationError("Evidence storage root must not be a symbolic link")
+        self.evidence_dir = raw_evidence_dir.resolve()
         agent_scope = hashlib.sha256(",".join(wazuh.config.allowed_agent_ids).encode("utf-8")).hexdigest()[:12]
         self.source_key = "wazuh-indexer:" + wazuh.config.index_pattern + ":" + agent_scope
         self._validate_target()
@@ -220,23 +223,50 @@ class WazuhSatarkWorker:
             return object_key, len(raw), True
 
         relative = f"{self.tenant_id}/{self.case_id}/wazuh/{digest}.json"
+        self.evidence_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(self.evidence_dir, 0o700)
         destination = (self.evidence_dir / relative).resolve()
         if self.evidence_dir not in destination.parents:
             raise WorkerConfigurationError("Evidence object path escaped the private storage root")
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        # Create each path component without following a pre-existing symlink.
+        current = self.evidence_dir
+        for part in Path(relative).parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise WorkerConfigurationError("Evidence storage path contains a symbolic link")
+            current.mkdir(mode=0o700, exist_ok=True)
+            os.chmod(current, 0o700)
+        if destination.is_symlink():
+            raise WorkerConfigurationError("Evidence object must not be a symbolic link")
         if destination.exists():
+            if not destination.is_file():
+                raise WorkerConfigurationError("Existing Wazuh source snapshot is not a regular file")
             existing = destination.read_bytes()
             if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
                 raise WorkerConfigurationError("Existing Wazuh source snapshot failed integrity verification")
+            os.chmod(destination, 0o600)
             return relative, len(existing), False
         temporary = destination.with_name(destination.name + "." + uuid.uuid4().hex + ".part")
+        descriptor = None
         try:
-            with temporary.open("xb") as handle:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            descriptor = os.open(str(temporary), flags, 0o600)
+            with os.fdopen(descriptor, "wb") as handle:
+                descriptor = None
                 handle.write(raw)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, destination)
+            os.chmod(destination, 0o600)
+            if os.name != "nt":
+                directory_fd = os.open(str(destination.parent), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
         finally:
+            if descriptor is not None:
+                os.close(descriptor)
             temporary.unlink(missing_ok=True)
         return relative, len(raw), True
 
