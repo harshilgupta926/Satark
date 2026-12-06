@@ -15,8 +15,7 @@ All web-app analysis runs in the browser or in deterministic server code; nothin
 | Report notes | `/reports` | Plain text | 20,000 characters | `web/src/app/reports/page.tsx` |
 | FIRSTLIGHT event import | `/firstlight` | JSON or CSV | 10,000 event records | `web/src/lib/firstlight-import.mjs` |
 | Private evidence file | `/firstlight` (signed in) | Any file whose bytes match its declared type for PDF, PNG, JPEG, ZIP, text, JSON; other types stored as opaque downloads | 1 byte to 4 MiB | `satark_backend.py` (`MAX_UPLOAD`) |
-| Legacy Streamlit PDF / image | `satark.py` | PDF; PNG, JPG, WebP | PDF 25 MiB; image 10 MiB and 25,000,000 pixels | `input_processing.py` |
-| File Guard (desktop) | Streamlit | Any file or folder | 64 MiB per file; 5,000 files, 1 GiB total, depth 8 per folder | `file_guard/engine.py` |
+| File Guard (desktop and Android engine) | Python | Any file or folder | 64 MiB per file; 5,000 files, 1 GiB total, depth 8 per folder | `file_guard/engine.py` |
 
 ## What is deliberately not promised
 - No audio analysis and no executable sandboxing.

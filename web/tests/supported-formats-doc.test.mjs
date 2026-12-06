@@ -31,10 +31,8 @@ test('web limits in the formats doc match the code', () => {
   has(`${num(read('web/src/lib/firstlight-import.mjs'), 'MAX_CSV_RECORDS').toLocaleString('en-US')} event records`);
 });
 
-test('server and legacy limits in the formats doc match the code', () => {
+test('server and File Guard limits in the formats doc match the code', () => {
   has(`1 byte to ${mib(num(read('satark_backend.py'), 'MAX_UPLOAD'))} MiB`);
-  const legacy = read('input_processing.py');
-  has(`PDF ${mib(num(legacy, 'MAX_PDF_BYTES'))} MiB; image ${mib(num(legacy, 'MAX_IMAGE_BYTES'))} MiB and ${num(legacy, 'MAX_IMAGE_PIXELS').toLocaleString('en-US')} pixels`);
   const guard = read('file_guard/engine.py');
   has(`${mib(num(guard, 'MAX_FILE_BYTES'))} MiB per file; ${num(guard, 'MAX_DIRECTORY_FILES').toLocaleString('en-US')} files, ${mib(num(guard, 'MAX_DIRECTORY_BYTES')) / 1024} GiB total, depth ${num(guard, 'MAX_DIRECTORY_DEPTH')}`);
 });
