@@ -189,6 +189,7 @@ jobs:
         env:
           SATARK_DATABASE_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
           SATARK_WORKER_DB_PASSWORD: satark-worker-test-password-long-enough
+          SATARK_INGEST_DB_PASSWORD: satark-ingest-test-password-long-enough
           PGHOST: localhost
           PGUSER: satark
           PGPASSWORD: satark
@@ -249,6 +250,7 @@ jobs:
         env:
           SATARK_TEST_POSTGRES_URL: postgresql+psycopg://satark:satark@localhost:5432/satark_test
           SATARK_WORKER_DB_PASSWORD: satark-worker-test-password-long-enough
+          SATARK_INGEST_DB_PASSWORD: satark-ingest-test-password-long-enough
           RUNNER_TEMP: ${{ runner.temp }}
         run: python scripts/postgres_backup_restore_drill.py
 
@@ -275,9 +277,11 @@ jobs:
           SATARK_RUNTIME_DB_PASSWORD: test-only-runtime-password
           SATARK_BACKUP_DB_PASSWORD: test-only-backup-password
           SATARK_WORKER_DB_PASSWORD: test-only-worker-password-long-enough
+          SATARK_INGEST_DB_PASSWORD: test-only-ingest-password-long-enough
           SATARK_DATABASE_URL: postgresql+psycopg://satark_runtime:test-only-runtime-password@db:5432/satark
           SATARK_MIGRATION_DATABASE_URL: postgresql+psycopg://satark_admin:test-only-admin-password@db:5432/satark
           SATARK_WORKER_DATABASE_URL: postgresql+psycopg://satark_worker:test-only-worker-password-long-enough@db:5432/satark
+          SATARK_INGEST_DATABASE_URL: postgresql+psycopg://satark_ingest:test-only-ingest-password-long-enough@db:5432/satark
           SATARK_BACKUP_DATABASE_URL: postgresql+psycopg://satark_backup:test-only-backup-password@db:5432/satark
           SATARK_DOMAIN: satark.example.test
           ACME_EMAIL: ci@example.test
