@@ -8,6 +8,7 @@ COPY firstlight-api-requirements.txt ./requirements.txt
 COPY requirements-s3.txt ./requirements-s3.txt
 RUN pip install --no-cache-dir -r requirements.txt -r requirements-s3.txt
 COPY firstlight_engine.py ./firstlight_engine.py
+COPY firstlight_correlation.py ./firstlight_correlation.py
 COPY firstlight_rules.py ./firstlight_rules.py
 COPY firstlight_agents.py ./firstlight_agents.py
 COPY firstlight_wazuh.py ./firstlight_wazuh.py
