@@ -4,14 +4,16 @@ The production backup service uses the open-source [Restic](https://restic.net/)
 
 ## Configure an independent destination
 
-Use a bucket/account that is not on the SATARK application host. For an S3-compatible provider, add these values to the private root `.env` file:
+Use a bucket/account that is not on the SATARK application host. For an S3-compatible Restic destination, put static AWS credentials in the optional gitignored `./secrets/aws.env` file (or use the host's workload identity). Do not put credentials in the committed template or pass empty credential variables, which can shadow workload identity.
 
 ```dotenv
-RESTIC_REPOSITORY=s3:https://s3.example.net/your-private-bucket/satark
+# ./secrets/aws.env — chmod 600; never commit
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-AWS_DEFAULT_REGION=...
+AWS_DEFAULT_REGION=us-east-1
 ```
+
+The S3 evidence store is configured separately with `SATARK_EVIDENCE_BACKEND=s3`, `SATARK_S3_BUCKET`, `SATARK_S3_PREFIX`, and `SATARK_S3_REGION` in the private root `.env`. The same optional AWS credentials file is injected into the API, investigation worker, Wazuh worker and backup container.
 
 Create `secrets/backup/restic-password` with a long, unique Restic repository password and protect it:
 
