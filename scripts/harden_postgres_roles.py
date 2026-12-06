@@ -263,8 +263,8 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             """)).one()
             if bool(unsafe[0]) or bool(unsafe[1]):
                 raise RuntimeError("satark_runtime still has PostgreSQL CREATE privileges.")
-            if (any(bool(unsafe[index]) for index in range(2, 17))
-                    or any(not bool(unsafe[index]) for index in range(18, 26))):
+            if (any(bool(unsafe[index]) for index in (2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19))
+                    or any(not bool(unsafe[index]) for index in range(20, 28))):
                 raise RuntimeError(
                     "satark_worker has unsafe role attributes, DDL, RLS ownership, "
                     "role memberships, authentication privileges, or missing task grants."
