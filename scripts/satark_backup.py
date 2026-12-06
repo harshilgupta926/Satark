@@ -45,6 +45,7 @@ def sha256_file(path: Path) -> str:
 
 def _pg_env(url) -> tuple[str, dict[str, str]]:
     env = os.environ.copy()
+    env.pop("PGPASSWORD", None)
     if url.username:
         env["PGUSER"] = url.username
     if url.host:
