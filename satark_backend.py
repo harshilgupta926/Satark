@@ -986,6 +986,11 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
             pg_has_role('satark_backup', 'satark_worker', 'MEMBER'),
             pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
+            EXISTS (
+                SELECT 1 FROM pg_auth_members
+                WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+                   OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+            ),
             has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
             has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT'),
@@ -1003,9 +1008,9 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     """)).one()
     if (worker_role is None or not bool(worker_role[0]) or bool(worker_role[1]) or bool(worker_role[2])
             or bool(worker_role[3]) or bool(worker_role[4]) or bool(worker_role[5]) or bool(worker_role[6])
-            or any(bool(value) for value in worker_privileges[:14])
-            or any(not bool(value) for value in worker_privileges[14:22])
-            or bool(worker_privileges[22])):
+            or any(bool(value) for value in worker_privileges[:15])
+            or any(not bool(value) for value in worker_privileges[15:23])
+            or bool(worker_privileges[23])):
         raise HTTPException(
             503,
             "PostgreSQL investigation worker role is missing or has unsafe privileges.",
