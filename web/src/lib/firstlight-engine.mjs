@@ -10,6 +10,8 @@
  * reproduced exactly. Rules read strings and small integers, so these do not change findings on real telemetry.
  */
 
+import { correlateEvidence } from './firstlight-correlation.mjs';
+
 export const RULE_VERSION = '1.1.0';
 export const RULE_REVIEW_DATE = '2026-12-03';
 export const RULE_AUTHOR = 'SATARK maintainers';
@@ -378,11 +380,19 @@ export async function investigateCase(caseObj, evidence, options = {}) {
     { agent_id: 'verification', name: 'Verification & Gap Agent', mode: 'deterministic', status: 'completed', inputs: findings.length, outputs: findings.filter(f => f.evidence_ids.length).length,
       evidence_ids: referencedIds, summary: `Checked evidence references and recorded ${gaps.length} explicit evidence gap(s); unsupported claims remain unverified.` },
   ];
+  const correlations = correlateEvidence(
+    records.map(([id, record]) => ({
+      id,
+      source: strGet(record, 'source'),
+      summary: strGet(record, 'summary'),
+      details: isObject(record.details) ? record.details : {},
+    })),
+  );
   return { schema_version: '1.1', case_id: caseId,
     orchestrator: { status: 'completed', mode: 'bounded_deterministic', strategy: 'Preserve → triage → detect/correlate → reconstruct → verify',
       agent_count: agentTrace.length, model_agents_enabled: false,
       note: 'Named stages are deterministic workflow agents in this prototype, not independent LLM agents.' },
-    agents: agentTrace, agent_trace: agentTrace, findings, evidence_priorities: evidencePriorities, timeline, gaps };
+    agents: agentTrace, agent_trace: agentTrace, findings, correlations, evidence_priorities: evidencePriorities, timeline, gaps };
 }
 
 function cmpNum(a, b) { return a === b ? 0 : a < b ? -1 : 1; }

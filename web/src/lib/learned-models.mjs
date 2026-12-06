@@ -3,7 +3,7 @@
 import urlModel from './models/url-host-v1.json' with { type: 'json' };
 import messageModel from './models/message-v1.json' with { type: 'json' };
 import emailModel from './models/email-v1.json' with { type: 'json' };
-import pdfModel from './models/pdf-v1.json' with { type: 'json' };
+import pdfModel from './models/pdf-v2.json' with { type: 'json' };
 import imageModel from './models/image-v1.json' with { type: 'json' };
 
 export const MODELS = { url: urlModel, message: messageModel, email: emailModel, pdf: pdfModel, image: imageModel };
@@ -158,8 +158,33 @@ export function extractPdfStats(bytes, pages = -1) {
   };
 }
 
+function decideGbdt(model, vector) {
+  let score = model.init_logit;
+  const lr = model.learning_rate;
+  for (const tree of model.trees) {
+    let idx = 0;
+    while (true) {
+      const node = tree[idx];
+      const featIdx = node[0];
+      if (featIdx < 0) {
+        score += lr * node[4];
+        break;
+      }
+      idx = vector[featIdx] <= node[1] ? node[2] : node[3];
+    }
+  }
+  const band = score >= model.thresholds.high ? 'high' : score >= model.thresholds.elevated ? 'elevated' : 'low';
+  return { score, band };
+}
+
 export function scorePdf(stats) {
   if (!stats || typeof stats !== 'object') return null;
+  if (MODELS.pdf.kind === 'binary-gbdt') {
+    const num = (v, def = -1) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
+    const defaults = { isEncrypted: 0, objstm: 0, js: 0, javascript: 0, aa: 0, openaction: 0, acroform: 0, jbig2: 0, richmedia: 0, launch: 0, embeddedfile: 0, xfa: 0 };
+    const vector = MODELS.pdf.feature_names.map((k) => num(stats[k], defaults[k] ?? -1));
+    return { ...decideGbdt(MODELS.pdf, vector), model: 'pdf' };
+  }
   const tokens = pdfTokens(stats);
   if (!tokens.size) return null;
   return { ...decide(MODELS.pdf, tokens), model: 'pdf' };

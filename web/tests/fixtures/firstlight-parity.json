@@ -420,6 +420,21 @@
      }
     ],
     "case_id": "case-account-takeover-chain",
+    "correlations": [
+     {
+      "cross_source": false,
+      "evidence_ids": [
+       "E1",
+       "E2"
+      ],
+      "indicator_type": "account",
+      "indicator_value": "ana@example.org",
+      "reason": "Shared account 'ana@example.org' observed across 2 verified evidence items (Identity provider).",
+      "sources": [
+       "Identity provider"
+      ]
+     }
+    ],
     "evidence_priorities": [
      {
       "evidence_id": "E7",
@@ -1811,6 +1826,7 @@
      }
     ],
     "case_id": "case-wazuh-levels",
+    "correlations": [],
     "evidence_priorities": [
      {
       "evidence_id": "W5",
@@ -3453,6 +3469,35 @@
      }
     ],
     "case_id": "case-timestamps-and-correlation",
+    "correlations": [
+     {
+      "cross_source": false,
+      "evidence_ids": [
+       "T1",
+       "T2",
+       "T3"
+      ],
+      "indicator_type": "account",
+      "indicator_value": "bo",
+      "reason": "Shared account 'bo' observed across 3 verified evidence items (IdP).",
+      "sources": [
+       "IdP"
+      ]
+     },
+     {
+      "cross_source": false,
+      "evidence_ids": [
+       "T4",
+       "T5"
+      ],
+      "indicator_type": "account",
+      "indicator_value": "cy",
+      "reason": "Shared account 'cy' observed across 2 verified evidence items (IdP).",
+      "sources": [
+       "IdP"
+      ]
+     }
+    ],
     "evidence_priorities": [
      {
       "evidence_id": "T7",
@@ -4017,8 +4062,8 @@
      "integrity_status": "verified",
      "record": {
       "details": {
-       "k😀": 2,
        "k～": 1,
+       "k😀": 2,
        "n": null,
        "t": true,
        "é": "ü"
@@ -4183,6 +4228,7 @@
      }
     ],
     "case_id": "case-unicode-and-key-ordering",
+    "correlations": [],
     "evidence_priorities": [
      {
       "evidence_id": "U2",
@@ -4471,6 +4517,7 @@
      }
     ],
     "case_id": "case-no-rule-matched",
+    "correlations": [],
     "evidence_priorities": [
      {
       "evidence_id": "N1",
@@ -4725,6 +4772,7 @@
      }
     ],
     "case_id": "case-tampered-and-swapped",
+    "correlations": [],
     "evidence_priorities": [
      {
       "evidence_id": "E1",
@@ -5048,6 +5096,7 @@
      }
     ],
     "case_id": "case-odd-shapes",
+    "correlations": [],
     "evidence_priorities": [
      {
       "evidence_id": "D3",
@@ -5321,6 +5370,7 @@
      }
     ],
     "case_id": "case-empty",
+    "correlations": [],
     "evidence_priorities": [],
     "findings": [
      {

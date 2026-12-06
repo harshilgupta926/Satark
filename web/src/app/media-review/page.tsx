@@ -3,6 +3,7 @@
 import SiteHeader from '../site-header';
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import { Activity, AlertTriangle, Download, Fingerprint, LockKeyhole, RotateCcw, ScanSearch, ShieldCheck, Video } from '../../components/icons';
+import { analyzeVideoTimeline } from '../../lib/video-temporal.mjs';
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const MAX_VIDEO_SECONDS = 120;
@@ -239,14 +240,16 @@ function exportSummary(review: MediaReview) {
 }
 
 function exportJson(review: MediaReview) {
+  const temporal = analyzeVideoTimeline(review.frames, review.metadata.durationSeconds);
   const payload = {
-    schema_version: 1,
+    schema_version: 2,
     fileName: review.fileName,
     fileSha256: review.fileSha256,
     metadata: review.metadata,
     sampledAt: review.sampledAt,
     qrPayloadsFound: review.frames.filter(f => Boolean(f.qrPayload)).length,
     elevatedFrameCount: review.frames.filter(f => f.forensicBand === 'elevated' || f.forensicBand === 'high').length,
+    temporal,
     frames: review.frames.map(({ preview: _preview, ...rest }) => rest),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -462,8 +465,17 @@ export default function MediaReviewPage() {
             <div className="local-review-stats">
               <article className="local-review-stat"><span>QR payloads detected</span><strong>{review.frames.filter(f => Boolean(f.qrPayload)).length}</strong></article>
               <article className="local-review-stat"><span>Elevated/High frame cues</span><strong>{review.frames.filter(f => f.forensicBand === 'elevated' || f.forensicBand === 'high').length} / {review.frames.length}</strong></article>
-              <article className="local-review-stat"><span>Deepfake verdict</span><strong>Not claimed</strong></article>
+              <article className="local-review-stat"><span>Max luminance Δ</span><strong>{analyzeVideoTimeline(review.frames, review.metadata.durationSeconds).luminanceStats.maxDelta}</strong></article>
             </div>
+            {(() => {
+              const temporal = analyzeVideoTimeline(review.frames, review.metadata.durationSeconds);
+              return temporal.summarySignals.length > 0 ? (
+                <div className="signal-panel" style={{ marginTop: 10, marginBottom: 12 }}>
+                  <strong>Temporal pattern signals</strong>
+                  <ul>{temporal.summarySignals.map((sig, i) => <li key={i}>{sig}</li>)}</ul>
+                </div>
+              ) : null;
+            })()}
             <p className="hint">Each preview is an independently encoded JPEG sample. Its hash is a reproducible identifier for that preview—not a hash of the source video's original decoded frame or a proof of provenance.</p>
             <div className="media-frame-grid">
               {review.frames.map(frame => <article className="media-frame-card" key={frame.index}>

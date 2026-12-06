@@ -492,7 +492,7 @@ export default function PdfReviewPage() {
                     <article className="document-signal">
                       <span className="signal-mark"><AlertTriangle size={15} /></span>
                       <div>
-                        <strong>Trained PDF structure model (satark-pdf-v1): {result.pdfModel.band.toUpperCase()}</strong>
+                        <strong>Trained PDF structure model (satark-pdf-v2): {result.pdfModel.band.toUpperCase()}</strong>
                         <p>Advisory score from PDF object/script/action structure trained on CIC-Evasive-PDFMal2022. {result.structuralFlags.length ? 'Observed raw-byte markers: ' + result.structuralFlags.join(', ') + '.' : 'No recognized markers found in the bounded raw-byte scan; compressed or encoded content can be missed.'}</p>
                       </div>
                     </article>

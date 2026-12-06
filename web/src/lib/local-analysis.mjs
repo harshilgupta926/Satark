@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { isPublicIpAddress } from './public-ip.mjs';
 import { lookupLocalIocs } from './local-ioc-cache.mjs';
 import { scoreHost, scoreMessage, modelSummary } from './learned-models.mjs';
+import { parseEml } from './eml-parser.mjs';
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']{1,2048}/gi;
 const URGENCY = /\b(urgent|act now|immediately|last chance|account suspended|verify your account|unusual sign-in|limited time)\b/ig;
@@ -133,6 +134,47 @@ export function analyzeLocally(input) {
   addMatches(input, URGENCY, 'language', 'Urgency or pressure language', 'low', signals);
   addMatches(input, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
   addMatches(input, PAYMENT, 'language', 'Payment, prize, or transfer language', 'low', signals);
+
+  if (/^(?:from|subject|reply-to|return-path|authentication-results):/im.test(input)) {
+    const eml = parseEml(input);
+    if (eml.replyToMismatch) {
+      signals.push({
+        category: 'email-mime',
+        label: 'Email Reply-To domain differs from From header',
+        severity: 'medium',
+        evidence: `${eml.from || '(missing From)'} -> ${eml.replyTo || '(missing Reply-To)'}`.slice(0, 180),
+        explanation: 'Reply-To domain mismatch can indicate reply redirection; verify sender authenticity out of band.',
+      });
+    }
+    if (eml.returnPathMismatch) {
+      signals.push({
+        category: 'email-mime',
+        label: 'Email Return-Path domain differs from From header',
+        severity: 'low',
+        evidence: `${eml.from || '(missing From)'} vs ${eml.returnPath || '(missing Return-Path)'}`.slice(0, 180),
+        explanation: 'Return-Path differs from the visible From address; legitimate mailing lists can do this, so verify SPF/DKIM context.',
+      });
+    }
+    const authFailures = ['spf', 'dkim', 'dmarc'].filter((k) => eml.authResults[k] === 'fail');
+    if (authFailures.length > 0) {
+      signals.push({
+        category: 'email-mime',
+        label: `Email authentication failure (${authFailures.join(', ').toUpperCase()})`,
+        severity: 'medium',
+        evidence: authFailures.map((k) => `${k}=${eml.authResults[k]}`).join(', '),
+        explanation: 'Authentication-Results header reports a failing check; verify header provenance and receiving MTA trust.',
+      });
+    }
+    for (const att of eml.attachments.filter((a) => a.riskyExtension).slice(0, 5)) {
+      signals.push({
+        category: 'email-mime',
+        label: 'Email references risky attachment extension',
+        severity: 'high',
+        evidence: att.filename,
+        explanation: 'Executable, script, or macro-capable attachment filename observed; do not open without sandboxed verification.',
+      });
+    }
+  }
 
   const ipCandidates = input.match(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}/g) || [];
   for (const candidate of ipCandidates) {
