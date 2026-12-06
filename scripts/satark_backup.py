@@ -24,7 +24,7 @@ import sys
 import tarfile
 import tempfile
 from datetime import datetime, timezone
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from sqlalchemy import create_engine, inspect, text
@@ -378,8 +378,19 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
 
 
 def _safe_member_name(name: str) -> bool:
+    # Archives may be verified on a different OS than the one that created
+    # them. Reject both POSIX and Windows path semantics, including drive
+    # prefixes, UNC paths, backslash traversal and NTFS alternate data streams.
+    if not isinstance(name, str) or not name or "\\" in name or "\x00" in name or ":" in name:
+        return False
     path = PurePosixPath(name)
-    return not path.is_absolute() and all(part not in {"", ".", ".."} for part in path.parts)
+    windows_path = PureWindowsPath(name)
+    return (
+        not path.is_absolute()
+        and not windows_path.is_absolute()
+        and not windows_path.drive
+        and all(part not in {"", ".", ".."} for part in path.parts)
+    )
 
 
 def _verify_evidence_inventory(evidence_archive_path: Path, inventory: list[dict[str, Any]]) -> None:
