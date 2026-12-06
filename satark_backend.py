@@ -914,11 +914,11 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
     schema migrations and backups must use separate credentials.
     """
     role = connection.execute(text("""
-        SELECT rolsuper, rolbypassrls
+        SELECT rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication
         FROM pg_roles
         WHERE rolname = current_user
     """)).one_or_none()
-    if role is None or bool(role[0]) or bool(role[1]):
+    if role is None or any(bool(value) for value in role):
         raise HTTPException(
             503,
             "PostgreSQL runtime credentials must not be superuser or have BYPASSRLS.",
