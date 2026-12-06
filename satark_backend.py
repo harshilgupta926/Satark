@@ -773,8 +773,13 @@ def require_membership(db: Session, user: User, tenant_id: str, roles: set[str] 
 
 
 def audit(db: Session, tenant_id: str, actor: str, event_type: str, payload: dict) -> None:
-    # Serialize audit-head reads/writes per tenant on PostgreSQL to prevent forked chains.
-    db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    # Serialize audit-head reads/writes per tenant without granting the worker
+    # UPDATE rights on the tenant row merely to acquire a lock.
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        lock_key = int.from_bytes(hashlib.sha256(tenant_id.encode("utf-8")).digest()[:8], "big", signed=True)
+        db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": lock_key})
+    else:
+        db.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
     previous = db.scalar(select(AuditEvent).where(AuditEvent.tenant_id == tenant_id).order_by(AuditEvent.sequence.desc()).limit(1))
     previous_hash = previous.event_hash if previous else "0" * 64
     sequence = (previous.sequence + 1) if previous else 1
