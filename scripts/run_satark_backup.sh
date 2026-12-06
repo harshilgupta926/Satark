@@ -38,7 +38,8 @@ ARCHIVE="$BACKUP_DIR/satark-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
 cleanup() {
   rm -f "$ARCHIVE"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 # The temporary local archive is private (umask 077) and is deleted on every
 # exit path. Restic encrypts it before off-host persistence.
