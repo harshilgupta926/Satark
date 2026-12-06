@@ -60,10 +60,12 @@ The archive contains a database snapshot, evidence objects and the FIRSTLIGHT re
 Never restore into a live production host as a test. Do not declare recovery complete until database, evidence objects and response ledger have all been restored and verified.
 
 
-## Evidence inventory safety gate
+## Evidence inventory and S3 recovery
 
-Before creating an archive, the backup utility checks every evidence row in the database against the configured filesystem evidence root. Referenced objects must exist, remain inside that root, be regular non-symlink files, and match their recorded SHA-256 digest. The backup is refused if any referenced object is missing, outside the root, or modified.
+Before creating an archive, the backup utility inventories every database-referenced evidence object. Filesystem objects must exist, remain inside the configured evidence root, be regular non-symlink files, and match their recorded SHA-256 digest. S3-compatible objects are downloaded through the configured, bucket-pinned evidence adapter and checked against their database SHA-256 before being added to the encrypted backup archive.
 
-**S3-backed evidence is not yet exportable by this archive format.** If the database contains an `s3://` object key, backup creation now fails closed instead of producing an archive that looks valid but omits the remote evidence bytes. Operators using S3 must separately export and verify the bucket before relying on recovery; this repository still needs a versioned S3-aware backup/restore implementation before that deployment mode can claim complete backup coverage.
+S3 exports are stored under the reserved `_satark_s3_export/<tenant>/<case>/<evidence-id>` path inside the evidence archive. During restore, the original `s3://` object keys are rewritten to verified files under the destination evidence root. The restored workspace can therefore read historical evidence without access to the original bucket; new uploads may continue using S3 when the S3 backend is configured. The backup container includes the S3 adapter and boto3 dependency, but credentials are still supplied only through the normal runtime credential chain.
 
-As with the rest of this runbook, stop API and worker writers during the operation so the database snapshot and evidence inventory represent the same recovery point.
+The archive manifest records the object inventory, sizes, backend and SHA-256 digests. `verify` checks every manifest-listed object inside the nested evidence archive, not just the outer archive checksum. A missing, modified, unsafe, or inaccessible object aborts backup creation or verification.
+
+Stop API and worker writers during the operation so the database snapshot and evidence inventory represent the same recovery point. Keep the backup identity separate from the runtime API identity, and never expose backup credentials to the API container.
