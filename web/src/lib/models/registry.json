@@ -156,8 +156,8 @@
       "version": "2.0.0",
       "status": "production",
       "artifact": "ml/models/pdf-v2.json",
-      "sha256": "b76e4dd3f0781fdb26d4477d585213bbd31bcad7889689dab36eb978a6cf3e0d",
-      "artifact_bytes": 54410,
+      "sha256": "e7ad9fe893c6b230393e868a4524e7e19948cf188d350549e2148f043ac38623",
+      "artifact_bytes": 54409,
       "architecture": "Gradient Boosted Decision Trees (80 trees, max_depth=4, 21 static PDF structural features)",
       "training_dataset": "CIC-Evasive-PDFMal2022 (7,419 deduplicated unique vectors after removing 2,602 duplicates and 4 conflicts)",
       "thresholds": {

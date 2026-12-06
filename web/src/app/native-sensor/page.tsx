@@ -34,7 +34,6 @@ const commands = [
   { label: 'Collect authentication events', command: 'python satark_native_sensor.py auth-log --path /var/log/auth.log --journal ./state/native-events.jsonl' },
   { label: 'Scan explicitly selected paths', command: 'python satark_native_sensor.py file-scan --paths /etc/ssh /etc/sudoers.d --state ./state/file-manifest.json --journal ./state/native-events.jsonl' },
   { label: 'Verify the journal', command: 'python satark_native_sensor.py verify-journal --journal ./state/native-events.jsonl' },
-  { label: 'Run the sensor tests', command: 'python -m unittest -v tests.test_satark_native_sensor' },
 ];
 
 type ParsedSensorEvent = {
@@ -253,7 +252,7 @@ export default function NativeSensorPage() {
         findings.push('Contains native ARM/x86 shared libraries (.so).');
       }
       if (embeddedUrls.some(u => u.hostBand !== 'low')) {
-        findings.push('Embedded URL(s) scored elevated or high risk by satark-url-host-v1.');
+        findings.push('Embedded URL(s) scored elevated or high risk by SATARK URL risk detection.');
       }
       if (magic.startsWith('Windows PE') || magic.startsWith('Linux ELF')) {
         findings.push('Executable binary detected; verify its SHA-256 against trusted release checksums before running.');
@@ -341,7 +340,7 @@ export default function NativeSensorPage() {
         <section className="form-panel" aria-labelledby="file-guard-title">
           <div className="panel-kicker">Browser File Guard</div>
           <h2 id="file-guard-title">APK, Executable &amp; Archive Inspector</h2>
-          <p className="muted">Drop an `.apk`, `.exe`, `.dll`, `.elf`, or `.zip` (up to 25 MiB). Computes SHA-256, checks file magic, lists APK/ZIP entries, flags sensitive Android permissions, and scores embedded URLs with `satark-url-host-v1`—with zero upload.</p>
+          <p className="muted">Drop an `.apk`, `.exe`, `.dll`, `.elf`, or `.zip` (up to 25 MiB). Computes SHA-256, checks file magic, lists APK/ZIP entries, flags sensitive Android permissions, and scores embedded URLs locally—with zero upload.</p>
           <label className="field-label" htmlFor="file-guard-input">Select APK or binary file</label>
           <input id="file-guard-input" type="file" accept=".apk,.exe,.dll,.elf,.zip,.jar,.dex,.bin" disabled={guardBusy} onChange={e => { void inspectBinaryFile(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
           {guardBusy && <p className="hint" role="status">Hashing and inspecting binary structure locally…</p>}

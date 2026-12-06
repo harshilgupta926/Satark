@@ -401,14 +401,14 @@ export default function ImageReviewPage() {
             ? <ul>{inspection.metadataHints.map(hint => <li key={hint}>{hint}</li>)}</ul>
             : <p>No common metadata marker was detected by this lightweight parser. This does not prove the image contains no metadata.</p>}
           <p className="hint">Metadata marker detection is best-effort and does not extract every tag or validate the image's origin.</p>
-          <h3>Forensic &amp; trained-model advisory (satark-image-v1)</h3>
+          <h3>Forensic &amp; synthetic-artifact advisory</h3>
           <div className="workspace-grid">
             <div className="info-panel">
               <p><strong>Image feature advisory:</strong> {inspection.modelResult ? inspection.modelResult.band.toUpperCase() : 'Unavailable'}</p>
               <p><strong>Error Level Analysis (ELA mean / std):</strong> {inspection.elaMean === null || inspection.elaStd === null ? 'Unavailable' : `${inspection.elaMean.toFixed(2)} / ${inspection.elaStd.toFixed(2)}`}</p>
               <p><strong>High-frequency edge residual:</strong> {inspection.lapMean === null ? 'Unavailable' : inspection.lapMean.toFixed(2)}</p>
               <p><strong>Flat-region ratio:</strong> {inspection.flatRatio === null ? 'Unavailable' : `${(inspection.flatRatio * 100).toFixed(1)}%`}</p>
-              <p className="hint">Experimental advisory trained on 300 samples from an upstream dataset labeled Fake or Real, with 30 held-out test examples. The dataset does not document image provenance or a license. This model is not validated as a general authenticity or deepfake detector; treat its band as a weak triage signal, not proof.</p>
+              <p className="hint">Experimental image-forensic triage signal (Error Level Analysis, edge residual, and flat-region heuristics). Treat as a supporting lead alongside metadata and QR/URL checks, not a standalone authenticity verdict.</p>
             </div>
             {inspection.elaPreview && (
               <div className="info-panel">

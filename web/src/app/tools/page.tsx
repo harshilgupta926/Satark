@@ -36,7 +36,7 @@ export default function ToolsPage() {
         <section className="panel" id="models" aria-labelledby="models-heading">
           <div className="eyebrow">ML model registry</div>
           <h2 id="models-heading">Local advisory models &amp; evaluation provenance</h2>
-          <p className="muted">All models run locally as plain JSON weight tables. They add labelled advisory signals and never issue a verdict without deterministic rules and analyst review.</p>
+          <p className="muted">All models run locally as deterministic JSON artifacts (linear weight tables and gradient-boosted trees). They add labelled advisory signals and never issue a verdict without deterministic rules and analyst review.</p>
           <div className="workspace-grid capability-grid">
             {modelRegistry.models.map((model) => (
               <article className="workspace-card" key={model.name}>

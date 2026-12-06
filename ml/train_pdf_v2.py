@@ -223,13 +223,13 @@ def main() -> None:
         ),
     }
 
-    encoded = json.dumps(artifact, separators=(",", ":")) + "\n"
+    encoded_bytes = (json.dumps(artifact, separators=(",", ":")) + "\n").encode("utf-8")
     out_path = Path(args.out)
-    out_path.write_text(encoded, encoding="utf-8")
+    out_path.write_bytes(encoded_bytes)
     if args.web_out:
-        Path(args.web_out).write_text(encoded, encoding="utf-8")
+        Path(args.web_out).write_bytes(encoded_bytes)
 
-    print(f"Exported {out_path} ({len(encoded)} bytes, {len(trees)} trees)")
+    print(f"Exported {out_path} ({len(encoded_bytes)} bytes, {len(trees)} trees)")
     print("Benchmark:", json.dumps(benchmark, indent=2))
     print("Test ROC-AUC:", artifact["metrics"]["test_roc_auc"], "PR-AUC:", artifact["metrics"]["test_pr_auc"])
     print("At high threshold:", json.dumps(artifact["metrics"]["at_high_threshold"]))

@@ -482,7 +482,7 @@ export default function MediaReviewPage() {
                 <img src={frame.preview} alt={'Locally sampled video frame ' + frame.index + ' at ' + frame.timestampSeconds.toFixed(2) + ' seconds'} loading="lazy" decoding="async" />
                 <div className="media-frame-meta"><span>FRAME {String(frame.index).padStart(2, '0')}</span><strong>{frame.timestampSeconds.toFixed(2)} s</strong></div>
                 <div className="media-luminance"><span>Mean preview luminance</span><strong>{frame.meanLuminance} / 255</strong></div>
-                <div className="media-luminance"><span>Frame advisory (satark-image-v1)</span><strong>{frame.forensicBand.toUpperCase()}</strong></div>
+                <div className="media-luminance"><span>Frame forensic advisory</span><strong>{frame.forensicBand.toUpperCase()}</strong></div>
                 {frame.qrPayload && <div className="media-luminance"><span>QR payload detected</span><strong>{frame.qrUrlSummary || frame.qrPayload}</strong></div>}
                 <code>SHA-256 {frame.sha256}</code>
               </article>)}
