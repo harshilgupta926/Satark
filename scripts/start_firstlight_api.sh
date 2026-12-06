@@ -12,7 +12,14 @@ if [ -n "${SATARK_MIGRATION_DATABASE_URL:-}" ]; then
   SATARK_DATABASE_URL="$SATARK_MIGRATION_DATABASE_URL" python /app/scripts/harden_postgres_roles.py
   unset SATARK_MIGRATION_DATABASE_URL
 else
-  # Local SQLite/self-hosted development keeps the single-URL migration path.
+  # Never attempt PostgreSQL DDL with the API runtime credential.
+  case "$SATARK_DATABASE_URL" in
+    postgresql*)
+      echo "SATARK_MIGRATION_DATABASE_URL is required for PostgreSQL startup." >&2
+      exit 1
+      ;;
+  esac
+  # Local SQLite development keeps the single-URL migration path.
   alembic upgrade head
 fi
 
