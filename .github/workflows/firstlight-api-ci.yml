@@ -201,6 +201,14 @@ jobs:
           ALTER ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS;
           GRANT CREATE ON SCHEMA public TO satark_runtime;
           CREATE TABLE IF NOT EXISTS public.satark_memberships (tenant_id varchar NOT NULL, user_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_users (id varchar PRIMARY KEY);
+          CREATE TABLE IF NOT EXISTS public.satark_cases (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_evidence (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_findings (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_reports (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_audit_events (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_investigation_jobs (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
+          CREATE TABLE IF NOT EXISTS public.satark_ingestion_checkpoints (id varchar PRIMARY KEY, tenant_id varchar NOT NULL);
           CREATE OR REPLACE FUNCTION public.satark_has_tenant_access(target_tenant_id varchar)
           RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
           AS $func$
