@@ -949,11 +949,14 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
             return self.row
 
     class Connection:
-        def __init__(self, row):
+        def __init__(self, row, privileges=(False, False)):
             self.row = row
+            self.privileges = privileges
 
-        def execute(self, _statement):
-            return Result(self.row)
+        def execute(self, statement):
+            if "pg_roles" in str(statement):
+                return Result(self.row)
+            return Result(self.privileges)
 
     _assert_postgres_runtime_role_is_safe(Connection((False, False)))
 
@@ -965,3 +968,12 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
             assert "BYPASSRLS" in exc.detail
         else:
             raise AssertionError(f"Unsafe PostgreSQL role was accepted: {unsafe_role}")
+
+    for unsafe_privileges in ((True, False), (False, True), (True, True)):
+        try:
+            _assert_postgres_runtime_role_is_safe(Connection((False, False), unsafe_privileges))
+        except HTTPException as exc:
+            assert exc.status_code == 503
+            assert "CREATE privileges" in exc.detail
+        else:
+            raise AssertionError(f"Overprivileged PostgreSQL runtime role was accepted: {unsafe_privileges}")
