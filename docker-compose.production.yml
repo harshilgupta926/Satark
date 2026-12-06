@@ -135,6 +135,7 @@ services:
     networks: [backend]
 
   firstlight-investigation-worker:
+    stop_grace_period: 60s
     build:
       context: .
       dockerfile: Dockerfile.firstlight-investigation-worker
