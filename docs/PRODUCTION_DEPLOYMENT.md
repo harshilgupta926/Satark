@@ -66,6 +66,7 @@ For a restore drill, provision a separate host and empty database/data volume, r
 
 ## Release discipline
 
+- Investigation jobs use database-persisted retry eligibility: set `FIRSTLIGHT_JOB_RETRY_BASE_SECONDS` (default 5 seconds, bounded to 60) to control exponential retry delay across worker processes; expired leases are still reclaimed immediately.
 - Pin the exact Git commit and image build inputs; do not deploy a moving branch.
 - Run all GitHub Actions checks on the exact SHA before deployment.
 - Record the image digests, database migration revision and deployed commit SHA.
