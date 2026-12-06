@@ -525,7 +525,7 @@ async function inspectViewport(viewport, label) {
       assert.equal(await page.getByRole('button', { name: /^Level 50, locked/ }).isDisabled(), true, 'a forged frontier must not unlock level 50');
       await page.evaluate(() => window.localStorage.removeItem('satark:challenge:v1'));
     }
-    if (route.path === '/classroom') {
+    if (route.path === '/classroom' && (process.env.SATARK_LIVE_SMOKE !== '1' || viewport.width === 1440)) {
       await page.evaluate(() => window.sessionStorage.removeItem('satark:session-analyses:v1'));
       await page.reload({ waitUntil: 'networkidle' });
       await page.getByText(/no analyses yet/i).waitFor();
@@ -858,6 +858,7 @@ try {
     `interactive transitions should be effectively disabled for reduced-motion users, got ${motion.buttonTransition}`);
   await reducedMotionPage.close();
 
+  if (process.env.SATARK_LIVE_SMOKE !== '1') {
   const unsupportedMethod = await fetch(baseURL + '/api/analyze');
   assert.equal(unsupportedMethod.status, 405, 'API should reject unsupported methods');
   assert.equal(unsupportedMethod.headers.get('cache-control'), 'no-store',
@@ -926,6 +927,8 @@ try {
   assert.ok(Array.isArray(localResult.deterministic_signals), 'local result should include explainable signals');
   assert.match(localResult.notice, /No submitted content was sent to a third-party AI or threat-intelligence API/);
   console.log('Local analysis smoke test: passed without API keys.');
+  }
+
 
   assert.deepEqual(failures, [], failures.join('\n'));
   console.log('SATARK web browser smoke tests passed at desktop, tablet and mobile viewports.');

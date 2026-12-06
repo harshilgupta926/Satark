@@ -14,7 +14,8 @@
     "predev": "node scripts/prepare-pdf-worker.mjs && node scripts/prepare-ocr-assets.mjs",
     "prebuild": "node scripts/prepare-pdf-worker.mjs && node scripts/prepare-ocr-assets.mjs",
     "evaluate:local-analysis": "node scripts/evaluate-local-analysis.mjs",
-    "prestart": "node scripts/prepare-standalone.mjs"
+    "prestart": "node scripts/prepare-standalone.mjs",
+    "test:browser:live": "node tests/run-live-browser-smoke.mjs"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.0",
