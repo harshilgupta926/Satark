@@ -951,7 +951,7 @@ def test_postgres_runtime_role_readiness_rejects_rls_bypass_roles():
         def one(self):
             return self.row
 
-        def scalar_one(self):
+        def scalar_one_or_none(self):
             return self.row[0] if isinstance(self.row, tuple) else self.row
 
         def scalar_one(self):
