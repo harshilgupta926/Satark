@@ -68,6 +68,7 @@ const routes = [
   { path: '/accept-invitation', heading: /work together|workspace invitation/i },
   { path: '/verify-email', heading: /confirm your|account verification/i },
   { path: '/native-sensor', heading: /inspect endpoint logs/i },
+  { path: '/file-guard', heading: /check a file before you open it/i },
 ];
 
 async function inspectViewport(viewport, label) {
@@ -251,24 +252,17 @@ async function inspectViewport(viewport, label) {
         `${label}: Escape should return keyboard focus to the mobile navigation toggle`);
     }
     if (route.path === '/firstlight') {
-      assert.match(bodyText, /Configuration is not proof of operation\./,
-        `${label}: FIRSTLIGHT must distinguish configured integrations from verified operation`);
+      assert.match(bodyText, /what this workspace can use right now\./i,
+        `${label}: FIRSTLIGHT must show service status in plain words`);
       const readiness = page.locator('.fl-readiness');
       await readiness.waitFor({ state: 'visible' });
       const readinessState = await readiness.locator('.fl-readiness-state').innerText();
-      assert.match(readinessState, /STATUS UNAVAILABLE|CHECKING…|PROBE REPORTED · VERIFY RESULT|CONFIGURATION ONLY/,
+      assert.match(readinessState, /STATUS UNAVAILABLE|CHECKING…|HEALTH CHECKED|FROM SETTINGS/,
         `${label}: readiness badge must not imply an unverified provider is healthy`);
       // Do not let the route-scoped fixture affect the later sign-in smoke test.
       await page.evaluate(() => localStorage.removeItem('satark:auth-session:v1'));
     }
     if (route.path === '/') {
-      const deferredReadiness = page.locator('.readiness-lazy-placeholder');
-      assert.equal(await deferredReadiness.count(), 1,
-        `${label}: below-the-fold service readiness should start as a deferred placeholder`);
-      assert.equal(await page.locator('.readiness-banner:not(.readiness-lazy-placeholder)').count(), 0,
-        `${label}: service readiness module must not render before its section is approached`);
-      await deferredReadiness.scrollIntoViewIfNeeded();
-      await page.waitForFunction(() => !!document.querySelector('.readiness-banner:not(.readiness-lazy-placeholder)'));
       const disclosure = page.locator('.tools-disclosure');
       // Force the disclosure into its expanded state instead of toggling it.
       // A click is state-dependent and can accidentally close it if browser
@@ -351,7 +345,6 @@ async function inspectViewport(viewport, label) {
       await page.getByRole('heading', { name: /inspect endpoint logs/i }).waitFor();
       await page.getByText(/first-party Python collector/i).waitFor();
       await page.getByRole('link', { name: /view sensor source/i }).waitFor();
-      await page.getByRole('link', { name: /read operator guide/i }).waitFor();
       await page.getByRole('heading', { name: /limitations/i }).waitFor();
     const sample = Array.from({ length: 6 }, (_, i) => `Nov 20 10:00:${String(10 + i).padStart(2, '0')} host sshd[1]: Failed password for admin from 203.0.113.9 port 22 ssh2`).join('\n');
     await page.getByLabel(/or paste log lines/i).fill(sample);

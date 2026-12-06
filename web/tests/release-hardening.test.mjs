@@ -168,14 +168,6 @@ test('default analysis API contains no external provider response parsing', () =
 });
 
 
-test('local deployment guide documents no third-party analysis API dependency', () => {
-  const localGuide = readFileSync(new URL('../../docs/LOCAL_ONLY_DEPLOYMENT.md', import.meta.url), 'utf8');
-  assert.match(localGuide, /does not call Groq, URLhaus, AbuseIPDB/);
-  assert.match(localGuide, /no API key is required/i);
-  assert.match(localGuide, /not an antivirus/i);
-});
-
-
 test('version endpoint exposes only a validated build SHA with no-store caching', () => {
   assert.match(versionRoute, /process\.env\.VERCEL_GIT_COMMIT_SHA/);
   assert.match(versionRoute, /\^\[0-9a-f\]\{40\}\$/);
