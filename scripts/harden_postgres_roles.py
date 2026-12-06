@@ -133,6 +133,18 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text("REVOKE satark_rls_definer FROM satark_backup"))
             connection.execute(text("REVOKE satark_backup FROM satark_runtime"))
             connection.execute(text("REVOKE satark_rls_definer FROM satark_runtime"))
+            membership_edges = connection.execute(text("""
+                SELECT granted.rolname, member.rolname
+                FROM pg_auth_members AS membership
+                JOIN pg_roles AS granted ON granted.oid = membership.roleid
+                JOIN pg_roles AS member ON member.oid = membership.member
+                WHERE granted.rolname = 'satark_worker' OR member.rolname = 'satark_worker'
+            """)).all()
+            for granted_role, member_role in membership_edges:
+                if member_role == "satark_worker":
+                    connection.execute(text(f"REVOKE {quote(granted_role)} FROM satark_worker"))
+                else:
+                    connection.execute(text(f"REVOKE satark_worker FROM {quote(member_role)}"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_worker"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_worker"))
             worker_table_privileges = {
@@ -252,6 +264,11 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                     pg_has_role('satark_worker', 'satark_runtime', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_backup', 'MEMBER'),
                     pg_has_role('satark_worker', 'satark_rls_definer', 'MEMBER'),
+                    EXISTS (
+                        SELECT 1 FROM pg_auth_members
+                        WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+                           OR roleid = (SELECT oid FROM pg_roles WHERE rolname = 'satark_worker')
+                    ),
                     CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'SELECT') ELSE true END,
                     CASE WHEN to_regclass('public.satark_investigation_jobs') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE') ELSE true END,
                     CASE WHEN to_regclass('public.satark_memberships') IS NOT NULL THEN has_table_privilege('satark_worker', 'public.satark_memberships', 'SELECT') ELSE true END,
