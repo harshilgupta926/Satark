@@ -45,7 +45,7 @@ SESSION_TTL_DAYS = 14
 DUMMY_PASSWORD_HASH = PASSWORDS.hash("not-a-real-user-password-for-timing-equalization")
 MAX_UPLOAD = 4 * 1024 * 1024
 
-EXPECTED_SCHEMA_REVISION = "20261109_0011"
+EXPECTED_SCHEMA_REVISION = "20261207_0012"
 REQUIRED_SCHEMA_TABLES = (
     "satark_users", "satark_sessions", "satark_tenants", "satark_memberships",
     "satark_cases", "satark_case_notes", "satark_evidence", "satark_findings",
@@ -258,8 +258,6 @@ def _apply_satark_rls_identity(session, transaction, connection):
         user_id = session.info.get("satark_user_id")
         if user_id:
             connection.execute(text("SELECT set_config('satark.user_id', :user_id, true)"), {"user_id": user_id})
-        if session.info.get("satark_worker"):
-            connection.execute(text("SELECT set_config('satark.worker', 'on', true)"))
         invitation_token = session.info.get("satark_invitation_token")
         if invitation_token:
             connection.execute(text("SELECT set_config('satark.invitation_token', :token_hash, true)"), {"token_hash": invitation_token})
@@ -278,10 +276,18 @@ def set_rls_user_context(db: Session, user_id: str) -> None:
 
 
 def set_rls_worker_context(db: Session) -> None:
-    """Mark an internal worker transaction so it can claim durable queue rows."""
-    db.info["satark_worker"] = True
-    if db.in_transaction() and db.bind is not None and db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT set_config('satark.worker', 'on', true)"))
+    """Require the dedicated database login before accessing cross-tenant queue rows.
+
+    A custom PostgreSQL GUC can be set by any database role and is therefore not
+    an authorization boundary. Queue access is tied to current_user instead.
+    """
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        actual_role = db.execute(text("SELECT current_user")).scalar_one()
+        if actual_role != "satark_worker":
+            raise HTTPException(
+                503,
+                "Investigation workers must use the dedicated satark_worker database role.",
+            )
 
 
 def set_rls_invitation_context(db: Session, token_hash: str) -> None:
