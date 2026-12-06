@@ -98,6 +98,14 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             assert readiness.status_code == 200, readiness.text
             assert readiness.json()["schema_revision"] == "20261207_0012"
             assert readiness.json()["tenant_rls"] is True
+            with app_engine.connect() as connection:
+                function_security = connection.execute(text("""
+                    SELECT pg_get_userbyid(proowner), proconfig
+                    FROM pg_proc
+                    WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
+                """)).one()
+                assert function_security[0] == "satark_rls_definer"
+                assert "search_path=pg_catalog, public, pg_temp" in (function_security[1] or [])
             headers = {"Origin": "http://testserver"}
             signup = client.post("/api/auth/signup", json={
                 "email": "postgres@example.test", "password": "Correct-Horse-Battery-42"
