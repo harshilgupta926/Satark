@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-06",
+  "updated_at": "2026-12-07",
   "models": [
     {
       "name": "satark-url-host-v1",
       "task": "url-hostname-lexical",
       "version": "1.0.0",
-      "status": "production",
+      "status": "superseded",
       "artifact": "ml/models/url-host-v1.json",
       "sha256": "e02b2fd9a5e07bda5e313c913044a7d9ac6a0c977c7955e6027e471576491263",
       "artifact_bytes": 346026,
@@ -36,32 +36,39 @@
       "limitations": "Scores hostname text only; cannot inspect URL paths, query strings, or page content."
     },
     {
-      "name": "satark-url-host-v2-candidate",
+      "name": "satark-url-host-v2",
       "task": "url-hostname-lexical",
-      "version": "2.0.0-rc1",
-      "status": "candidate",
-      "artifact": "ml/.datasets/candidates/url-host-v2-candidate.json",
-      "sha256": null,
-      "artifact_bytes": 346990,
+      "version": "2.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-host-v2.json",
+      "sha256": "58468fb54e122cd88f36c22ab87df1a2ca3f770a47f18988002fa8ca2e60c2ca",
+      "artifact_bytes": 346854,
       "architecture": "L2 binary logistic regression (20,000 char 3-5-gram + structural host tokens)",
-      "training_dataset": "UCI PhiUSIIL ID 967 (CC BY 4.0; 84,243 phish / 134,792 benign hosts, reg-domain-disjoint 80/10/10)",
+      "training_dataset": "UCI PhiUSIIL ID 967 (CC BY 4.0; 84,243 phish) + Tranco top-1M & PhiUSIIL benign (363,139 ranked unique; reg-domain-disjoint 80/10/10)",
       "thresholds": {
-        "elevated": 0.149764,
-        "high": 1.472372
+        "elevated": 0.128389,
+        "high": 1.32574
       },
       "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
       "evaluation": {
         "uci_phiusiil_holdout_18817": {
-          "roc_auc": 0.9181,
-          "pr_auc": 0.8698,
-          "f1_high": 0.6534,
-          "recall_high": 0.4904,
-          "fpr_high": 0.0043,
-          "brier": 0.0912
+          "roc_auc": 0.888,
+          "pr_auc": 0.8208,
+          "f1_high": 0.6136,
+          "recall_high": 0.4536,
+          "fpr_high": 0.01,
+          "brier": 0.1093
+        },
+        "tranco_phiusiil_disjoint_test": {
+          "roc_auc": 0.8843,
+          "recall_high": 0.6089,
+          "fpr_high": 0.0114,
+          "top10k_flagged_high": 36,
+          "top10k_evaluated": 7135
         }
       },
       "previous_version": "satark-url-host-v1",
-      "limitations": "Flagged github.com, google.com, and microsoft.com as elevated due to unranked benign set; requires popularity-ranked benign merge before promotion."
+      "limitations": "Scores hostname text only; cannot inspect URL paths, query strings, or page content."
     },
     {
       "name": "satark-message-v1",

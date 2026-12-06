@@ -24,7 +24,7 @@ def band(model, s):
 
 
 def build():
-    um = json.loads((ROOT / "ml/models/url-host-v1.json").read_text())
+    um = json.loads((ROOT / "ml/models/url-host-v2.json").read_text())
     mm = json.loads((ROOT / "ml/models/message-v1.json").read_text())
     hosts, msgs = [], []
     for h in HOSTS:
