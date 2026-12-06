@@ -24,6 +24,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.firstlight-api
+    env_file:
+      - path: ./secrets/aws.env
+        required: false
     environment:
       SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set a URL using postgresql+psycopg and the private DB password}
       SATARK_EVIDENCE_DIR: /data/evidence
@@ -34,10 +37,6 @@ services:
       SATARK_S3_REGION: ${SATARK_S3_REGION:-}
       SATARK_S3_SSE: ${SATARK_S3_SSE:-}
       SATARK_S3_KMS_KEY_ID: ${SATARK_S3_KMS_KEY_ID:-}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
       FIRSTLIGHT_RESPONSE_DB: /data/firstlight-response.sqlite3
       SATARK_AUTO_CREATE_SCHEMA: "false"
       SATARK_PUBLIC_BASE_URL: https://${SATARK_DOMAIN:?Set SATARK_DOMAIN}
@@ -96,6 +95,9 @@ services:
         /app/scripts/run_satark_backup.sh
         sleep "${SATARK_BACKUP_INTERVAL_SECONDS:-86400}"
       done
+    env_file:
+      - path: ./secrets/aws.env
+        required: false
     environment:
       SATARK_BACKUP_DATABASE_URL: ${SATARK_BACKUP_DATABASE_URL:?Set the satark_backup BYPASSRLS connection URL}
       SATARK_EVIDENCE_DIR: /data/evidence
@@ -106,10 +108,6 @@ services:
       SATARK_S3_REGION: ${SATARK_S3_REGION:-}
       SATARK_S3_SSE: ${SATARK_S3_SSE:-}
       SATARK_S3_KMS_KEY_ID: ${SATARK_S3_KMS_KEY_ID:-}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
       FIRSTLIGHT_RESPONSE_DB: /data/firstlight-response.sqlite3
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?Set an independent off-host Restic repository}
       RESTIC_PASSWORD_FILE: /run/secrets/restic-password
@@ -139,6 +137,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.firstlight-investigation-worker
+    env_file:
+      - path: ./secrets/aws.env
+        required: false
     environment:
       SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set SATARK_DATABASE_URL}
       SATARK_EVIDENCE_DIR: /data/evidence
@@ -149,10 +150,6 @@ services:
       SATARK_S3_REGION: ${SATARK_S3_REGION:-}
       SATARK_S3_SSE: ${SATARK_S3_SSE:-}
       SATARK_S3_KMS_KEY_ID: ${SATARK_S3_KMS_KEY_ID:-}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
       FIRSTLIGHT_JOB_POLL_SECONDS: ${FIRSTLIGHT_JOB_POLL_SECONDS:-5}
       FIRSTLIGHT_JOB_LEASE_SECONDS: ${FIRSTLIGHT_JOB_LEASE_SECONDS:-120}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
@@ -176,6 +173,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.firstlight-worker
+    env_file:
+      - path: ./secrets/aws.env
+        required: false
     environment:
       SATARK_DATABASE_URL: ${SATARK_DATABASE_URL:?Set SATARK_DATABASE_URL}
       SATARK_EVIDENCE_DIR: /data/evidence
@@ -186,10 +186,6 @@ services:
       SATARK_S3_REGION: ${SATARK_S3_REGION:-}
       SATARK_S3_SSE: ${SATARK_S3_SSE:-}
       SATARK_S3_KMS_KEY_ID: ${SATARK_S3_KMS_KEY_ID:-}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
       FIRSTLIGHT_WAZUH_INDEXER_URL: ${FIRSTLIGHT_WAZUH_INDEXER_URL:?Configure private Wazuh Indexer}
       FIRSTLIGHT_WAZUH_INDEXER_USERNAME: ${FIRSTLIGHT_WAZUH_INDEXER_USERNAME:?Configure read-only Indexer identity}
       FIRSTLIGHT_WAZUH_INDEXER_PASSWORD: ${FIRSTLIGHT_WAZUH_INDEXER_PASSWORD:?Configure read-only Indexer identity}
