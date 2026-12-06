@@ -358,9 +358,11 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
         manifest_file = work / "manifest.json"
         manifest_file.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         temporary_output = output.with_name(output.name + ".tmp")
+        temporary_output_created = False
         try:
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
             descriptor = os.open(str(temporary_output), flags, 0o600)
+            temporary_output_created = True
             with os.fdopen(descriptor, "wb") as archive_handle:
                 with tarfile.open(fileobj=archive_handle, mode="w:gz") as archive:
                     archive_names = [database_name, "evidence.tar.gz"]
@@ -382,7 +384,7 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
                 finally:
                     os.close(directory_fd)
         finally:
-            if temporary_output.exists():
+            if temporary_output_created and temporary_output.exists():
                 temporary_output.unlink()
         return manifest
 
