@@ -179,11 +179,6 @@ class SatarkBackupTests(unittest.TestCase):
             self.assertFalse(target_database.exists())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-
     def test_backup_refuses_s3_evidence_instead_of_creating_incomplete_archive(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -227,3 +222,7 @@ if __name__ == "__main__":
             with self.assertRaisesRegex(ValueError, "missing or outside"):
                 create_backup(root / "missing.tar.gz", f"sqlite:///{database}", evidence)
             self.assertFalse((root / "missing.tar.gz").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
