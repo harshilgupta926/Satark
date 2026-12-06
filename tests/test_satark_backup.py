@@ -12,7 +12,7 @@ from pathlib import Path
 
 from sqlalchemy.engine import make_url
 
-from scripts.satark_backup import _pg_env, _safe_member_name, create_backup, restore_backup, verify_backup
+from scripts.satark_backup import _pg_auth_env, _pg_env, _safe_member_name, create_backup, restore_backup, verify_backup
 
 
 class SatarkBackupTests(unittest.TestCase):
@@ -121,12 +121,21 @@ class SatarkBackupTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum mismatch"):
                 verify_backup(corrupted)
 
-    def test_postgres_backup_url_does_not_expose_password_to_process_arguments(self):
+    def test_postgres_backup_auth_uses_private_passfile_not_environment_or_arguments(self):
+        import stat
+
         url = make_url("postgresql+psycopg://satark:private-secret@db.internal:5432/satark?sslmode=require")
         safe_url, env = _pg_env(url)
         self.assertTrue(safe_url.startswith("postgresql://"))
         self.assertNotIn("private-secret", safe_url)
-        self.assertEqual(env["PGPASSWORD"], "private-secret")
+        self.assertNotIn("PGPASSWORD", env)
+        with _pg_auth_env(url) as auth_env:
+            passfile = Path(auth_env["PGPASSFILE"])
+            self.assertTrue(passfile.is_file())
+            self.assertEqual(stat.S_IMODE(passfile.stat().st_mode), 0o600)
+            self.assertIn("private-secret", passfile.read_text(encoding="utf-8"))
+            self.assertNotIn("PGPASSWORD", auth_env)
+        self.assertFalse(passfile.exists())
 
 
 
