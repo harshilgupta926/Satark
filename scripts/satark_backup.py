@@ -45,8 +45,6 @@ def sha256_file(path: Path) -> str:
 
 def _pg_env(url) -> tuple[str, dict[str, str]]:
     env = os.environ.copy()
-    if url.password:
-        env["PGPASSWORD"] = url.password
     if url.username:
         env["PGUSER"] = url.username
     if url.host:
@@ -141,10 +139,9 @@ def _copy_database(database_url: str, destination: Path) -> str:
         # libpq treats a missing PGPASSFILE differently from an empty one.
         # The backup helper creates a private, mode-0600 passfile so credentials
         # are never placed on the process command line or inherited as PGPASSWORD.
-        _, env = _pg_env(url)
-        # libpq's PGPASSWORD is inherited only by this short-lived pg_dump
-        # process; the secret is never placed in argv or written to disk.
-        subprocess.run(command, env=env, check=True, timeout=3600)
+        # Credentials live only in a temporary mode-0600 libpq passfile.
+        with _pg_auth_env(url) as auth_env:
+            subprocess.run(command, env=auth_env, check=True, timeout=3600)
         return "postgresql"
     raise ValueError("Only SQLite and PostgreSQL SATARK databases are supported.")
 
@@ -726,8 +723,8 @@ def restore_backup(
             if target_url.username:
                 command.extend(["--username", target_url.username])
             command.extend(["--dbname", target_url.database, str(work / "database.dump")])
-            _, env = _pg_env(target_url)
-            subprocess.run(command, env=env, check=True, timeout=3600)
+            with _pg_auth_env(target_url) as auth_env:
+                subprocess.run(command, env=auth_env, check=True, timeout=3600)
         if target_evidence_dir.exists():
             target_evidence_dir.rmdir()
         os.replace(staged_evidence, target_evidence_dir)
