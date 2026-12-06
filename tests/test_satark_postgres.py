@@ -347,7 +347,5 @@ def test_postgres_signup_tenant_evidence_idempotent_job_and_worker(monkeypatch, 
             backend.Base.metadata.drop_all(cleanup_engine)
             with cleanup_engine.begin() as connection:
                 connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
-                connection.exec_driver_sql("DROP OWNED BY satark_app_test")
-                connection.exec_driver_sql("DROP ROLE IF EXISTS satark_app_test")
         finally:
             cleanup_engine.dispose()
