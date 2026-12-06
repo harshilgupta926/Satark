@@ -19,9 +19,14 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
         with engine.begin() as connection:
             current_user = connection.execute(text("SELECT current_user")).scalar_one()
             roles = {
-                row[0]: {"login": bool(row[1]), "superuser": bool(row[2]), "bypassrls": bool(row[3])}
+                row[0]: {
+                    "login": bool(row[1]), "superuser": bool(row[2]), "bypassrls": bool(row[3]),
+                    "inherit": bool(row[4]), "createdb": bool(row[5]),
+                    "createrole": bool(row[6]), "replication": bool(row[7]),
+                }
                 for row in connection.execute(text("""
-                    SELECT rolname, rolcanlogin, rolsuper, rolbypassrls
+                    SELECT rolname, rolcanlogin, rolsuper, rolbypassrls,
+                           rolinherit, rolcreatedb, rolcreaterole, rolreplication
                     FROM pg_roles
                     WHERE rolname IN ('satark_runtime', 'satark_backup', 'satark_worker', 'satark_rls_definer', current_user)
                 """)).all()
@@ -33,9 +38,13 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             migration = roles.get(current_user)
             if rls_definer is None:
                 connection.execute(text(
-                    "CREATE ROLE satark_rls_definer NOLOGIN NOSUPERUSER NOBYPASSRLS"
+                    "CREATE ROLE satark_rls_definer NOLOGIN NOINHERIT NOSUPERUSER "
+                    "NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
                 ))
-                rls_definer = {"login": False, "superuser": False, "bypassrls": False}
+                rls_definer = {
+                    "login": False, "superuser": False, "bypassrls": False,
+                    "inherit": False, "createdb": False, "createrole": False, "replication": False,
+                }
             worker_password = os.getenv("SATARK_WORKER_DB_PASSWORD", "")
             if len(worker_password) < 32:
                 raise RuntimeError("SATARK_WORKER_DB_PASSWORD must contain at least 32 characters.")
@@ -44,15 +53,20 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             ).scalar_one()
             if worker is None:
                 connection.execute(text(
-                    "CREATE ROLE satark_worker LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS "
+                    "CREATE ROLE satark_worker LOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                    "NOCREATEROLE NOREPLICATION NOBYPASSRLS "
                     f"PASSWORD {worker_password_literal}"
                 ))
-                worker = {"login": True, "superuser": False, "bypassrls": False}
             else:
                 connection.execute(text(
-                    "ALTER ROLE satark_worker LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS "
+                    "ALTER ROLE satark_worker LOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                    "NOCREATEROLE NOREPLICATION NOBYPASSRLS "
                     f"PASSWORD {worker_password_literal}"
                 ))
+            worker = {
+                "login": True, "superuser": False, "bypassrls": False,
+                "inherit": False, "createdb": False, "createrole": False, "replication": False,
+            }
             if runtime is None or backup is None or worker is None or migration is None:
                 raise RuntimeError("Required PostgreSQL migration, runtime, worker, or backup role is missing.")
             if not runtime["login"] or runtime["superuser"] or runtime["bypassrls"]:
@@ -65,6 +79,21 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
                 raise RuntimeError("satark_rls_definer must not be a superuser or have BYPASSRLS.")
             if not migration["login"] or not migration["superuser"]:
                 raise RuntimeError("SATARK_MIGRATION_DATABASE_URL must use the dedicated PostgreSQL admin role.")
+
+            # Reassert every privilege attribute, including less obvious CREATEDB,
+            # CREATEROLE and REPLICATION flags, on all application identities.
+            connection.execute(text(
+                "ALTER ROLE satark_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                "NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+            ))
+            connection.execute(text(
+                "ALTER ROLE satark_backup LOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                "NOCREATEROLE NOREPLICATION BYPASSRLS"
+            ))
+            connection.execute(text(
+                "ALTER ROLE satark_rls_definer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB "
+                "NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+            ))
 
             quote = engine.dialect.identifier_preparer.quote
             migration_role = quote(current_user)
@@ -97,8 +126,13 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text("REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public FROM satark_worker"))
             connection.execute(text("REVOKE satark_runtime FROM satark_worker"))
             connection.execute(text("REVOKE satark_backup FROM satark_worker"))
+            connection.execute(text("REVOKE satark_rls_definer FROM satark_worker"))
             connection.execute(text("REVOKE satark_worker FROM satark_runtime"))
             connection.execute(text("REVOKE satark_worker FROM satark_backup"))
+            connection.execute(text("REVOKE satark_runtime FROM satark_backup"))
+            connection.execute(text("REVOKE satark_rls_definer FROM satark_backup"))
+            connection.execute(text("REVOKE satark_backup FROM satark_runtime"))
+            connection.execute(text("REVOKE satark_rls_definer FROM satark_runtime"))
             connection.execute(text(f"GRANT CONNECT ON DATABASE {database_identifier} TO satark_worker"))
             connection.execute(text("GRANT USAGE ON SCHEMA public TO satark_worker"))
             worker_table_privileges = {
@@ -160,7 +194,6 @@ def harden_postgres_roles(database_url: str) -> dict[str, Any]:
             connection.execute(text(
                 "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO satark_backup"
             ))
-            connection.execute(text("GRANT satark_runtime TO satark_backup"))
             connection.execute(text(
                 f"REVOKE CREATE ON DATABASE {database_identifier} FROM satark_runtime"
             ))
