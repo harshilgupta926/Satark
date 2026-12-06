@@ -636,22 +636,12 @@ def _harden_restored_postgres_runtime_access(database_url: str) -> None:
             tenant_access_function = connection.execute(text(
                 "SELECT to_regprocedure('public.satark_has_tenant_access(character varying)')"
             )).scalar_one_or_none()
-            if tenant_access_function is not None:
-                if membership_table is None:
-                    raise RuntimeError("Restored tenant access function has no membership table.")
-                connection.execute(text(
-                    "GRANT SELECT ON TABLE public.satark_memberships TO satark_rls_definer"
-                ))
-                connection.execute(text(
-                    "ALTER FUNCTION public.satark_has_tenant_access(character varying) OWNER TO satark_rls_definer"
-                ))
-                owner = connection.execute(text("""
-                    SELECT pg_get_userbyid(proowner)
-                    FROM pg_proc
-                    WHERE oid = to_regprocedure('public.satark_has_tenant_access(character varying)')
-                """)).scalar_one()
-                if owner != "satark_rls_definer":
-                    raise RuntimeError("Restored tenant access function has an unsafe owner.")
+            if tenant_access_function is not None and membership_table is None:
+                raise RuntimeError("Restored tenant access function has no membership table.")
+            # The backup identity cannot safely grant schema CREATE to the
+            # SECURITY DEFINER owner. The privileged API startup hardener does
+            # that narrowly, transfers function ownership, then revokes CREATE
+            # before uvicorn starts. Readiness remains closed until that runs.
     finally:
         engine.dispose()
 
