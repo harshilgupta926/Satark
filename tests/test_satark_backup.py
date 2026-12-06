@@ -133,7 +133,8 @@ class SatarkBackupTests(unittest.TestCase):
         with _pg_auth_env(url) as auth_env:
             passfile = Path(auth_env["PGPASSFILE"])
             self.assertTrue(passfile.is_file())
-            self.assertEqual(stat.S_IMODE(passfile.stat().st_mode), 0o600)
+            if os.name == "posix":
+                self.assertEqual(stat.S_IMODE(passfile.stat().st_mode), 0o600)
             self.assertIn("private-secret", passfile.read_text(encoding="utf-8"))
             self.assertNotIn("PGPASSWORD", auth_env)
         self.assertFalse(passfile.exists())
