@@ -258,3 +258,41 @@ def test_wazuh_retry_backoff_is_exponential_and_capped():
         _retry_delay(0, 1)
     with pytest.raises(ValueError):
         _retry_delay(30, 0)
+
+
+def test_worker_persists_wazuh_source_snapshots_to_configured_s3_backend(database, monkeypatch):
+    import evidence_store
+
+    monkeypatch.setenv("SATARK_EVIDENCE_BACKEND", "s3")
+    monkeypatch.setenv("SATARK_S3_BUCKET", "satark-evidence")
+    monkeypatch.setenv("SATARK_S3_PREFIX", "prod/")
+    timestamp = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+    item = event("s3-source", timestamp)
+    uploaded = {}
+
+    def missing(_key):
+        raise evidence_store.EvidenceNotFound("missing")
+
+    def put(tenant_id, case_id, evidence_id, raw, digest):
+        key = evidence_store.build_location(tenant_id, case_id, evidence_id).uri()
+        uploaded[key] = raw
+        return key
+
+    monkeypatch.setattr(evidence_store, "get_object", missing)
+    monkeypatch.setattr(evidence_store, "put_object", put)
+    result = seed_worker(FakeWazuh([item])).run_once()
+    assert result["persisted"] == 1
+
+    db = backend.SessionLocal()
+    try:
+        row = db.scalar(select(backend.Evidence).where(
+            backend.Evidence.tenant_id == TENANT,
+            backend.Evidence.case_id == CASE,
+        ))
+        assert row is not None
+        assert row.object_key.startswith("s3://satark-evidence/prod/")
+        assert uploaded[row.object_key]
+        assert hashlib.sha256(uploaded[row.object_key]).hexdigest() == row.source_sha256
+        assert row.metadata_json["source_object_path"] == row.object_key
+    finally:
+        db.close()
