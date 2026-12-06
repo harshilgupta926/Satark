@@ -995,9 +995,9 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
             has_table_privilege('satark_worker', 'public.satark_investigation_jobs', 'UPDATE'),
             has_table_privilege('satark_worker', 'public.satark_cases', 'SELECT'),
             has_table_privilege('satark_worker', 'public.satark_evidence', 'SELECT'),
-            has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT'),
-            has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT'),
-            has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT'),
+            (has_table_privilege('satark_worker', 'public.satark_findings', 'SELECT') AND has_table_privilege('satark_worker', 'public.satark_findings', 'INSERT')),
+            (has_table_privilege('satark_worker', 'public.satark_reports', 'SELECT') AND has_table_privilege('satark_worker', 'public.satark_reports', 'INSERT')),
+            (has_table_privilege('satark_worker', 'public.satark_audit_events', 'SELECT') AND has_table_privilege('satark_worker', 'public.satark_audit_events', 'INSERT')),
             EXISTS (
                 SELECT 1 FROM pg_class AS relation
                 JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
