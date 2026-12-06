@@ -1,6 +1,6 @@
 package com.satark.mobile
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.app.AlertDialog
 import android.Manifest
 import android.content.Intent
@@ -11,16 +11,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
-import android.widget.Button
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.view.ViewCompat
+import android.widget.LinearLayout
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -38,14 +38,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private lateinit var status: TextView
-    private lateinit var results: TextView
-    private lateinit var datasetSource: EditText
-    private lateinit var datasetStatus: TextView
-    private lateinit var cancelBatchButton: Button
+    private var statusText by mutableStateOf("READY · OFFLINE ENGINE STARTS ON FIRST USE")
+    private var resultsText by mutableStateOf("No scans yet. Share a file to SATARK or choose files above. Results and evidence are stored locally.")
+    private var datasetSourceText by mutableStateOf("EMBER2024-2024-12-14")
+    private var datasetStatusText by mutableStateOf("HISTORICAL SNAPSHOT · INSTALLED AND VERIFIED ON FIRST ENGINE USE")
+    private var cancelButtonVisible by mutableStateOf(false)
+    private var cancelButtonEnabled by mutableStateOf(true)
     private val scanInProgress = AtomicBoolean(false)
     private val cancelScanRequested = AtomicBoolean(false)
     private var pendingExportJson: String? = null
@@ -59,16 +60,40 @@ class MainActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        buildScreen()
-        status.text = "READY · OFFLINE ENGINE STARTS ON FIRST USE"
-        // Keep the first frame interactive. Chaquopy startup and the 50 MB
-        // historical snapshot verification are deferred until the first
-        // engine-backed action, where progress can be shown without ANR risk.
+        // Defer Chaquopy startup and snapshot verification until an engine-backed action.
         val localSnapshot = File(filesDir, "file_guard_intelligence.sqlite3")
-        datasetStatus.text = if (localSnapshot.isFile) {
+        restoreLastScanStatus()
+        datasetStatusText = if (localSnapshot.isFile) {
             "LOCAL HISTORICAL SNAPSHOT PRESENT · ENGINE STARTS ON FIRST USE"
         } else {
             "HISTORICAL SNAPSHOT INSTALLED AND VERIFIED ON FIRST ENGINE USE"
+        }
+        setContent {
+            SatarkFileGuardScreen(
+                statusText = statusText,
+                datasetStatusText = datasetStatusText,
+                resultsText = resultsText,
+                datasetSourceText = datasetSourceText,
+                onDatasetSourceChange = { datasetSourceText = it.take(160) },
+                cancelVisible = cancelButtonVisible,
+                cancelEnabled = cancelButtonEnabled,
+                onChooseFiles = { chooseFile() },
+                onCancelScan = { requestScanCancellation() },
+                onChooseFolder = { chooseFolder() },
+                onScanFolder = { enqueueFolderScan() },
+                onFrequentScan = { enableFrequentScan() },
+                onDailyScan = { enableDailyScan() },
+                onStopScans = { stopBackgroundScans() },
+                onImportSnapshot = { chooseDataset() },
+                onDatasetCoverage = { showDatasetStats() },
+                onClearDataset = { confirmClearDataset() },
+                onRestoreSnapshot = { restoreBundledSnapshot() },
+                onHistorySearch = { chooseHistoryFilters() },
+                onExportLatest = { exportLatestEvidenceReport() },
+                onVerifyChain = { verifyAuditChain() },
+                onClearHistory = { clearHistory() },
+                onRemoveFolderAccess = { removeFolderAccess() },
+            )
         }
         handleIncomingIntent(intent)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -78,6 +103,34 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Restore the last completed/cancelled scan summary after process recreation. */
+    private fun restoreLastScanStatus() {
+        val foregroundScanAt = prefs.getLong("last_scan_ms", 0L)
+        val folderScanAt = prefs.getLong("last_folder_scan_ms", 0L)
+        val lastScanAt = maxOf(foregroundScanAt, folderScanAt)
+        val folderCancelledAt = prefs.getLong("last_folder_scan_cancelled_ms", 0L)
+        statusText = when {
+            folderCancelledAt > lastScanAt -> {
+                val scanned = prefs.getInt("last_folder_scan_cancelled_scanned", 0)
+                val examined = prefs.getInt("last_folder_scan_cancelled_examined", 0)
+                val skipped = prefs.getInt("last_folder_scan_cancelled_skipped", 0)
+                "LAST FOLDER SCAN CANCELLED · " + scanned + " COMPLETED · " + examined +
+                    " EXAMINED · " + skipped + " SKIPPED · PARTIAL RESULTS NOT PUBLISHED · RUN AGAIN TO COMPLETE"
+            }
+            lastScanAt > 0L -> {
+                val folderWasLatest = folderScanAt >= foregroundScanAt
+                val count = if (folderWasLatest) prefs.getInt("last_folder_scan_files", 0) else prefs.getInt("last_scan_files", 0)
+                val skipped = if (folderWasLatest) prefs.getInt("last_folder_scan_skipped", 0) else prefs.getInt("last_scan_failed", 0)
+                val notStarted = if (folderWasLatest) 0 else prefs.getInt("last_scan_not_started", 0) + prefs.getInt("last_scan_cancelled", 0)
+                val alerts = if (folderWasLatest) prefs.getInt("last_folder_scan_alerts", 0) else 0
+                val limitNote = if (folderWasLatest && prefs.getBoolean("last_folder_scan_limit_reached", false)) " · LIMIT REACHED — RUN AGAIN TO CONTINUE" else ""
+                "LAST LOCAL SCAN · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastScanAt)) +
+                    " · " + count + " SCANNED · " + skipped + " SKIPPED · " + notStarted + " NOT STARTED · " + alerts + " ALERTS" + limitNote
+            }
+            !prefs.getString(KEY_TREE_URI, null).isNullOrBlank() -> "FOLDER ACCESS GRANTED · READY TO SCAN"
+            else -> "READY · OFFLINE ENGINE STARTS ON FIRST USE"
+        }
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -100,14 +153,14 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             starterSnapshotError = error.javaClass.simpleName
             mainHandler.post {
-                datasetStatus.text = "STARTER SNAPSHOT UNAVAILABLE · " + starterSnapshotError
+                datasetStatusText = "STARTER SNAPSHOT UNAVAILABLE · " + starterSnapshotError
             }
         }
         ensurePython()
         val snapshotPresent = File(filesDir, "file_guard_intelligence.sqlite3").isFile
         mainHandler.post {
             if (starterSnapshotError == null) {
-                datasetStatus.text = if (snapshotPresent) {
+                datasetStatusText = if (snapshotPresent) {
                     "LOCAL HISTORICAL SNAPSHOT PRESENT · COVERAGE AVAILABLE ON REQUEST"
                 } else {
                     "NO HISTORICAL SNAPSHOT · BYTE AND STRUCTURE CHECKS REMAIN AVAILABLE"
@@ -116,206 +169,6 @@ class MainActivity : Activity() {
         }
         Python.getInstance().getModule("android_bridge")
     }
-
-    private fun buildScreen() {
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setBackgroundColor(0xFF080F1D.toInt())
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(32))
-            setBackgroundColor(0xFF080F1D.toInt())
-        }
-
-        content.addView(text("SATARK  /  ON-DEVICE SECURITY", 11f, 0xFF9B8CFF.toInt(), true))
-        content.addView(text("File Guard", 34f, 0xFFF3F5FF.toInt(), true))
-        content.addView(text(
-            "Private file inspection. Fingerprints and signatures stay on this device.",
-            15f, 0xFFB8C2D8.toInt(), false
-        ))
-
-        val hero = panel()
-        hero.addView(text("LOCAL ENGINE", 11f, 0xFF78E0C1.toInt(), true))
-        hero.addView(text("Your files. Checked locally.", 21f, 0xFFF3F5FF.toInt(), true))
-        hero.addView(text(
-            "No cloud scan, no account, no remote reputation lookup. Share an attachment to SATARK or choose it below.",
-            13f, 0xFFB8C2D8.toInt(), false
-        ))
-        status = text("READY · OFFLINE SCANNING", 12f, 0xFF78E0C1.toInt(), true)
-        val foregroundScanAt = prefs.getLong("last_scan_ms", 0L)
-        val folderScanAt = prefs.getLong("last_folder_scan_ms", 0L)
-        val lastScanAt = maxOf(foregroundScanAt, folderScanAt)
-        val folderCancelledAt = prefs.getLong("last_folder_scan_cancelled_ms", 0L)
-        if (folderCancelledAt > lastScanAt) {
-            val cancelledScanned = prefs.getInt("last_folder_scan_cancelled_scanned", 0)
-            val cancelledExamined = prefs.getInt("last_folder_scan_cancelled_examined", 0)
-            val cancelledSkipped = prefs.getInt("last_folder_scan_cancelled_skipped", 0)
-            status.text = "LAST FOLDER SCAN CANCELLED · " + cancelledScanned + " COMPLETED · " +
-                cancelledExamined + " EXAMINED · " + cancelledSkipped +
-                " SKIPPED · PARTIAL RESULTS NOT PUBLISHED · RUN AGAIN TO COMPLETE"
-        } else if (lastScanAt > 0L) {
-            val folderWasLatest = folderScanAt >= foregroundScanAt
-            val lastCount = if (folderWasLatest) prefs.getInt("last_folder_scan_files", 0)
-                else prefs.getInt("last_scan_files", 0)
-            val lastSkipped = if (folderWasLatest) prefs.getInt("last_folder_scan_skipped", 0)
-                else prefs.getInt("last_scan_failed", 0)
-            val lastNotStarted = if (folderWasLatest) 0 else {
-                prefs.getInt("last_scan_not_started", 0) + prefs.getInt("last_scan_cancelled", 0)
-            }
-            val lastAlerts = if (folderWasLatest) prefs.getInt("last_folder_scan_alerts", 0) else 0
-            val limitNote = if (folderWasLatest && prefs.getBoolean("last_folder_scan_limit_reached", false)) {
-                " · LIMIT REACHED — RUN AGAIN TO CONTINUE"
-            } else ""
-            status.text = "LAST LOCAL SCAN · " +
-                java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastScanAt)) +
-                " · " + lastCount + " SCANNED · " + lastSkipped + " SKIPPED · " +
-                lastNotStarted + " NOT STARTED · " + lastAlerts + " ALERTS" + limitNote
-        } else if (!prefs.getString(KEY_TREE_URI, null).isNullOrBlank()) {
-            status.text = "FOLDER ACCESS GRANTED · READY TO SCAN"
-        }
-        hero.addView(status)
-        content.addView(hero, panelParams())
-
-        val scanPanel = panel()
-        scanPanel.addView(sectionTitle("Quick scan"))
-        scanPanel.addView(text("Inspect one or more files shared from WhatsApp, Telegram, your browser or file manager.", 13f, 0xFFB8C2D8.toInt(), false))
-        scanPanel.addView(primaryActionButton("Choose files to scan") { chooseFile() })
-        cancelBatchButton = actionButton("Cancel after current file") { requestScanCancellation() }.apply {
-            visibility = android.view.View.GONE
-        }
-        scanPanel.addView(cancelBatchButton)
-        content.addView(scanPanel, panelParams())
-
-        val folderPanel = panel()
-        folderPanel.addView(sectionTitle("Folder protection"))
-        folderPanel.addView(text("Choose a folder you control. Scheduled rescans are best-effort and may be deferred by Android.", 13f, 0xFFB8C2D8.toInt(), false))
-        folderPanel.addView(primaryActionButton("Choose a folder to monitor") { chooseFolder() })
-        folderPanel.addView(actionButton("Scan selected folder now") { enqueueFolderScan() })
-        folderPanel.addView(actionButton("Frequent scan · every 15 min (best-effort)") { enableFrequentScan() })
-        folderPanel.addView(actionButton("Daily background scan") { enableDailyScan() })
-        folderPanel.addView(actionButton("Stop background scans") { stopBackgroundScans() })
-        content.addView(folderPanel, panelParams())
-
-        val intelligencePanel = panel()
-        intelligencePanel.addView(sectionTitle("Historical intelligence"))
-        intelligencePanel.addView(text("Import a fixed, provenance-labelled snapshot. No dataset refresh happens during scans.", 13f, 0xFFB8C2D8.toInt(), false))
-        datasetSource = EditText(this).apply {
-            hint = "Dataset source / snapshot ID"
-            setText("EMBER2024-2024-12-14")
-            setTextColor(0xFFF3F5FF.toInt())
-            setHintTextColor(0xFF8D9AB2.toInt())
-            setSingleLine(true)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF596A8A.toInt())
-        }
-        intelligencePanel.addView(datasetSource, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(8) })
-        datasetStatus = text("HISTORICAL SNAPSHOT · INSTALLED AND VERIFIED ON FIRST ENGINE USE", 12f, 0xFF78E0C1.toInt(), true)
-        intelligencePanel.addView(datasetStatus)
-        intelligencePanel.addView(primaryActionButton("Import snapshot CSV + manifests") { chooseDataset() })
-        intelligencePanel.addView(actionButton("View dataset coverage") { showDatasetStats() })
-        intelligencePanel.addView(actionButton("Clear local threat dataset") { confirmClearDataset() })
-        intelligencePanel.addView(actionButton("Restore bundled EMBER2024 APK starter snapshot") { restoreBundledSnapshot() })
-        content.addView(intelligencePanel, panelParams())
-
-        val historyPanel = panel()
-        historyPanel.addView(sectionTitle("Scan history"))
-        historyPanel.addView(text("Review previous local scans and their saved evidence reports.", 13f, 0xFFB8C2D8.toInt(), false))
-        historyPanel.addView(primaryActionButton("Search and filter scan history") { chooseHistoryFilters() })
-        historyPanel.addView(actionButton("Export latest evidence report") { exportLatestEvidenceReport() })
-        historyPanel.addView(actionButton("Verify local evidence chain") { verifyAuditChain() })
-        historyPanel.addView(actionButton("Clear local scan history") { clearHistory() })
-        content.addView(historyPanel, panelParams())
-
-        val privacyPanel = panel()
-        privacyPanel.addView(sectionTitle("Privacy and access boundary"))
-        privacyPanel.addView(text(
-            "SATARK reads raw bytes only to calculate SHA-256 and inspect bounded signatures. It does not extract document text, read messages or chat databases, OCR, preview, unpack or execute files. Android allows access only to files you share or folders you explicitly grant; private WhatsApp and Telegram storage remains inaccessible.",
-            13f, 0xFFB8C2D8.toInt(), false
-        ))
-        privacyPanel.addView(text(
-            "WorkManager is not continuous 24/7 protection. A no-match result is not proof that a file is safe.",
-            12f, 0xFFFFD28A.toInt(), true
-        ))
-        privacyPanel.addView(actionButton("Remove folder access and stop scheduled scans") { removeFolderAccess() })
-        content.addView(privacyPanel, panelParams())
-
-        val resultsPanel = panel()
-        resultsPanel.addView(sectionTitle("Latest scan results"))
-        results = text("No scans yet. Share a file to SATARK or choose files above. Results and evidence are stored locally.", 13f, 0xFFE4E9F6.toInt(), false)
-        resultsPanel.addView(results)
-        content.addView(resultsPanel, panelParams())
-
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { _, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            content.setPadding(dp(20), dp(24) + bars.top, dp(20), dp(32) + bars.bottom)
-            windowInsets
-        }
-        scroll.addView(content)
-        setContentView(scroll)
-        ViewCompat.requestApplyInsets(scroll)
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun panel(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(16), dp(18), dp(16))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0xFF121E32.toInt())
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), 0xFF263854.toInt())
-        }
-    }
-
-    private fun panelParams() = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { setMargins(0, dp(10), 0, dp(4)) }
-
-    private fun sectionTitle(value: String): TextView =
-        text(value, 17f, 0xFFF3F5FF.toInt(), true)
-
-    private fun text(value: String, size: Float, color: Int, bold: Boolean): TextView =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setLineSpacing(dp(2).toFloat(), 1.04f)
-            setPadding(0, dp(5), 0, dp(8))
-        }
-
-    private fun actionButton(label: String, action: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            isAllCaps = false
-            textSize = 13f
-            setTextColor(0xFFDCE6F8.toInt())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF253650.toInt())
-            setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, dp(5), 0, dp(5)) }
-        }
-
-    private fun primaryActionButton(label: String, action: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            isAllCaps = false
-            textSize = 14f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF081521.toInt())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF78E0C1.toInt())
-            setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, dp(7), 0, dp(7)) }
-        }
 
     private fun chooseFile() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -327,9 +180,9 @@ class MainActivity : Activity() {
     }
 
     private fun chooseDataset() {
-        val source = datasetSource.text.toString().trim()
+        val source = datasetSourceText.trim()
         if (source.isBlank()) {
-            status.text = "ENTER A DATASET SOURCE ID BEFORE IMPORTING"
+            statusText = "ENTER A DATASET SOURCE ID BEFORE IMPORTING"
             return
         }
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -341,7 +194,7 @@ class MainActivity : Activity() {
     }
 
     private fun importDatasets(uris: List<Uri>) {
-        val source = datasetSource.text.toString().trim()
+        val source = datasetSourceText.trim()
         val manifests = uris.filter { displayName(it).lowercase().endsWith("_manifest.json") }
         val sourceManifests = uris.filter {
             displayName(it).lowercase().startsWith("ember2024_download_") &&
@@ -349,26 +202,26 @@ class MainActivity : Activity() {
         }
         val csvUris = uris.filter { displayName(it).lowercase().endsWith(".csv") }
         if (csvUris.isEmpty()) {
-            status.text = "SELECT ONE OR MORE CSV PARTS"
+            statusText = "SELECT ONE OR MORE CSV PARTS"
             return
         }
         if (csvUris.size > 256) {
-            status.text = "IMPORT IN BATCHES OF UP TO 256 CSV PARTS"
-            results.text = "Too many CSV parts were selected. Split the snapshot into batches of at most 256 parts; keep the same source ID and manifest for each batch."
+            statusText = "IMPORT IN BATCHES OF UP TO 256 CSV PARTS"
+            resultsText = "Too many CSV parts were selected. Split the snapshot into batches of at most 256 parts; keep the same source ID and manifest for each batch."
             return
         }
         if (source.startsWith("EMBER2024", ignoreCase = true) &&
             (manifests.size != 1 || sourceManifests.size != 1)
         ) {
-            status.text = "EMBER2024 IMPORT REQUIRES BOTH PROVENANCE MANIFESTS"
-            results.text = "Select the converter *_manifest.json, its matching ember2024_download_*.json source manifest, and the CSV part files. SATARK verifies the source-manifest digest and every CSV checksum before importing."
+            statusText = "EMBER2024 IMPORT REQUIRES BOTH PROVENANCE MANIFESTS"
+            resultsText = "Select the converter *_manifest.json, its matching ember2024_download_*.json source manifest, and the CSV part files. SATARK verifies the source-manifest digest and every CSV checksum before importing."
             return
         }
         if (manifests.size > 1 || sourceManifests.size > 1) {
-            status.text = "SELECT ONLY ONE DATASET MANIFEST"
+            statusText = "SELECT ONLY ONE DATASET MANIFEST"
             return
         }
-        status.text = "VERIFYING OFFLINE DATASET MANIFEST…"
+        statusText = "VERIFYING OFFLINE DATASET MANIFEST…"
         executor.execute {
             var manifestParts: Map<String, String> = emptyMap()
             var manifestError: String? = null
@@ -501,7 +354,7 @@ class MainActivity : Activity() {
                         summaries.add(name + " · rejected (" + error.javaClass.simpleName + ")")
                     }
                     mainHandler.post {
-                        status.text = "IMPORTING PART " + (index + 1) + " / " + csvUris.size
+                        statusText = "IMPORTING PART " + (index + 1) + " / " + csvUris.size
                     }
                 }
             }
@@ -512,20 +365,32 @@ class MainActivity : Activity() {
                 JSONObject()
             }
             mainHandler.post {
-                results.text = "Historical CSV import complete\nInserted: " + inserted +
+                resultsText = "Historical CSV import complete\nInserted: " + inserted +
                     " · Duplicates: " + skipped + " · Invalid rows: " + rejected +
                     " · Failed files: " + failures + "\nChecksum-verified parts: " + checksumVerified +
                     "\n\nCurrent local dataset: " + stats.optInt("total") + " hashes (" +
                     stats.optInt("malicious") + " malicious · " + stats.optInt("benign") +
                     " benign)\n\n" + summaries.joinToString("\n")
-                datasetStatus.text = "HISTORICAL DATASET · " + stats.optInt("total") +
+                datasetStatusText = "HISTORICAL DATASET · " + stats.optInt("total") +
                     " HASHES · " + stats.optInt("malicious") + " MALICIOUS · " +
                     stats.optInt("benign") + " BENIGN"
-                status.text = "OFFLINE DATASET IMPORT FINISHED"
+                statusText = "OFFLINE DATASET IMPORT FINISHED"
             }
         }
     }
 
+    // Small native text helpers remain for the platform AlertDialog used by history filters.
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun text(value: String, size: Float, color: Int, bold: Boolean): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setLineSpacing(dp(2).toFloat(), 1.04f)
+            setPadding(0, dp(5), 0, dp(8))
+        }
     private fun chooseHistoryFilters() {
         val choices = listOf(
             "All verdicts", "Known threat", "Signature match", "Suspicious",
@@ -593,17 +458,15 @@ class MainActivity : Activity() {
                 mainHandler.post {
                     val filter = listOf(search.takeIf { it.isNotBlank() }, verdict.takeIf { it.isNotBlank() })
                         .filterNotNull().joinToString(" · ")
-                    results.text = when {
+                    resultsText = when {
                         lines.isNotEmpty() -> lines.joinToString("\n\n──────────────\n\n") +
                             "\n\nShowing the newest " + lines.size + " matching record(s), up to 100."
                         filter.isNotBlank() -> "No local scan history matches: " + filter
                         else -> "No local scan history yet."
                     }
-                    status.text = "LOCAL HISTORY · " + lines.size + " MATCHING RECORD(S)" +
-                        if (filter.isBlank()) " · EVIDENCE REPORTS SAVED" else " · FILTER: " + filter
                 }
             } catch (error: Exception) {
-                mainHandler.post { status.text = "HISTORY UNAVAILABLE · " + error.javaClass.simpleName }
+                mainHandler.post { resultsText = "HISTORY UNAVAILABLE · " + error.javaClass.simpleName }
             }
         }
     }
@@ -616,7 +479,7 @@ class MainActivity : Activity() {
                         .callAttr("scan_history", filesDir.absolutePath).toString()
                 )
                 if (history.length() == 0) {
-                    mainHandler.post { status.text = "NO EVIDENCE REPORT TO EXPORT YET" }
+                    mainHandler.post { statusText = "NO EVIDENCE REPORT TO EXPORT YET" }
                     return@execute
                 }
                 val latest = history.getJSONObject(0)
@@ -637,7 +500,7 @@ class MainActivity : Activity() {
                     startActivityForResult(picker, REQUEST_EXPORT)
                 }
             } catch (error: Exception) {
-                mainHandler.post { status.text = "REPORT EXPORT UNAVAILABLE · " + error.javaClass.simpleName }
+                mainHandler.post { statusText = "REPORT EXPORT UNAVAILABLE · " + error.javaClass.simpleName }
             }
         }
     }
@@ -657,7 +520,7 @@ class MainActivity : Activity() {
                 val head = payload.optString("head_sha256")
                 val reason = payload.optString("reason")
                 mainHandler.post {
-                    results.text = if (valid) {
+                    resultsText = if (valid) {
                         "LOCAL AUDIT CHAIN VERIFIED\nEntries: " + entries +
                             " · Evidence reports verified: " + reports +
                             " · Legacy records not linked: " + unlinked +
@@ -668,14 +531,14 @@ class MainActivity : Activity() {
                             payload.optInt("failed_sequence") + "\nReason: " + reason +
                             "\n\nPreserve this database and investigate before clearing history."
                     }
-                    status.text = when {
+                    statusText = when {
                         !valid -> "WARNING · LOCAL EVIDENCE CHAIN INTEGRITY FAILURE"
                         !complete -> "AUDIT CHAIN VALID · " + unlinked + " LEGACY RECORD(S) UNLINKED"
                         else -> "LOCAL EVIDENCE CHAIN INTACT · " + entries + " RECORD(S)"
                     }
                 }
             } catch (error: Exception) {
-                mainHandler.post { status.text = "AUDIT VERIFICATION UNAVAILABLE · " + error.javaClass.simpleName }
+                mainHandler.post { statusText = "AUDIT VERIFICATION UNAVAILABLE · " + error.javaClass.simpleName }
             }
         }
     }
@@ -779,15 +642,15 @@ class MainActivity : Activity() {
                                 .callAttr("scan_stats", filesDir.absolutePath).toString()
                         )
                         mainHandler.post {
-                            datasetStatus.text = "BUNDLED EMBER2024 RESTORED · " +
+                            datasetStatusText = "BUNDLED EMBER2024 RESTORED · " +
                                 stats.optInt("total") + " HASHES · " +
                                 stats.optInt("malicious") + " MALICIOUS · " +
                                 stats.optInt("benign") + " BENIGN"
-                            status.text = "HISTORICAL OFFLINE STARTER SNAPSHOT RESTORED"
+                            statusText = "HISTORICAL OFFLINE STARTER SNAPSHOT RESTORED"
                         }
                     } catch (error: Exception) {
                         mainHandler.post {
-                            status.text = "SNAPSHOT RESTORE FAILED · " + error.javaClass.simpleName
+                            statusText = "SNAPSHOT RESTORE FAILED · " + error.javaClass.simpleName
                         }
                     }
                 }
@@ -811,15 +674,15 @@ class MainActivity : Activity() {
                     val coverage = stats.optJSONObject("by_file_type")?.keys()?.asSequence()
                         ?.joinToString(", ") { type -> type + ":" + stats.optJSONObject("by_file_type")?.optInt(type) }
                         ?.ifBlank { "none" } ?: "none"
-                    datasetStatus.text = prefix + " · " + total +
+                    datasetStatusText = prefix + " · " + total +
                         " HASHES · " + stats.optInt("malicious") + " MALICIOUS · " +
                         stats.optInt("benign") + " BENIGN · TYPES " + coverage
                     if (starterSnapshotError != null) {
-                        status.text = "STARTER SNAPSHOT INSTALL FAILED · " + starterSnapshotError
+                        statusText = "STARTER SNAPSHOT INSTALL FAILED · " + starterSnapshotError
                     }
                 }
             } catch (_: Exception) {
-                mainHandler.post { datasetStatus.text = "HISTORICAL DATASET STATUS UNAVAILABLE" }
+                mainHandler.post { datasetStatusText = "HISTORICAL DATASET STATUS UNAVAILABLE" }
             }
         }
     }
@@ -840,15 +703,15 @@ class MainActivity : Activity() {
                     "\n\nFile-type coverage:\n" + coverage +
                     "\n\nThe database is frozen between explicit imports. A no-match result is not proof that a file is safe."
                 mainHandler.post {
-                    results.text = message
-                    status.text = if (total == 0) {
+                    resultsText = message
+                    statusText = if (total == 0) {
                         "NO HISTORICAL HASH SNAPSHOT IMPORTED"
                     } else {
                         "LOCAL HISTORICAL INTELLIGENCE READY"
                     }
                 }
             } catch (error: Exception) {
-                mainHandler.post { status.text = "DATASET STATUS UNAVAILABLE · " + error.javaClass.simpleName }
+                mainHandler.post { statusText = "DATASET STATUS UNAVAILABLE · " + error.javaClass.simpleName }
             }
         }
     }
@@ -869,12 +732,12 @@ class MainActivity : Activity() {
                     .callAttr("clear_intelligence", filesDir.absolutePath)
                 prefs.edit().remove("bundled_snapshot_id").apply()
                 mainHandler.post {
-                    datasetStatus.text = "NO HISTORICAL SNAPSHOT INSTALLED · 0 HASHES · IMPORT A SNAPSHOT TO ENABLE HASH MATCHING"
-                    status.text = "LOCAL THREAT DATASET CLEARED"
-                    results.text = "Imported hash indicators were removed. The scanner now has no historical hash coverage until a new snapshot is imported."
+                    datasetStatusText = "NO HISTORICAL SNAPSHOT INSTALLED · 0 HASHES · IMPORT A SNAPSHOT TO ENABLE HASH MATCHING"
+                    statusText = "LOCAL THREAT DATASET CLEARED"
+                    resultsText = "Imported hash indicators were removed. The scanner now has no historical hash coverage until a new snapshot is imported."
                 }
             } catch (error: Exception) {
-                mainHandler.post { status.text = "COULD NOT CLEAR DATASET · " + error.javaClass.simpleName }
+                mainHandler.post { statusText = "COULD NOT CLEAR DATASET · " + error.javaClass.simpleName }
             }
         }
     }
@@ -882,7 +745,7 @@ class MainActivity : Activity() {
     private fun removeFolderAccess() {
         val raw = prefs.getString(KEY_TREE_URI, null)
         if (raw.isNullOrBlank()) {
-            status.text = "NO SAVED FOLDER PERMISSION"
+            statusText = "NO SAVED FOLDER PERMISSION"
             return
         }
         val uri = Uri.parse(raw)
@@ -897,7 +760,7 @@ class MainActivity : Activity() {
         WorkManager.getInstance(this).cancelAllWorkByTag(FOLDER_SCAN_TAG)
         WorkManager.getInstance(this).cancelUniqueWork(IMMEDIATE_FOLDER_SCAN_NAME)
         prefs.edit().remove(KEY_TREE_URI).remove(KEY_TREE_FLAGS).apply()
-        status.text = "FOLDER PERMISSION RELEASED · SCHEDULED SCANS CANCELLED"
+        statusText = "FOLDER PERMISSION RELEASED · SCHEDULED SCANS CANCELLED"
     }
 
     private fun clearHistory() {
@@ -906,11 +769,11 @@ class MainActivity : Activity() {
                 bridge()
                     .callAttr("clear_scan_history", filesDir.absolutePath)
                 mainHandler.post {
-                    results.text = "Local scan history cleared. The historical threat-intelligence database was not changed."
-                    status.text = "LOCAL HISTORY CLEARED"
+                    resultsText = "Local scan history cleared. The historical threat-intelligence database was not changed."
+                    statusText = "LOCAL HISTORY CLEARED"
                 }
             } catch (error: Exception) {
-                mainHandler.post { status.text = "COULD NOT CLEAR HISTORY · " + error.javaClass.simpleName }
+                mainHandler.post { statusText = "COULD NOT CLEAR HISTORY · " + error.javaClass.simpleName }
             }
         }
     }
@@ -967,9 +830,9 @@ class MainActivity : Activity() {
                             output.write(payload.toByteArray(Charsets.UTF_8))
                         } ?: throw IllegalStateException("Android could not open the selected export destination")
                         pendingExportJson = null
-                        mainHandler.post { status.text = "METADATA-ONLY EVIDENCE REPORT EXPORTED" }
+                        mainHandler.post { statusText = "METADATA-ONLY EVIDENCE REPORT EXPORTED" }
                     } catch (error: Exception) {
-                        mainHandler.post { status.text = "REPORT EXPORT FAILED · " + error.javaClass.simpleName }
+                        mainHandler.post { statusText = "REPORT EXPORT FAILED · " + error.javaClass.simpleName }
                     }
                 }
             }
@@ -979,10 +842,10 @@ class MainActivity : Activity() {
                 try {
                     contentResolver.takePersistableUriPermission(tree, grantFlags)
                     prefs.edit().putString(KEY_TREE_URI, tree.toString()).putInt(KEY_TREE_FLAGS, grantFlags).apply()
-                    status.text = "FOLDER ACCESS GRANTED · USER-SELECTED LOCATION ONLY"
+                    statusText = "FOLDER ACCESS GRANTED · USER-SELECTED LOCATION ONLY"
                     enqueueFolderScan()
                 } catch (_: SecurityException) {
-                    status.text = "Folder access could not be persisted. Please choose the folder again."
+                    statusText = "Folder access could not be persisted. Please choose the folder again."
                 }
             }
         }
@@ -990,16 +853,16 @@ class MainActivity : Activity() {
 
     private fun scanUris(uris: List<Uri>) {
         if (!scanInProgress.compareAndSet(false, true)) {
-            status.text = "A FILE SCAN IS ALREADY RUNNING · WAIT OR CANCEL THE CURRENT BATCH"
+            statusText = "A FILE SCAN IS ALREADY RUNNING · WAIT OR CANCEL THE CURRENT BATCH"
             return
         }
         cancelScanRequested.set(false)
         val uniqueUris = uris.distinct()
         val acceptedUris = uniqueUris.take(MAX_SHARED_FILES)
         val notStarted = (uniqueUris.size - acceptedUris.size).coerceAtLeast(0)
-        status.text = "SCANNING " + acceptedUris.size + " OF " + uniqueUris.size + " FILE(S) LOCALLY…"
-        cancelBatchButton.isEnabled = true
-        cancelBatchButton.visibility = android.view.View.VISIBLE
+        statusText = "SCANNING " + acceptedUris.size + " OF " + uniqueUris.size + " FILE(S) LOCALLY…"
+        cancelButtonEnabled = true
+        cancelButtonVisible = true
         executor.execute {
             val output = mutableListOf<String>()
             var scannedCount = 0
@@ -1014,7 +877,7 @@ class MainActivity : Activity() {
                     val name = displayName(uri)
                     mainHandler.post {
                         if (!cancelScanRequested.get()) {
-                            status.text = "SCANNING FILE " + (index + 1) + " / " + acceptedUris.size + " · " + name
+                            statusText = "SCANNING FILE " + (index + 1) + " / " + acceptedUris.size + " · " + name
                         }
                     }
                     val temp = copyUriToTemp(uri)
@@ -1071,12 +934,12 @@ class MainActivity : Activity() {
                 .putInt("last_scan_cancelled", cancelledCount)
                 .apply()
             mainHandler.post {
-                results.text = output.joinToString("\n\n──────────────\n\n")
-                status.text = (if (cancelledCount > 0) "SCAN CANCELLED AFTER CURRENT FILE · " else "SCAN FINISHED · ") +
+                resultsText = output.joinToString("\n\n──────────────\n\n")
+                statusText = (if (cancelledCount > 0) "SCAN CANCELLED AFTER CURRENT FILE · " else "SCAN FINISHED · ") +
                     scannedCount + " SCANNED · " + failedCount + " FAILED · " +
                     (notStarted + cancelledCount) + " NOT STARTED · LOCAL ONLY"
                 scanInProgress.set(false)
-                cancelBatchButton.visibility = android.view.View.GONE
+                cancelButtonVisible = false
             }
         }
     }
@@ -1084,8 +947,8 @@ class MainActivity : Activity() {
     private fun requestScanCancellation() {
         if (!scanInProgress.get()) return
         cancelScanRequested.set(true)
-        cancelBatchButton.isEnabled = false
-        status.text = "CANCELLATION REQUESTED · FINISHING THE CURRENT FILE SAFELY…"
+        cancelButtonEnabled = false
+        statusText = "CANCELLATION REQUESTED · FINISHING THE CURRENT FILE SAFELY…"
     }
 
     private fun sha256Hex(data: ByteArray): String =
@@ -1155,7 +1018,7 @@ class MainActivity : Activity() {
     private fun scheduleFolderScan(interval: Long, unit: TimeUnit, uniqueName: String, statusMessage: String) {
         val uri = prefs.getString(KEY_TREE_URI, null)
         if (uri.isNullOrBlank()) {
-            status.text = "CHOOSE A FOLDER FIRST · NO STORAGE IS SCANNED WITHOUT PERMISSION"
+            statusText = "CHOOSE A FOLDER FIRST · NO STORAGE IS SCANNED WITHOUT PERMISSION"
             return
         }
         val otherName = if (uniqueName == FolderScanWorker.UNIQUE_FREQUENT_NAME) {
@@ -1177,7 +1040,7 @@ class MainActivity : Activity() {
             ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
-        status.text = statusMessage
+        statusText = statusMessage
     }
 
     private fun stopBackgroundScans() {
@@ -1185,7 +1048,7 @@ class MainActivity : Activity() {
         WorkManager.getInstance(this).cancelUniqueWork(FolderScanWorker.UNIQUE_FREQUENT_NAME)
         WorkManager.getInstance(this).cancelUniqueWork(IMMEDIATE_FOLDER_SCAN_NAME)
         WorkManager.getInstance(this).cancelAllWorkByTag(FOLDER_SCAN_TAG)
-        status.text = if (prefs.getString(KEY_TREE_URI, null).isNullOrBlank()) {
+        statusText = if (prefs.getString(KEY_TREE_URI, null).isNullOrBlank()) {
             "BACKGROUND SCANS STOPPED · NO SAVED FOLDER PERMISSION"
         } else {
             "BACKGROUND SCANS STOPPED · FOLDER ACCESS RETAINED"
@@ -1195,7 +1058,7 @@ class MainActivity : Activity() {
     private fun enqueueFolderScan() {
         val uri = prefs.getString(KEY_TREE_URI, null)
         if (uri.isNullOrBlank()) {
-            status.text = "NO FOLDER GRANTED · CHOOSE A FOLDER FIRST"
+            statusText = "NO FOLDER GRANTED · CHOOSE A FOLDER FIRST"
             return
         }
         val request = OneTimeWorkRequestBuilder<FolderScanWorker>()
@@ -1207,7 +1070,7 @@ class MainActivity : Activity() {
             androidx.work.ExistingWorkPolicy.REPLACE,
             request
         )
-        status.text = "FOLDER SCAN QUEUED · ANDROID BACKGROUND SCHEDULER"
+        statusText = "FOLDER SCAN QUEUED · ANDROID BACKGROUND SCHEDULER"
     }
 
     override fun onDestroy() {
