@@ -231,14 +231,16 @@ def valid_email_address(value: str) -> bool:
 
 
 def default_state_dir() -> Path:
-    """Per-user, owner-only directory for local state (never a shared, world-writable /tmp path)."""
-    base = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "satark"
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    """Owner-only directory for local state. Never a shared, world-writable path with a predictable name."""
     try:
+        base = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "satark"
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
         base.chmod(0o700)
-    except OSError:
-        pass
-    return base
+        return base
+    except (OSError, RuntimeError):
+        # No usable home (read-only container, unset HOME): use a private, unpredictable temp directory.
+        import tempfile
+        return Path(tempfile.mkdtemp(prefix="satark-"))
 
 
 def database_url() -> str:
