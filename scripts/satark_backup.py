@@ -186,6 +186,60 @@ def _copy_response_ledger(source_path: Path, destination: Path) -> bool:
     return True
 
 
+def _validate_evidence_inventory(database_url: str, evidence_dir: Path) -> int:
+    """Verify every database-referenced filesystem object before archiving.
+
+    S3 keys are deliberately rejected until the backup format can export and
+    restore the remote objects. Creating a database-only backup for S3 evidence
+    would be a silent data-loss hazard.
+    """
+    raw_root = evidence_dir.expanduser()
+    if raw_root.is_symlink():
+        raise ValueError("Evidence directory must not be a symbolic link.")
+    root = raw_root.resolve()
+    engine = create_engine(database_url, pool_pre_ping=True)
+    try:
+        with engine.connect() as connection:
+            if "satark_evidence" not in inspect(connection).get_table_names():
+                return 0
+            columns = {column["name"] for column in inspect(connection).get_columns("satark_evidence")}
+            if "object_key" not in columns:
+                raise ValueError("Evidence table is missing its object_key column.")
+            has_digest = "source_sha256" in columns
+            selected = "object_key, source_sha256" if has_digest else "object_key"
+            rows = connection.execute(text(f"SELECT {selected} FROM satark_evidence")).all()
+        verified = 0
+        for row in rows:
+            object_key = row[0]
+            if isinstance(object_key, str) and object_key.startswith("s3://"):
+                raise RuntimeError(
+                    "S3-backed evidence is not yet exportable by this backup utility; "
+                    "refusing to create an incomplete backup."
+                )
+            if not isinstance(object_key, str) or not object_key:
+                raise ValueError("An evidence row has an invalid object key.")
+            candidate = Path(object_key).expanduser()
+            if not candidate.is_absolute() or candidate.is_symlink():
+                raise ValueError("An evidence object key is not a safe absolute filesystem path.")
+            try:
+                resolved = candidate.resolve(strict=True)
+                resolved.relative_to(root)
+            except (OSError, ValueError) as exc:
+                raise ValueError("A referenced evidence object is missing or outside the configured evidence root.") from exc
+            if not resolved.is_file():
+                raise ValueError("A referenced evidence object is not a regular file.")
+            if has_digest:
+                expected = row[1]
+                if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                    raise ValueError("A referenced evidence object has an invalid SHA-256 digest.")
+                if not hmac.compare_digest(sha256_file(resolved), expected):
+                    raise ValueError("A referenced evidence object failed SHA-256 verification.")
+            verified += 1
+        return verified
+    finally:
+        engine.dispose()
+
+
 def create_backup(output: Path, database_url: str, evidence_dir: Path, response_ledger_path: Path | None = None) -> dict[str, Any]:
     output = output.expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -200,6 +254,9 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
         database_kind = _copy_database(database_url, database_file)
         database_name = "database.sqlite" if database_kind == "sqlite" else "database.dump"
         database_file.rename(work / database_name)
+        # The operator runbook requires writers to be quiesced during backup.
+        # Validate the complete database-to-object mapping before archiving.
+        evidence_objects_verified = _validate_evidence_inventory(database_url, evidence_dir)
         evidence_file = work / "evidence.tar.gz"
         _archive_evidence(evidence_dir, evidence_file)
         ledger_source = response_ledger_path or (Path(os.environ["FIRSTLIGHT_RESPONSE_DB"]) if os.getenv("FIRSTLIGHT_RESPONSE_DB") else None)
@@ -216,6 +273,8 @@ def create_backup(output: Path, database_url: str, evidence_dir: Path, response_
             "created_at": datetime.now(timezone.utc).isoformat(),
             "database_engine": database_kind,
             "evidence_root": str(evidence_root),
+            "evidence_backend": "filesystem",
+            "evidence_objects_verified": evidence_objects_verified,
             "files": files,
             "restore_note": "Restore only into an empty target database and evidence directory.",
         }
