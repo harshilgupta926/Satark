@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Train SATARK's lexical URL-host risk model.
 
-Data (downloaded at train time, never committed):
-  phishing: mitchellkrogza/Phishing.Database  phishing-links-ACTIVE.txt  (MIT)
-  benign:   zer0h/top-1000000-domains          popularity-ranked domains
+Data: two reviewed host-list inputs supplied by the caller. The recommended
+retraining path prepares UCI PhiUSIIL (CC BY 4.0) with ml/datasets/prepare_uci.py.
+Source names are recorded from CLI arguments; the trainer never assumes every
+benign list is popularity-ranked.
 Model: binary character n-grams + structural tokens of the URL *host only* -> L2 logistic regression.
 Exported as plain JSON (token -> weight) so the browser and Python score identically.
 Split by registered domain so no domain appears in both train and test.
@@ -105,6 +106,9 @@ def main():
     ap.add_argument("--benign", required=True)
     ap.add_argument("--out", default="ml/models/url-host-v1.json")
     ap.add_argument("--per-class", type=int, default=120000)
+    ap.add_argument("--phish-source", default="user-provided phishing host list; see provenance manifest")
+    ap.add_argument("--benign-source", default="user-provided benign host list; see provenance manifest")
+    ap.add_argument("--benign-ranked", action="store_true", help="Set only when benign input is popularity-ranked")
     a = ap.parse_args()
     rng = random.Random(SEED)
 
@@ -160,13 +164,21 @@ def main():
     metrics = {"test_roc_auc": auc, "at_high_threshold": rate(test_s, test_y, thr_high), "at_elevated_threshold": rate(test_s, test_y, thr_elev)}
 
     # False positives on very popular sites (the thing users feel): top-10k benign never used as a negative in training?
-    top = benign_ranked[:10000]
-    top_docs = [doc(h) for h in top]
-    top_s = clf.decision_function(cv.transform(top_docs))
-    in_train_domains = {g for g, p in zip(groups, part) if p == 0}
-    held = [s for h, s in zip(top, top_s) if registered_domain(h) not in in_train_domains]
-    metrics["top10k_popular_domains_flagged_high"] = {"evaluated": len(held), "flagged": int(sum(s >= thr_high for s in held)),
-                                                     "note": "only domains whose registered domain was not in training"}
+    if a.benign_ranked:
+        top = benign_ranked[:10000]
+        top_docs = [doc(h) for h in top]
+        top_s = clf.decision_function(cv.transform(top_docs))
+        in_train_domains = {g for g, p in zip(groups, part) if p == 0}
+        held = [s for h, s in zip(top, top_s) if registered_domain(h) not in in_train_domains]
+        metrics["top10k_popular_domains_flagged_high"] = {
+            "evaluated": len(held), "flagged": int(sum(s >= thr_high for s in held)),
+            "note": "only domains whose registered domain was not in training",
+        }
+    else:
+        metrics["top10k_popular_domains_flagged_high"] = {
+            "evaluated": 0, "flagged": 0,
+            "note": "not evaluated: benign input was not declared popularity-ranked",
+        }
 
     weights = {}
     coef = clf.coef_[0]
@@ -177,8 +189,9 @@ def main():
         "name": "satark-url-host-v1", "kind": "binary-token-logistic-regression", "ngram": list(NGRAM),
         "bias": round(float(clf.intercept_[0]), 6), "thresholds": {"elevated": round(thr_elev, 6), "high": round(thr_high, 6)},
         "weights": weights,
-        "training": {"phishing_source": "mitchellkrogza/Phishing.Database phishing-links-ACTIVE.txt",
-                     "benign_source": "zer0h/top-1000000-domains", "per_class": a.per_class, "seed": SEED,
+        "training": {"phishing_source": a.phish_source,
+                     "benign_source": a.benign_source, "benign_popularity_ranked": bool(a.benign_ranked),
+                     "per_class_requested": a.per_class, "actual_phishing_hosts": len(P), "actual_benign_hosts": len(B), "seed": SEED,
                      "split": "by registered domain 80/10/10 (train/threshold/test)",
                      "phish_file_sha256": hashlib.sha256(open(a.phish, "rb").read()).hexdigest(),
                      "benign_file_sha256": hashlib.sha256(open(a.benign, "rb").read()).hexdigest()},

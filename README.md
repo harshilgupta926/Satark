@@ -32,7 +32,7 @@ firstlight_investigation_worker.py       Durable investigation jobs
 firstlight_wazuh_worker.py, firstlight_wazuh.py   Wazuh Indexer poller
 evidence_store.py                        Filesystem or S3-compatible evidence objects
 file_guard/     Python file inspection engine (also bundled into the Android app)
-android/        Android app (Kotlin + Chaquopy) for offline file scanning
+android/        Android app (Jetpack Compose + Kotlin + Chaquopy) for offline file scanning
 ml/             Training scripts and model JSON; web/src/lib/models holds the same files
 integrations/   Wazuh manager/agent response helpers
 migrations/     Alembic schema
@@ -134,7 +134,7 @@ Additional check: 6,000 Enron-Spam messages that were not used in training score
 ## Known limitations
 
 - The models are weak signals trained on public corpora, mostly English. The image model is experimental and misses more than half of the AI images in its test set.
-- File Guard is static inspection: no sandbox execution and no cloud reputation lookups.
+- File Guard is static inspection: no sandbox execution and no cloud reputation lookups. On Android, periodic rescans use WorkManager (15-minute minimum, not an exact timer), so there is no second-by-second, always-on monitoring.
 - Browser-only data is lost if site data is cleared; use the backup export.
 - Reputation feeds (VirusTotal and similar) are deliberately not included.
 

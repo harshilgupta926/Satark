@@ -1,6 +1,6 @@
 # SATARK File Guard — Android app
 
-SATARK is an Android-first, Python-based, offline-first file security application. Kotlin is limited to Android platform integration; the inspection and local intelligence engine is Python via Chaquopy.
+SATARK is an Android-first, Python-based, offline-first file security application. Jetpack Compose owns the native interface, Kotlin handles Android platform integration and lifecycle-bound actions, and the inspection and local intelligence engine runs in Python via Chaquopy.
 
 ## Product guarantees
 
@@ -9,6 +9,10 @@ SATARK is an Android-first, Python-based, offline-first file security applicatio
 - The app does not extract document text, read chats, OCR images, render previews, unpack archives, execute, modify, upload or delete files.
 - Share files from WhatsApp, Telegram, browsers and file managers to SATARK, or select files/folders using Android's system pickers.
 - Only user-shared files and explicitly granted folder trees are accessible. Private WhatsApp/Telegram databases and other apps' private directories are inaccessible by design.
+
+## Native UI architecture
+
+The app uses a single-activity Jetpack Compose interface with a small SATARK design system: charcoal surfaces, restrained mint/violet/amber accents, high-contrast typography, accessible action targets and explicit status/result states. Compose is presentation only; file access, SAF grants, WorkManager scheduling, evidence storage and Python scanning remain in the existing platform/engine layers. No scan or storage capability is simulated by the UI.
 
 ## Build
 
