@@ -722,6 +722,11 @@ def restore_backup(
             raise ValueError("Backup contains a FIRSTLIGHT response ledger; provide --response-ledger or set FIRSTLIGHT_RESPONSE_DB.")
         if response_target.expanduser().is_symlink() or response_target.expanduser().exists():
             raise FileExistsError("Target FIRSTLIGHT response ledger must not already exist.")
+        resolved_response_target = response_target.expanduser().resolve()
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = Path(str(resolved_response_target) + suffix)
+            if sidecar.exists() or sidecar.is_symlink():
+                raise FileExistsError(f"Target FIRSTLIGHT response ledger sidecar must be absent: {sidecar}")
     target_url = make_url(target_database_url)
     if manifest["database_engine"] == "sqlite":
         target_db = _sqlite_target_path(target_url)
@@ -820,6 +825,10 @@ def _sqlite_target_path(url) -> Path:
     raw_path = Path(url.database).expanduser()
     if raw_path.is_symlink():
         raise ValueError("Target SQLite database must not be a symbolic link.")
+    for suffix in ("-wal", "-shm", "-journal"):
+        sidecar = Path(str(raw_path) + suffix)
+        if sidecar.exists() or sidecar.is_symlink():
+            raise ValueError(f"Target SQLite database sidecar must be absent: {sidecar}")
     return raw_path.resolve()
 
 
