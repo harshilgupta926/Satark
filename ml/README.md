@@ -6,15 +6,16 @@ triage signals, never calibrated probabilities or safety verdicts.
 
 | Model | Name | Training examples | Test ROC-AUC | Recall (high) | False-positive rate (high) |
 |---|---|---:|---:|---:|---:|
-| URL hostname | `satark-url-host-v3` | 160,000 | 0.9231 | 0.7001 | 0.0089 |
+| URL hostname | `satark-url-host-v4` | 123,626 | 0.9261 | 0.6296 | 0.0094 |
 | Short message | `satark-message-v2` | 5,145 | 0.9776 | 0.9359 | 0.0046 |
 | E-mail | `satark-email-v2` | 6,160 | 0.9715 | 0.8275 | 0.0206 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |
 
 Held-out metrics come from each active model file's `metrics` block. Data sources and terms are in `NOTICE.md`.
 The former `satark-url-host-v1/v2`, `satark-message-v1` and `satark-image-v1` artifacts were withdrawn, and the superseded `satark-email-v1` and `satark-pdf-v1` artifacts and the v1 PDF trainer were deleted. The
-active URL v3 and message v2 weights were retrained from UCI-only CC BY 4.0 sources: PhiUSIIL hosts (80,000 per
-class, registered-domain-disjoint split) and the privacy-minimized SMS Spam Collection (exact duplicates removed).
+active URL v4 weights use PhiUSIIL phishing hosts (CC BY 4.0) against PhiUSIIL and Majestic Million (CC BY 3.0)
+legitimate hosts, balanced within each host label count (61,813 per class, registered-domain-disjoint split). The
+message v2 weights use the privacy-minimized SMS Spam Collection (exact duplicates removed).
 The old Tranco composite and short-email mirror are not used. Image review still uses local metadata, ELA and QR
 signals but emits no learned authenticity score. The candidate workflow uploads review branches; promotion remains
 a separate, tested code change. A future image model still requires approved redistributable data, at least five

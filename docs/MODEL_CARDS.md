@@ -7,17 +7,29 @@ scoring is deliberately withheld because the former image dataset's licence and 
 The browser and Python inference implementations use the same JSON artifacts and are checked for parity. Candidate
 training is separate from production inference; no workflow promotes a candidate automatically.
 
-## satark-url-host-v3 — hostname advisory
+## satark-url-host-v4 — hostname advisory
 
 - **Task:** score the hostname only; URL path, query string and page content are not inspected by this model.
-- **Training data:** UCI PhiUSIIL Phishing URL (Website), dataset ID 967, CC BY 4.0. Raw URLs are reduced locally to
-  hostnames; ambiguous hosts are removed and 80,000 phishing plus 80,000 legitimate hosts are sampled.
-- **Split:** 80/10/10 by registered domain, so a registered domain cannot cross train/validation/test partitions.
-- **Test metrics:** ROC-AUC 0.9231; high-threshold recall 0.7001; high-threshold FPR 0.0089; elevated-threshold
-  recall 0.7711 and FPR 0.0473.
-- **Thresholds:** elevated 0.543105; high 1.877457.
-- **Limitations:** hostname text only; no path/query, page content, reputation feed or popularity-list benchmark.
-  It is an uncalibrated logit score and must be combined with deterministic URL parsing and other evidence.
+- **Why v4:** v3 learned that "has a subdomain" means phishing: only 4.3% of its legitimate training hosts had a
+  subdomain, against 55.5% of phishing hosts. It flagged 5.7% of the 1,000 most popular sites at the high threshold,
+  including `docs.google.com`, `play.google.com` and `support.microsoft.com`.
+- **Training data:** phishing hosts from UCI PhiUSIIL (dataset ID 967, CC BY 4.0); legitimate hosts from PhiUSIIL and
+  the Majestic Million (CC BY 3.0). Hosts labelled both ways (358) are dropped. Classes are balanced within each host
+  label count, so host depth alone carries no signal: 61,813 hosts per class.
+- **Split:** 80/10/10 by registered domain. Half of Majestic's registered domains are kept out of training entirely
+  and used only to measure false alarms on popular sites.
+- **Test metrics:** ROC-AUC 0.9261; high-threshold recall 0.6296 and FPR 0.0094; elevated-threshold recall 0.7203 and
+  FPR 0.0487.
+- **Against v3 on the same test split** (domain-disjoint for v4; v3 may have trained on some of it): ROC-AUC 0.9173 vs
+  0.9261; high-threshold recall 0.6625 vs 0.6296; high-threshold FPR 0.0383 vs 0.0094.
+- **False alarms on held-out popular domains, high threshold (v3 → v4):** ranks 1–1,000: 6.0% → 3.9%;
+  1,001–10,000: 2.4% → 1.1%; 10,001–100,000: 5.0% → 1.1%; 100,001–1,000,000: 6.3% → 1.4%.
+  Popular is not the same as safe, so these are estimates (`ml/evaluate_url_false_alarms.py`).
+- **Thresholds:** elevated 1.156913; high 2.288635.
+- **Limitations:** hostname text only; no path/query, page content or reputation feed. With depth no longer a cue the
+  model leans more on hyphens: on the synthetic stress set it flags 47.5% of `shop.<word>-<word>.<tld>` hosts at the
+  high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
+  including the brand-impersonation check, and other evidence.
 
 ## satark-message-v2 — short-message advisory
 
@@ -98,4 +110,4 @@ model-card approval and browser/Python parity.
 `evaluation/synthetic/` holds maintainer-written, deterministic URL-host and SMS-style strings (see `generate.py`; results in `results.json`, reproduced by `python -m evaluation.synthetic.run`). They are templates, not real traffic, are never used for training, thresholds or any metric above, and must not be quoted as field accuracy. They are useful for naming behaviour. Current observations on the shipped models:
 
 - `satark-message-v2` flagged every synthetic parcel-fee, KYC and prize scam text at the elevated band or above (high band for 30%-100% of the categories) and flagged none of the ordinary chat texts.
-- `satark-url-host-v3` flagged all synthetic typosquat, subdomain-chain and hyphen-stuffing hosts, **and also 75% of benign-style `docs.<word>.<tld>` and 53% of `shop.<word>-<word>.<tld>` hosts** at the elevated band or above (53% and 20% at the high band), while flagging none of the plain `www.<word>.<tld>` hosts. The model appears to score common subdomain prefixes as risky because of its training mix. Treat a URL-model flag on a prefixed hostname as weak evidence and rely on the other URL checks; a better-balanced benign corpus is needed before this can be fixed, and it should be added through the promotion gate (`docs/MODEL_PROMOTION.md`).
+- `satark-url-host-v4` flags all synthetic typosquat and hyphen-stuffing hosts and 75% of subdomain-chain hosts at the high band. On benign-style hosts it flags 27.5% of `docs.<word>.<tld>` (v3: 52.5%), 47.5% of `shop.<word>-<word>.<tld>` (v3: 20%) and 2.5% of `www.<word>.<tld>` (v3: 0%) at the high band. Balancing host depth removed the subdomain shortcut but shifted weight onto hyphens. On real popular domains held out of training, false alarms fell in every rank band (see the v4 card). Treat a URL-model flag as weak evidence and rely on the other URL checks as well.

@@ -69,35 +69,35 @@
     {
       "abstained": 0,
       "category": "company",
-      "flagged_elevated_or_high": 0,
-      "flagged_high": 0,
+      "flagged_elevated_or_high": 2,
+      "flagged_high": 1,
       "kind": "url",
       "label": "benign-style",
       "n": 40,
-      "rate_elevated_or_high": 0.0,
-      "rate_high": 0.0
+      "rate_elevated_or_high": 0.05,
+      "rate_high": 0.025
     },
     {
       "abstained": 0,
       "category": "docs",
-      "flagged_elevated_or_high": 30,
-      "flagged_high": 21,
+      "flagged_elevated_or_high": 27,
+      "flagged_high": 11,
       "kind": "url",
       "label": "benign-style",
       "n": 40,
-      "rate_elevated_or_high": 0.75,
-      "rate_high": 0.525
+      "rate_elevated_or_high": 0.675,
+      "rate_high": 0.275
     },
     {
       "abstained": 0,
       "category": "shop",
-      "flagged_elevated_or_high": 21,
-      "flagged_high": 8,
+      "flagged_elevated_or_high": 23,
+      "flagged_high": 19,
       "kind": "url",
       "label": "benign-style",
       "n": 40,
-      "rate_elevated_or_high": 0.525,
-      "rate_high": 0.2
+      "rate_elevated_or_high": 0.575,
+      "rate_high": 0.475
     },
     {
       "abstained": 0,
@@ -113,13 +113,13 @@
     {
       "abstained": 0,
       "category": "subdomain-chain",
-      "flagged_elevated_or_high": 40,
-      "flagged_high": 40,
+      "flagged_elevated_or_high": 35,
+      "flagged_high": 30,
       "kind": "url",
       "label": "malicious-style",
       "n": 40,
-      "rate_elevated_or_high": 1.0,
-      "rate_high": 1.0
+      "rate_elevated_or_high": 0.875,
+      "rate_high": 0.75
     },
     {
       "abstained": 0,
@@ -138,7 +138,7 @@
     "email": "satark-email-v2",
     "message": "satark-message-v2",
     "pdf": "satark-pdf-v2",
-    "url": "satark-url-host-v3"
+    "url": "satark-url-host-v4"
   },
   "seed": 20261212
 }
