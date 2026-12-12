@@ -84,7 +84,63 @@ def build_cases():
     ]
     swapped = env("S1", "authentication", "IdP", "login new device success", "2025-08-01T00:00:00Z", {"result": "success", "novel_source": True})
     swapped["evidence_id"] = "S-other"
+    def native(event_id, kind, timestamp, inner):
+        return env(event_id, kind, "native-sensor", f"native {kind}", timestamp,
+                   {"provider": "firstlight-native-sensor", "details": inner})
+
+    native_case = []
+    for index in range(5):
+        native_case.append(native(f"NA{index}", "auth_failed", f"2025-10-01T08:0{index}:00Z", {"source_ip": "203.0.113.9"}))
+    native_case += [
+        native("NA5", "auth_success", "2025-10-01T08:20:00Z", {"source_ip": "203.0.113.9"}),
+        native("NB0", "auth_failed", "2025-10-01T08:00:00Z", {"source_ip": "198.51.100.4"}),
+        native("NB1", "auth_failed", "2025-10-01T09:30:00Z", {"source_ip": "198.51.100.4"}),
+        native("NC0", "auth_failed", "2025-10-01T08:00:00Z", {}),
+        native("NN0", "network_connection", "2025-10-01T08:30:00Z", {"remote_ip": "8.8.8.8", "remote_port": 4444}),
+        native("NN1", "network_connection", "2025-10-01T08:31:00Z", {"remote_ip": "10.0.0.5", "remote_port": 4444}),
+        native("NN2", "network_connection", "2025-10-01T08:32:00Z", {"remote_ip": "8.8.8.8", "remote_port": 443}),
+        native("NP0", "process_start", "2025-10-01T08:40:00Z", {"process": "bash", "executable": "/tmp/x.sh"}),
+        native("NP1", "process_start", "2025-10-01T08:41:00Z", {"process": "python3", "executable": "/dev/shm/y.py"}),
+        native("NP2", "process_start", "2025-10-01T08:42:00Z", {"process": "bash", "executable": "/usr/bin/bash"}),
+    ]
+    native_patterns = []
+    for index in range(5):   # slow guessing: five failures 30 minutes apart, then a login
+        native_patterns.append(native(f"SL{index}", "auth_failed", f"2025-10-02T0{index // 2}:{(index % 2) * 30:02d}:00Z", {"source_ip": "192.0.2.50"}))
+    native_patterns.append(native("SL5", "auth_success", "2025-10-02T02:20:00Z", {"source_ip": "192.0.2.50"}))
+    for index in range(10):  # distributed guessing across one IPv4 /24, then a member logs in
+        native_patterns.append(native(f"DS{index}", "auth_failed", f"2025-10-03T08:00:{index * 5:02d}Z", {"source_ip": f"203.0.113.{10 + index % 5}"}))
+    native_patterns.append(native("DS10", "auth_success", "2025-10-03T08:03:00Z", {"source_ip": "203.0.113.12"}))
+    native_patterns += [
+        native("IR0", "network_connection", "2025-10-04T08:00:00Z", {"remote_ip": "8.8.8.8", "remote_port": 6667}),
+        native("IR1", "network_connection", "2025-10-05T08:00:00Z", {"remote_ip": "8.8.8.8", "remote_port": 6667}),
+        native("IR2", "process_start", "2025-10-05T07:55:00Z", {"process": "bash", "executable": "/tmp/.k/sh"}),
+        native("PB0", "process_start", "2025-10-06T08:00:00Z", {"process": "python3", "executable": "/tmp/pip-build-1/setup.py"}),
+        native("PB1", "process_start", "2025-10-06T08:01:00Z", {"process": "python3", "executable": "/tmp/pip-build-2/setup.py", "parent": "pip", "lineage": ["pip", "bash"]}),
+        native("PB2", "process_start", "2025-10-06T08:02:00Z", {"process": "bash", "executable": "/tmp/pip-evil/run", "parent": "sshd", "lineage": ["sshd"]}),
+    ]
+    def on_endpoint(event_id, timestamp, agent, executable):
+        # Stored native evidence carries the sensor's endpoint identity as agent_id.
+        return env(event_id, "process_start", "native-sensor", "native process_start", timestamp,
+                   {"provider": "firstlight-native-sensor", "agent_id": agent,
+                    "details": {"process": "bash", "executable": executable}})
+
+    grouping = [
+        on_endpoint("G1", "2025-10-07T08:00:00Z", "lab-01", "/tmp/a.sh"),
+        on_endpoint("G2", "2025-10-07T08:20:00Z", "lab-01", "/tmp/b.sh"),
+        on_endpoint("G3", "2025-10-07T09:20:00Z", "lab-01", "/tmp/c.sh"),      # exactly 60 minutes after G2: same group
+        on_endpoint("G4", "2025-10-07T10:21:00Z", "lab-01", "/tmp/d.sh"),      # 61 minutes later: new group
+        on_endpoint("G5", "2025-10-07T08:05:00Z", "lab-02", "/dev/shm/e.sh"),  # other endpoint
+        on_endpoint("G6", "not-a-time", "lab-01", "/tmp/f.sh"),               # no valid source time
+        env("G7", "authentication", "IdP", "Successful login from a new device", "2025-10-07T08:10:00Z",
+            {"account": "Ana@Example.org", "result": "success", "novel_source": True}),
+        env("G8", "authentication", "IdP", "Successful login from a new device", "2025-10-07T08:40:00Z",
+            {"account": "ana@example.org", "result": "success", "novel_source": True}),
+        env("G9", "email", "Mail gateway", "Mailbox rule created: inbox forwarding", "2025-10-07T08:15:00Z"),
+    ]
     cases = {
+        "alert-grouping": grouping,
+        "native-sensor-patterns": native_patterns,
+        "native-sensor-rules": native_case,
         "account-takeover-chain": chain,
         "wazuh-levels": wazuh,
         "timestamps-and-correlation": timestamps,
@@ -130,5 +186,5 @@ def render() -> str:
 
 if __name__ == "__main__":
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(render(), encoding="utf-8")
+    FIXTURE.write_text(render(), encoding="utf-8", newline="\n")
     print(f"wrote {FIXTURE.relative_to(ROOT)}")

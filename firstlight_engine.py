@@ -3,7 +3,7 @@
 Provides deterministic evidence integrity checks, evidence-linked findings,
 timeline reconstruction, prioritization and a verifiable local audit chain.
 It does not seed sample incidents or propose/execute endpoint response actions.
-Live response is a separate, explicitly guarded Wazuh subsystem.
+Live response is a separate, explicitly guarded native subsystem.
 """
 from __future__ import annotations
 
@@ -189,6 +189,153 @@ def _timeline_sort_key(value: Any) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def stored_evidence_details(metadata: Any, parsed: Any) -> dict[str, Any]:
+    """Rule-facing details for a stored evidence row.
+
+    The web app and the native ingest route keep the original event under
+    metadata.source_details beside their own bookkeeping. Rules read the event
+    fields, but the endpoint identity lives in the bookkeeping (sensor_id), so
+    it is carried over as agent_id rather than dropped. An agent_id already in
+    the event is never overwritten.
+    """
+    details = metadata if isinstance(metadata, dict) and metadata else (parsed if isinstance(parsed, dict) else {})
+    source = details.get("source_details")
+    if isinstance(source, dict):
+        sensor_id = details.get("sensor_id")
+        details = dict(source)
+        if isinstance(sensor_id, str) and sensor_id.strip() and "agent_id" not in details:
+            details["agent_id"] = sensor_id.strip()
+    return details
+
+
+GROUP_GAP = timedelta(minutes=60)
+_SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+_CONFIDENCE_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def _first_text(mappings: list[dict[str, Any]], keys: tuple[str, ...]) -> str:
+    for key in keys:
+        for mapping in mappings:
+            value = mapping.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return ""
+
+
+def _record_entity(records: list[dict[str, Any]]) -> tuple[str, str]:
+    """The entity a finding concerns: endpoint, else account, else source address.
+
+    Only structured fields are used; nothing is guessed from free text.
+    """
+    scopes: list[dict[str, Any]] = []
+    for record in records:
+        details = record.get("details") if isinstance(record.get("details"), dict) else {}
+        inner = details.get("details") if details.get("provider") == "firstlight-native-sensor" and isinstance(details.get("details"), dict) else {}
+        scopes.extend([details, inner])
+    endpoint = _first_text(scopes, ("agent_id", "host", "hostname"))
+    if endpoint:
+        return "endpoint", endpoint
+    account = _first_text(scopes, ("account", "user", "username"))
+    if account:
+        return "account", account.lower()
+    address = _first_text(scopes, ("source_ip", "src_ip"))
+    if address:
+        return "source_ip", address
+    return "unattributed", ""
+
+
+def group_findings(findings: list[dict[str, Any]], valid_records: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group findings from the same rule about the same entity into alert groups.
+
+    Consecutive findings join a group while they are at most GROUP_GAP apart.
+    Findings are never merged or dropped; a group only lists them, so the
+    analyst sees one entry per burst instead of one per matching event.
+    """
+    members = []
+    for order, item in enumerate(findings):
+        refs = [ref for ref in item.get("evidence_ids", []) if ref in valid_records]
+        if not refs or item.get("rule_id") in (None, "FL-GENERIC-000"):
+            continue
+        cited = [valid_records[ref] for ref in refs]
+        stamps = [(_timeline_sort_key(record.get("timestamp")), index) for index, record in enumerate(cited)]
+        start_key, start_index = min(stamps)
+        end_key, end_index = max(stamps, key=lambda pair: (pair[0], -pair[1]))
+        valid_start = start_key != datetime.max.replace(tzinfo=timezone.utc)
+        valid_end = end_key != datetime.max.replace(tzinfo=timezone.utc)
+        members.append({
+            "order": order, "finding": item, "entity": _record_entity(cited),
+            "start": start_key, "end": end_key,
+            "first_seen": cited[start_index].get("timestamp") if valid_start else None,
+            "last_seen": cited[end_index].get("timestamp") if valid_end else None,
+        })
+
+    buckets: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for member in members:
+        buckets.setdefault((str(member["finding"]["rule_id"]), *member["entity"]), []).append(member)
+
+    groups: list[list[dict[str, Any]]] = []
+    for bucket in buckets.values():
+        bucket.sort(key=lambda member: (member["start"], member["order"]))
+        current: list[dict[str, Any]] = []
+        latest = None
+        for member in bucket:
+            if current and member["start"] - latest > GROUP_GAP:
+                groups.append(current)
+                current = []
+            if not current:
+                latest = member["end"]
+            current.append(member)
+            latest = max(latest, member["end"])
+        if current:
+            groups.append(current)
+    groups.sort(key=lambda group: min(member["order"] for member in group))
+
+    labels = {"endpoint": "endpoint {}", "account": "account {}", "source_ip": "source {}", "unattributed": "no recorded endpoint, account or source{}"}
+    result = []
+    for number, group in enumerate(groups, start=1):
+        head = group[0]["finding"]
+        entity_type, entity_value = group[0]["entity"]
+        evidence_ids = list(dict.fromkeys(ref for member in group for ref in member["finding"]["evidence_ids"] if ref in valid_records))
+        first = min(group, key=lambda member: (member["start"], member["order"]))
+        last = max(group, key=lambda member: (member["end"], -member["order"]))
+        first_seen = first["first_seen"]
+        last_seen = last["last_seen"]
+        count = len(group)
+        if not (first_seen and last_seen):
+            span = "with no valid source time"
+        elif first_seen == last_seen:
+            span = f"at {first_seen}"
+        else:
+            span = f"between {first_seen} and {last_seen}"
+        reason = (
+            "Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; "
+            "grouping is for triage and does not show they are one incident."
+            if count > 1 else
+            "No other finding from this rule about this entity is within 60 minutes of it."
+        )
+        result.append({
+            "group_id": f"G-{number:03d}",
+            "rule_id": head["rule_id"],
+            "title": head["title"],
+            "entity_type": entity_type,
+            "entity_value": entity_value,
+            "finding_ids": [member["finding"]["finding_id"] for member in group],
+            "finding_count": count,
+            "evidence_ids": evidence_ids,
+            "first_seen": first_seen,
+            "last_seen": last_seen,
+            "severity": max((member["finding"].get("severity", "info") for member in group), key=lambda value: _SEVERITY_RANK.get(value, 0)),
+            "confidence": max((member["finding"].get("confidence", "low") for member in group), key=lambda value: _CONFIDENCE_RANK.get(value, 0)),
+            "timeline": [{"finding_id": member["finding"]["finding_id"], "first_seen": member["first_seen"],
+                          "last_seen": member["last_seen"], "evidence_ids": member["finding"]["evidence_ids"]} for member in group],
+            "explanation": (
+                f"{count} finding{'' if count == 1 else 's'} from rule {head['rule_id']} about "
+                f"{labels[entity_type].format(entity_value)}, {span}. {reason}"
+            ),
+        })
+    return result
+
+
 def make_audit_entry(action: str, actor: str, payload: dict[str, Any], previous_hash: str) -> dict[str, Any]:
     entry = {
         "audit_id": str(uuid.uuid4()),
@@ -242,6 +389,10 @@ def append_audit(entries: list[dict[str, Any]], action: str, actor: str, payload
     return entries + [entry]
 
 
+_PACKAGE_BUILD_PREFIXES = ("/tmp/pip-", "/var/tmp/pip-", "/tmp/npm-", "/tmp/yarn--", "/tmp/cargo-install")
+_PACKAGE_MANAGERS = ("pip", "npm", "yarn", "cargo", "python", "node", "apt", "dpkg", "make", "setuptools")
+
+
 def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> dict[str, Any]:
     """Deterministic agent workflow; every finding cites evidence IDs."""
     if not isinstance(case, dict):
@@ -290,6 +441,16 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         next_finding += 1
 
     records = [(eid, record) for eid, record in valid_records.items()]
+    # IRC (6667) is common legitimate traffic: it alerts only beside a script-capable process
+    # running from a temporary directory within fifteen minutes.
+    temp_script_times = []
+    for _eid, _record in records:
+        _details = _record.get("details") if isinstance(_record.get("details"), dict) else {}
+        _context = _details.get("details") if _details.get("provider") == "firstlight-native-sensor" and isinstance(_details.get("details"), dict) else _details
+        if (str(_record.get("kind", "")).lower() == "process_start"
+                and any(term in str(_context.get("process", "")).lower() for term in ("powershell", "wscript", "cscript", "cmd.exe", "bash", "python"))
+                and str(_context.get("executable", "")).lower().startswith(("/tmp/", "/var/tmp/", "/dev/shm/"))):
+            temp_script_times.append(_timeline_sort_key(_record.get("timestamp")))
     for evidence_id, record in records:
         kind = str(record.get("kind", "")).lower()
         source = str(record.get("source", "")).lower()
@@ -370,13 +531,22 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
             except ValueError:
                 public_destination = False
             remote_port = network_context.get("remote_port")
-            if public_destination and remote_port in {1337, 2323, 4444, 5555, 6667, 31337}:
+            corroborated = remote_port != 6667 or any(
+                abs((_timeline_sort_key(record.get("timestamp")) - moment).total_seconds()) <= 900
+                for moment in temp_script_times
+            )
+            if public_destination and corroborated and remote_port in {1337, 2323, 4444, 5555, 6667, 31337}:
                 add_rule_finding(
                     "Outbound connection to a commonly abused service port",
                     "The native Linux sensor observed an outbound connection to a public address on a port sometimes associated with remote-control or botnet services. Port usage alone is not proof of compromise; validate the destination, process owner and business context.",
                     "medium", [evidence_id], "low",
                 )
-        if kind == "process_start" and script_process and executable.startswith(("/tmp/", "/var/tmp/", "/dev/shm/")):
+        lineage = process_context.get("lineage") if isinstance(process_context.get("lineage"), list) else []
+        ancestry = " ".join([parent] + [str(name).lower() for name in lineage])
+        package_build = executable.startswith(_PACKAGE_BUILD_PREFIXES) and (
+            not ancestry.strip() or any(manager in ancestry for manager in _PACKAGE_MANAGERS)
+        )
+        if kind == "process_start" and script_process and not package_build and executable.startswith(("/tmp/", "/var/tmp/", "/dev/shm/")):
             add_rule_finding(
                 "Script-capable process launched from a temporary directory",
                 "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
@@ -461,38 +631,79 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         observed = _timeline_sort_key(record.get("timestamp"))
         if observed == datetime.max.replace(tzinfo=timezone.utc):
             continue
-        native_auth.setdefault(source_ip, []).append((observed, evidence_id, kind))
+        native_auth.setdefault(source_ip, []).append((observed, evidence_id, kind, source_ip))
 
+    def window_hit(items, window, threshold, min_sources=1):
+        """Largest sliding window (earliest on ties) holding `threshold` failures from enough distinct sources."""
+        first = 0
+        best = None
+        for last, current in enumerate(items):
+            while first < last and current[0] - items[first][0] > window:
+                first += 1
+            if last - first + 1 >= threshold:
+                burst = items[first:last + 1]
+                if len({item[3] for item in burst}) >= min_sources and (best is None or len(burst) > len(best[0])):
+                    best = (burst, current[0])
+        return best
+
+    def report_failures(label, burst, burst_end, auth_events, sequence_note):
+        add_rule_finding(
+            "Repeated failed endpoint authentications",
+            f"{sequence_note} on a FIRSTLIGHT native-sensor endpoint. Shared NAT, scanners and mistyped credentials can produce similar patterns; validate the endpoint and source context.",
+            "high", [item[1] for item in burst[-20:]], "medium",
+        )
+        later_success = next((
+            item for item in auth_events
+            if item[2] == "auth_success" and burst_end <= item[0] <= burst_end + timedelta(minutes=30)
+        ), None)
+        if later_success:
+            add_rule_finding(
+                "Successful authentication after a failure burst",
+                f"A successful authentication from {later_success[3]} followed the failure pattern for {label} within 30 minutes. This sequence is a triage signal, not proof that credentials were guessed.",
+                "critical", [item[1] for item in burst[-5:]] + [later_success[1]], "medium",
+            )
+
+    def ipv4_network(address: str):
+        parts = address.split(".")
+        if len(parts) == 4 and all(part.isdigit() and len(part) <= 3 and int(part) <= 255 for part in parts):
+            return ".".join(parts[:3]) + ".0/24"
+        return None
+
+    alerted_sources: set[str] = set()
     for source_ip, auth_events in native_auth.items():
         auth_events.sort(key=lambda item: item[0])
         failures = [item for item in auth_events if item[2] == "auth_failed"]
-        start = 0
-        burst_refs: list[str] = []
-        burst_end: datetime | None = None
-        for end, current in enumerate(failures):
-            while start < end and current[0] - failures[start][0] > timedelta(minutes=5):
-                start += 1
-            if end - start + 1 >= 5:
-                burst = failures[start:end + 1]
-                burst_refs = [item[1] for item in burst[-20:]]
-                burst_end = current[0]
-                break
-        if burst_end is not None:
-            add_rule_finding(
-                "Repeated failed endpoint authentications",
-                f"At least five failed authentication events from source {source_ip} occurred within five minutes on a FIRSTLIGHT native-sensor endpoint. Shared NAT, scanners and mistyped credentials can produce similar patterns; validate the endpoint and source context.",
-                "high", burst_refs, "medium",
+        fast = window_hit(failures, timedelta(minutes=5), 4)
+        slow = None if fast else window_hit(failures, timedelta(hours=2), 5)
+        hit = fast or slow
+        if hit:
+            alerted_sources.add(source_ip)
+            burst, burst_end = hit
+            pattern = (
+                f"At least four failed authentication events from source {source_ip} occurred within five minutes"
+                if fast else
+                f"At least five failed authentication events from source {source_ip} were spread over up to two hours (a slow guessing pattern)"
             )
-            later_success = next((
-                item for item in auth_events
-                if item[2] == "auth_success" and burst_end <= item[0] <= burst_end + timedelta(minutes=30)
-            ), None)
-            if later_success:
-                add_rule_finding(
-                    "Successful authentication after a failure burst",
-                    f"A successful authentication from {source_ip} followed a five-failure burst within 30 minutes. This sequence is a triage signal, not proof that credentials were guessed.",
-                    "critical", burst_refs[-5:] + [later_success[1]], "medium",
-                )
+            report_failures(source_ip, burst, burst_end, auth_events, pattern)
+
+    # Distributed guessing: many sources in one IPv4 /24 each below the per-source threshold.
+    networks: dict[str, list] = {}
+    for source_ip, auth_events in native_auth.items():
+        network = ipv4_network(source_ip)
+        if network:
+            networks.setdefault(network, []).extend(auth_events)
+    for network, auth_events in networks.items():
+        members = {item[3] for item in auth_events}
+        if len(members) < 3 or members & alerted_sources:
+            continue
+        auth_events.sort(key=lambda item: item[0])
+        failures = [item for item in auth_events if item[2] == "auth_failed"]
+        hit = window_hit(failures, timedelta(minutes=5), 10, min_sources=3)
+        if hit:
+            burst, burst_end = hit
+            sources = len({item[3] for item in burst})
+            report_failures(network, burst, burst_end, auth_events,
+                            f"At least ten failed authentication events from {sources} different sources in {network} occurred within five minutes (distributed guessing)")
 
     if not findings:
         # Make the absence of a matching heuristic explicit rather than
@@ -621,6 +832,7 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         "agent_trace": agent_trace,
         "findings": findings,
         "correlations": correlate_indicators(records),
+        "finding_groups": group_findings(findings, valid_records),
         "evidence_priorities": evidence_priorities,
         "timeline": timeline,
         "gaps": gaps,
