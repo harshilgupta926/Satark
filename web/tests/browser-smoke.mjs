@@ -797,8 +797,10 @@ async function inspectViewport(viewport, label) {
 
 try {
   await inspectViewport({ width: 1440, height: 900 }, 'desktop');
+  await inspectViewport({ width: 1024, height: 768 }, 'small-desktop');
   await inspectViewport({ width: 768, height: 1024 }, 'tablet');
   await inspectViewport({ width: 390, height: 844 }, 'mobile');
+  await inspectViewport({ width: 360, height: 780 }, 'compact-mobile');
   await inspectViewport({ width: 320, height: 720 }, 'small-mobile');
 
   // URL inspection must remain local and must never fetch submitted destinations.
