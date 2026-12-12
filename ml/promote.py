@@ -170,12 +170,12 @@ def promote(candidate_path: Path, task: str, name: str, version: str, reviewer: 
     registry["models"].append(entry)
     registry["updated_at"] = time.strftime("%Y-%m-%d", time.gmtime(now))
     text = json.dumps(registry, indent=2) + "\n"
-    registry_path.write_text(text, encoding="utf-8")
-    (web_dir / "registry.json").write_text(text, encoding="utf-8")
+    registry_path.write_text(text, encoding="utf-8", newline="\n")
+    (web_dir / "registry.json").write_text(text, encoding="utf-8", newline="\n")
     record = {"time_unix": int(time.time() if now is None else now), "action": "promote", "name": name, "task": task,
               "supersedes": result["supersedes"], "reviewer": reviewer, "note": note, "sha256": entry["sha256"],
               "warnings": report["warnings"], "allow_regression": allow_regression, "ack_high_metric": ack_high_metric}
-    with open(models_dir / "promotions.jsonl", "a", encoding="utf-8") as handle:
+    with open(models_dir / "promotions.jsonl", "a", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(record, sort_keys=True) + "\n")
     result["applied"] = True
     return result
@@ -212,9 +212,9 @@ def rollback(task: str, reviewer: str, apply: bool = False, models_dir: Path = M
     current["status"], current["artifact"] = "rolled_back", None
     registry["updated_at"] = time.strftime("%Y-%m-%d", time.gmtime(now))
     text = json.dumps(registry, indent=2) + "\n"
-    registry_path.write_text(text, encoding="utf-8")
-    (web_dir / "registry.json").write_text(text, encoding="utf-8")
-    with open(models_dir / "promotions.jsonl", "a", encoding="utf-8") as handle:
+    registry_path.write_text(text, encoding="utf-8", newline="\n")
+    (web_dir / "registry.json").write_text(text, encoding="utf-8", newline="\n")
+    with open(models_dir / "promotions.jsonl", "a", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps({"time_unix": int(time.time() if now is None else now), "action": "rollback", "task": task,
                                  "restores": previous["name"], "retires": current["name"], "reviewer": reviewer}, sort_keys=True) + "\n")
     result["applied"] = True
