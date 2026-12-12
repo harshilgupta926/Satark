@@ -70,5 +70,5 @@ def build():
 
 if __name__ == "__main__":
     out = ROOT / "web/tests/fixtures/model-parity.json"
-    out.write_text(json.dumps(build(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(build(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print("wrote", out.relative_to(ROOT))
