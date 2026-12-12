@@ -578,7 +578,7 @@
       "evidence_ids": [
        "G4"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-01, between 2025-10-07T10:21:00Z and 2025-10-07T10:21:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-01, at 2025-10-07T10:21:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-004"
@@ -607,7 +607,7 @@
       "evidence_ids": [
        "G5"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-02, between 2025-10-07T08:05:00Z and 2025-10-07T08:05:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-02, at 2025-10-07T08:05:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-005"
@@ -636,7 +636,7 @@
       "evidence_ids": [
        "G6"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-01, with no valid source time. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-01, with no valid source time. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-006"
@@ -704,7 +704,7 @@
       "evidence_ids": [
        "G9"
       ],
-      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, between 2025-10-07T08:15:00Z and 2025-10-07T08:15:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, at 2025-10-07T08:15:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-009"
@@ -2370,7 +2370,7 @@
       "evidence_ids": [
        "IR1"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, between 2025-10-05T08:00:00Z and 2025-10-05T08:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, at 2025-10-05T08:00:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-001"
@@ -2399,7 +2399,7 @@
       "evidence_ids": [
        "IR2"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, between 2025-10-05T07:55:00Z and 2025-10-05T07:55:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, at 2025-10-05T07:55:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-002"
@@ -2428,7 +2428,7 @@
       "evidence_ids": [
        "PB2"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, between 2025-10-06T08:02:00Z and 2025-10-06T08:02:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, at 2025-10-06T08:02:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-003"
@@ -2461,7 +2461,7 @@
        "SL3",
        "SL4"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 192.0.2.50, between 2025-10-02T00:00:00Z and 2025-10-02T02:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 192.0.2.50, between 2025-10-02T00:00:00Z and 2025-10-02T02:00:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-004"
@@ -2499,7 +2499,7 @@
        "SL4",
        "SL5"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 192.0.2.50, between 2025-10-02T00:00:00Z and 2025-10-02T02:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 192.0.2.50, between 2025-10-02T00:00:00Z and 2025-10-02T02:20:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-005"
@@ -2542,7 +2542,7 @@
        "DS8",
        "DS9"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 203.0.113.10, between 2025-10-03T08:00:00Z and 2025-10-03T08:00:45Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 203.0.113.10, between 2025-10-03T08:00:00Z and 2025-10-03T08:00:45Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-006"
@@ -2585,7 +2585,7 @@
        "DS9",
        "DS10"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 203.0.113.10, between 2025-10-03T08:00:25Z and 2025-10-03T08:03:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 203.0.113.10, between 2025-10-03T08:00:25Z and 2025-10-03T08:03:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-007"
@@ -4092,7 +4092,7 @@
       "evidence_ids": [
        "NN0"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, between 2025-10-01T08:30:00Z and 2025-10-01T08:30:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, at 2025-10-01T08:30:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-001"
@@ -4164,7 +4164,7 @@
        "NA3",
        "NA4"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 203.0.113.9, between 2025-10-01T08:00:00Z and 2025-10-01T08:04:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 203.0.113.9, between 2025-10-01T08:00:00Z and 2025-10-01T08:04:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-004"
@@ -4202,7 +4202,7 @@
        "NA4",
        "NA5"
       ],
-      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 203.0.113.9, between 2025-10-01T08:00:00Z and 2025-10-01T08:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 203.0.113.9, between 2025-10-01T08:00:00Z and 2025-10-01T08:20:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-005"
@@ -5331,7 +5331,7 @@
       "evidence_ids": [
        "E1"
       ],
-      "explanation": "1 finding from rule FL-IDENTITY-001 about account ana@example.org, between 2025-03-01T09:00:00Z and 2025-03-01T09:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-IDENTITY-001 about account ana@example.org, at 2025-03-01T09:00:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-001"
@@ -5361,7 +5361,7 @@
        "E1",
        "E2"
       ],
-      "explanation": "1 finding from rule FL-IDENTITY-003 about account ana@example.org, between 2025-03-01T09:00:00Z and 2025-03-01T09:01:00+00:00. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-IDENTITY-003 about account ana@example.org, between 2025-03-01T09:00:00Z and 2025-03-01T09:01:00+00:00. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-002"
@@ -5391,7 +5391,7 @@
       "evidence_ids": [
        "E3"
       ],
-      "explanation": "1 finding from rule FL-PHISH-001 about no recorded endpoint, account or source, between 2025-03-01T08:50:00Z and 2025-03-01T08:50:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-PHISH-001 about no recorded endpoint, account or source, at 2025-03-01T08:50:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-003"
@@ -5420,7 +5420,7 @@
       "evidence_ids": [
        "E4"
       ],
-      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, between 2025-03-01T09:05:00Z and 2025-03-01T09:05:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, at 2025-03-01T09:05:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-004"
@@ -5449,7 +5449,7 @@
       "evidence_ids": [
        "E5"
       ],
-      "explanation": "1 finding from rule FL-IDENTITY-002 about no recorded endpoint, account or source, between 2025-03-01T09:10:00Z and 2025-03-01T09:10:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-IDENTITY-002 about no recorded endpoint, account or source, at 2025-03-01T09:10:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-005"
@@ -5478,7 +5478,7 @@
       "evidence_ids": [
        "E6"
       ],
-      "explanation": "1 finding from rule FL-ENDPOINT-002 about endpoint ws-01, between 2025-03-01T09:20:00Z and 2025-03-01T09:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-ENDPOINT-002 about endpoint ws-01, at 2025-03-01T09:20:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-006"
@@ -5507,7 +5507,7 @@
       "evidence_ids": [
        "E7"
       ],
-      "explanation": "1 finding from rule FL-ENDPOINT-001 about endpoint ws-02, between 2025-03-01T09:21:00Z and 2025-03-01T09:21:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-ENDPOINT-001 about endpoint ws-02, at 2025-03-01T09:21:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-007"
@@ -5537,7 +5537,7 @@
        "E6",
        "E8"
       ],
-      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint ws-01, between 2025-03-01T09:20:00Z and 2025-03-01T09:30:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint ws-01, between 2025-03-01T09:20:00Z and 2025-03-01T09:30:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-008"
@@ -5606,7 +5606,7 @@
       "evidence_ids": [
        "E11"
       ],
-      "explanation": "1 finding from rule FL-ENDPOINT-002 about no recorded endpoint, account or source, between 2025-03-01T09:22:00Z and 2025-03-01T09:22:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-ENDPOINT-002 about no recorded endpoint, account or source, at 2025-03-01T09:22:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-011"
@@ -5636,7 +5636,7 @@
        "E11",
        "E12"
       ],
-      "explanation": "1 finding from rule FL-NETWORK-001 about no recorded endpoint, account or source, between 2025-03-01T09:22:00Z and 2025-03-01T09:31:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NETWORK-001 about no recorded endpoint, account or source, between 2025-03-01T09:22:00Z and 2025-03-01T09:31:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-012"
@@ -7251,7 +7251,7 @@
        "W13",
        "W14"
       ],
-      "explanation": "15 findings from rule FL-IDENTITY-002 about no recorded endpoint, account or source, between 2025-04-01T00:00:00Z and 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "15 findings from rule FL-IDENTITY-002 about no recorded endpoint, account or source, at 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
       "finding_count": 15,
       "finding_ids": [
        "F-001",
@@ -7413,7 +7413,7 @@
        "W8",
        "W9"
       ],
-      "explanation": "8 findings from rule FL-WAZUH-001 about no recorded endpoint, account or source, between 2025-04-01T00:00:00Z and 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "8 findings from rule FL-WAZUH-001 about no recorded endpoint, account or source, at 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
       "finding_count": 8,
       "finding_ids": [
        "F-002",
@@ -9284,7 +9284,7 @@
       "evidence_ids": [
        "T1"
       ],
-      "explanation": "1 finding from rule FL-IDENTITY-001 about account bo, between 2025-05-01T10:00:00 and 2025-05-01T10:00:00. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-IDENTITY-001 about account bo, at 2025-05-01T10:00:00. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-001"
@@ -9355,7 +9355,7 @@
       "evidence_ids": [
        "T4"
       ],
-      "explanation": "1 finding from rule FL-IDENTITY-001 about account cy, between 2025-05-01 and 2025-05-01. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-IDENTITY-001 about account cy, at 2025-05-01. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-003"
@@ -9385,7 +9385,7 @@
        "T4",
        "T5"
       ],
-      "explanation": "1 finding from rule FL-IDENTITY-003 about account cy, with no valid source time. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-IDENTITY-003 about account cy, with no valid source time. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-004"
@@ -9416,7 +9416,7 @@
        "T6",
        "T7"
       ],
-      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint h, between 2025-05-01T10:00:00.5+00:00 and 2025-05-01T10:00:01Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint h, between 2025-05-01T10:00:00.5+00:00 and 2025-05-01T10:00:01Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-005"
@@ -9446,7 +9446,7 @@
       "evidence_ids": [
        "T8"
       ],
-      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint other, between 2025-05-01T10:00:02Z and 2025-05-01T10:00:02Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint other, at 2025-05-01T10:00:02Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-006"
@@ -10184,7 +10184,7 @@
       "evidence_ids": [
        "U1"
       ],
-      "explanation": "1 finding from rule FL-PHISH-001 about no recorded endpoint, account or source, between 2025-06-01T00:00:00Z and 2025-06-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-PHISH-001 about no recorded endpoint, account or source, at 2025-06-01T00:00:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-001"
@@ -10213,7 +10213,7 @@
       "evidence_ids": [
        "U2"
       ],
-      "explanation": "1 finding from rule FL-DISCOVERY-001 about no recorded endpoint, account or source, between 2025-06-01T00:00:01Z and 2025-06-01T00:00:01Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-DISCOVERY-001 about no recorded endpoint, account or source, at 2025-06-01T00:00:01Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-002"
@@ -10823,7 +10823,7 @@
       "evidence_ids": [
        "E4"
       ],
-      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, between 2025-03-01T09:05:00Z and 2025-03-01T09:05:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, at 2025-03-01T09:05:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
       "finding_count": 1,
       "finding_ids": [
        "F-001"
