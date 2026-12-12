@@ -62,9 +62,9 @@ test('analyzeLocally combines email ML model with MIME auth, Reply-To, and risky
       'Please verify your password immediately at http://secure-update-account.xyz/login or open the attached script.',
   ].join('\r\n');
   const analysis = analyzeLocally(rawEml);
-  assert.ok(analysis.evidence.some((e) => e.category === 'learned-model' && /Learned email model/i.test(e.label)));
-  assert.ok(analysis.evidence.some((e) => e.category === 'learned-model' && /Learned URL model/i.test(e.label)));
-  assert.ok(analysis.evidence.some((e) => e.category === 'url' && /does not use HTTPS/i.test(e.label)));
+  assert.ok(analysis.evidence.some((e) => e.category === 'learned-model' && /Email wording/i.test(e.label)));
+  assert.ok(analysis.evidence.some((e) => e.category === 'learned-model' && /Link name/i.test(e.label)));
+  assert.ok(analysis.evidence.some((e) => e.category === 'url' && /no HTTPS/i.test(e.label)));
   assert.ok(analysis.evidence.some((e) => e.category === 'email-mime' && /Reply-To/i.test(e.label)));
   assert.ok(analysis.evidence.some((e) => e.category === 'email-mime' && /SPF, DKIM, DMARC/i.test(e.label)));
   assert.ok(analysis.evidence.some((e) => e.category === 'email-mime' && /risky attachment/i.test(e.label)));

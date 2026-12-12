@@ -2,7 +2,7 @@
 
 import SiteHeader from '../site-header';
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
-import { Activity, AlertTriangle, Download, Fingerprint, LockKeyhole, RotateCcw, ScanSearch, ShieldCheck, Video } from '../../components/icons';
+import { Activity, Download, Fingerprint, RotateCcw, ScanSearch, Video } from '../../components/icons';
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const MAX_VIDEO_SECONDS = 120;
@@ -367,24 +367,12 @@ export default function MediaReviewPage() {
       <div className="container subpage local-review-page" id="main-content" tabIndex={-1}>
         <div className="eyebrow">Media</div>
         <h1>Inspect the <span>frames.</span></h1>
-        <p className="lead">Read browser-decoded metadata, fingerprint the original video file, and sample a handful of representative frames without uploading the media.</p>
-
-        <section className="form-panel local-review-intro" aria-labelledby="media-method-heading">
-          <div className="panel-heading">
-            <div><div className="panel-kicker">Bounded local processing</div><h2 id="media-method-heading">A video sample, not a forensic verdict</h2></div>
-            <span className="safe-chip"><LockKeyhole size={14} /> No file upload</span>
-          </div>
-          <div className="local-review-points">
-            <div><ShieldCheck size={16} /><span>MP4/WebM only, 50 MiB and 120-second limits.</span></div>
-            <div><Fingerprint size={16} /><span>Original file SHA-256 plus hashes of encoded sample previews.</span></div>
-            <div><AlertTriangle size={16} /><span>Six frame samples cannot prove authenticity or detect all tampering.</span></div>
-          </div>
-        </section>
+        <p className="lead">Check a video’s details and pull a few frames to look at, without uploading it.</p>
 
         <section className="form-panel" aria-labelledby="media-input-heading">
           <div className="panel-kicker">Supported input</div>
           <h2 id="media-input-heading">Choose a video</h2>
-          <p className="muted">The supported browser decoder must be able to read the clip. This feature does not inspect audio, run deepfake detection, transcribe speech or parse all container metadata.</p>
+          <p className="muted">MP4 or WebM, up to 50 MB and 2 minutes. Audio is not analysed.</p>
           <label className="field-label" htmlFor="media-file">Video file</label>
           <input id="media-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={busy} onChange={event => chooseFile(event.target.files?.[0] ?? null)} />
           {file && <div className="file-selection"><Video size={18} /><div><strong>{file.name}</strong><span>{(file.size / (1024 * 1024)).toFixed(2)} MiB · local preview</span></div><button type="button" className="btn btn-secondary" onClick={clear} disabled={busy}><RotateCcw size={14} /> Clear</button></div>}
@@ -407,7 +395,6 @@ export default function MediaReviewPage() {
             <button type="button" className="btn btn-primary" onClick={() => void inspect()} disabled={!file || !metadata?.withinLimits || busy}>
               <ScanSearch size={16} /> {busy ? 'Sampling frames locally…' : 'Inspect six representative frames'}
             </button>
-            <span className="hint">The selected video is read via a local object URL; the page makes no remote media request.</span>
           </div>
         </section>
 
@@ -418,7 +405,7 @@ export default function MediaReviewPage() {
               <span className="safe-chip"><Activity size={14} /> {review.frames.length} LOCAL SAMPLES</span>
             </div>
             <div className="local-review-hash"><span><Fingerprint size={15} /> Original file SHA-256</span><code>{review.fileSha256}</code></div>
-            <p className="hint">Each preview is an independently encoded JPEG sample. Its hash is a reproducible identifier for that preview—not a hash of the source video's original decoded frame or a proof of provenance.</p>
+            <p className="hint">Each frame has its own fingerprint; it is not a fingerprint of the original video.</p>
             <div className="media-frame-grid">
               {review.frames.map(frame => <article className="media-frame-card" key={frame.index}>
                 <img src={frame.preview} alt={'Locally sampled video frame ' + frame.index + ' at ' + frame.timestampSeconds.toFixed(2) + ' seconds'} loading="lazy" decoding="async" />
@@ -431,12 +418,6 @@ export default function MediaReviewPage() {
             <div className="actions"><button type="button" className="btn btn-primary" onClick={() => exportSummary(review)}><Download size={15} /> Export summary (TXT)</button><button type="button" className="btn btn-secondary" onClick={() => setReview(null)}><RotateCcw size={15} /> Clear sample report</button></div>
           </section>
         )}
-
-        <section className="sentinel-boundary" aria-label="Video review limitations">
-          <div className="boundary-icon"><AlertTriangle size={19} /></div>
-          <div><strong>Sampling is not authenticity verification.</strong><p>The page inspects selected still frames and browser-reported duration/dimensions. It does not verify signatures, detect all edits, analyze every frame, inspect audio or certify provenance. Mean luminance is a descriptive measurement only; no match or unusual metric is not evidence of maliciousness.</p></div>
-          <a href="/tools">See what every tool checks <span aria-hidden="true">→</span></a>
-        </section>
       </div>
     </main>
   );

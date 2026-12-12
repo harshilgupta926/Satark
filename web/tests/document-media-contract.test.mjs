@@ -12,7 +12,8 @@ test('document review keeps parsing bounded and in-browser', async () => {
   assert.ok(source.includes("pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs'"));
   assert.ok(source.includes("crypto.subtle.digest('SHA-256'"));
   assert.ok(!source.includes('fetch('), 'document content must not be sent over the network by this page');
-  assert.ok(source.includes('Optional English OCR is available for up to 10 scanned pages.'));
+  assert.ok(source.includes('const MAX_OCR_PAGES = 10;'));
+  assert.ok(source.includes('It is capped at {MAX_OCR_PAGES} pages'));
   assert.ok(source.includes('const MAX_OCR_PAGES = 10'));
   assert.ok(source.includes('const MAX_OCR_PIXELS_PER_PAGE = 2_500_000'));
   assert.ok(source.includes("await import('tesseract.js')"));

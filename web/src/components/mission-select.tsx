@@ -4,7 +4,7 @@ import { useRef, type KeyboardEvent } from 'react';
 import { RULES } from '../lib/detection-engine.mjs';
 import {
   ScanSearch, ShieldCheck, ScanLine, FileText, Image as ImageIcon, Film, FolderKanban, Terminal,
-  BookOpen, Fingerprint, Radar, SearchCheck, Eye, Download, Activity,
+  BookOpen, Fingerprint, Radar, SearchCheck, Eye, Activity,
 } from './icons';
 
 type Cartridge = {
@@ -14,12 +14,11 @@ type Cartridge = {
   href: string;
   tag: string;
   Icon: typeof ScanSearch;
-  external?: boolean;
 };
 
-const WORLDS: Array<{ id: string; name: string; blurb: string; items: Cartridge[] }> = [
+const WORLDS: Array<{ id: string; name: string; items: Cartridge[] }> = [
   {
-    id: 'check', name: 'WORLD 1 · CHECK', blurb: 'Quick checks that run in your browser.',
+    id: 'check', name: 'WORLD 1 · CHECK',
     items: [
       { level: '01', title: 'Message or link triage', text: 'Paste suspicious text or a URL and see the signals behind the score.', href: '/investigate', tag: 'In-browser', Icon: ScanSearch },
       { level: '02', title: 'URL inspector', text: 'Take a link apart to see where it really goes. It is never opened.', href: '/url', tag: 'In-browser', Icon: Radar },
@@ -30,17 +29,17 @@ const WORLDS: Array<{ id: string; name: string; blurb: string; items: Cartridge[
     ],
   },
   {
-    id: 'command', name: 'WORLD 2 · COMMAND', blurb: 'Run a real investigation with sealed evidence.',
+    id: 'command', name: 'WORLD 2 · COMMAND',
     items: [
       { level: '07', title: 'FIRSTLIGHT', text: 'Import evidence, reconstruct the timeline and verify findings. You approve every move.', href: '/firstlight', tag: 'Workspace', Icon: ShieldCheck },
       { level: '08', title: 'Cases', text: 'Keep cases, notes and evidence together, with a history no one can quietly edit.', href: '/cases', tag: 'Workspace', Icon: FolderKanban },
       { level: '09', title: 'Reports', text: 'Save a report and export it with a fingerprint anyone can check.', href: '/reports', tag: 'Workspace', Icon: Fingerprint },
       { level: '10', title: 'Endpoint sensor', text: `Paste Linux auth logs. ${RULES.length} built-in rules flag brute force, root logins and persistence.`, href: '/native-sensor', tag: 'In-browser', Icon: Terminal },
-      { level: '11', title: 'Capability map', text: 'See what each tool can tell you, and what it cannot.', href: '/tools', tag: 'Status', Icon: Activity },
+      { level: '11', title: 'All tools', text: 'Every tool, what it checks and what it cannot tell you.', href: '/tools', tag: 'Guide', Icon: Activity },
     ],
   },
   {
-    id: 'train', name: 'WORLD 3 · TRAIN', blurb: 'Build the instinct that stops scams.',
+    id: 'train', name: 'WORLD 3 · TRAIN',
     items: [
       { level: '12', title: 'Academy', text: 'Short lessons on urgency, impersonation and payment pressure.', href: '/learn', tag: 'Learn', Icon: BookOpen },
       { level: '13', title: 'Scam challenge', text: 'Spot the red flags in realistic examples and see why each choice scores.', href: '/challenge', tag: 'Play', Icon: SearchCheck },
@@ -48,15 +47,12 @@ const WORLDS: Array<{ id: string; name: string; blurb: string; items: Cartridge[
     ],
   },
   {
-    id: 'mobile', name: 'WORLD 4 · FILE GUARD', blurb: 'Check any file before opening it, on desktop or phone.',
+    id: 'files', name: 'WORLD 4 · FILE GUARD',
     items: [
       { level: '15', title: 'File Guard', text: 'Catch fake file extensions and auto-run tricks before you open a file. Nothing is uploaded or opened.', href: '/file-guard', tag: 'In-browser', Icon: ShieldCheck },
-      { level: '16', title: 'File Guard for Android', text: 'Scan files shared to your phone and keep an eye on chosen folders.', href: 'https://github.com/kaustubhdua/Satark/releases', tag: 'Android APK', Icon: Download, external: true },
     ],
   },
 ];
-
-export const MODULE_COUNT = WORLDS.reduce((n, w) => n + w.items.length, 0);
 
 export default function MissionSelect() {
   const root = useRef<HTMLDivElement>(null);
@@ -83,31 +79,22 @@ export default function MissionSelect() {
 
   return (
     <section className="mission-select" id="missions" aria-labelledby="mission-title">
-      <div className="mission-hud" role="group" aria-label="SATARK at a glance">
-        <span><b>{MODULE_COUNT}</b> modules</span>
-        <span><b>{RULES.length}</b> detection rules</span>
-        <span><b>0</b> accounts needed for local checks</span>
-        <span className="hud-ok"><i aria-hidden="true" /> Runs in this browser</span>
-      </div>
       <div className="mission-head">
         <div className="sentinel-overline">Mission select</div>
         <h2 id="mission-title">Choose your mission.</h2>
-        <p>Every SATARK feature in one place. Use the arrow keys or tap a cartridge to start.</p>
       </div>
       <div ref={root} onKeyDown={onKeyDown}>
         {WORLDS.map(world => (
           <div className="world" key={world.id} aria-labelledby={'world-' + world.id}>
-            <h3 id={'world-' + world.id}><span>{world.name}</span><small>{world.blurb}</small></h3>
+            <h3 id={'world-' + world.id}><span>{world.name}</span></h3>
             <div className="cart-row">
-              {world.items.map(({ level, title, text, href, tag, Icon, external }) => (
-                <a className="cart" href={href} key={title}
-                  {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+              {world.items.map(({ level, title, text, href, tag, Icon }) => (
+                <a className="cart" href={href} key={title}>
                   <span className="cart-level" aria-hidden="true">LV {level}</span>
                   <span className="cart-icon" aria-hidden="true"><Icon size={22} /></span>
                   <strong>{title}</strong>
                   <span className="cart-text">{text}</span>
                   <span className="cart-foot"><em>{tag}</em><span className="cart-go" aria-hidden="true">▶</span></span>
-                  {external && <span className="sr-only"> (opens GitHub releases in a new tab)</span>}
                 </a>
               ))}
             </div>

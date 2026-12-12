@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import SiteHeader from '../site-header';
 import { inspectUrl } from '../../lib/url-inspection.mjs';
 
@@ -32,10 +31,10 @@ export default function UrlReviewPage() {
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">URL inspection</div>
         <h1>Inspect the link. Don’t visit it.</h1>
-        <p className="lead">Review URL structure locally before deciding what to do next. SATARK never fetches the destination from this page.</p>
+        <p className="lead">Paste a link to see where it really goes. It is never opened.</p>
         <section className="form-panel" aria-labelledby="url-inspect-heading">
           <h2 id="url-inspect-heading">URL structure review</h2>
-          <p className="field-note">Paste a link or a domain name. It is checked in this browser by looking at how it is built; it is never opened. Links without http:// or https:// are read as HTTPS.</p>
+          <p className="field-note">Links without http:// or https:// are read as HTTPS.</p>
           <label className="field-label" htmlFor="url-input">URL or hostname</label>
           <textarea id="url-input" value={input} onChange={event => { setInput(event.target.value); setResult(null); }}
             maxLength={4096} rows={3} placeholder="https://example.com/account/verify" />
@@ -67,14 +66,6 @@ export default function UrlReviewPage() {
               <p className="muted">{result.notice}</p>
             </section>
           )}
-        </section>
-        <section className="panel">
-          <h2>Next steps</h2>
-          <ul>
-            <li>Check the registered domain, spelling and destination through a trusted independent channel.</li>
-            <li>Never enter passwords, payment details or one-time codes because a message creates urgency.</li>
-            <li>For broader message analysis, use <Link href="/investigate">text and message triage</Link>.</li>
-          </ul>
         </section>
       </div>
     </main>

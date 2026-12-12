@@ -197,12 +197,10 @@ export default function LoginPage() {
       <div className="shell">
         <SiteHeader />
         <main id="main-content" className="container subpage">
-          <div className="eyebrow">Workspace access</div>
-          <h1>No account <span>needed.</span></h1>
-          <p className="lead">This SATARK site keeps your workspace in this browser, so there is nothing to sign in to. Cases, evidence, reports and the audit trail are ready to use and never leave your device.</p>
-          <section className="form-panel" aria-labelledby="local-login-title">
-            <h2 id="local-login-title">What you can do here</h2>
-            <p className="muted">Open cases, upload and hash evidence, save sealed reports, verify the audit chain, and export a backup. Team sharing, e-mail invitations, sign-in security and live endpoint response need a hosted SATARK service.</p>
+          <div className="eyebrow">Workspace</div>
+          <h1>Your <span>workspace.</span></h1>
+          <p className="lead">Cases, evidence and reports are saved in this browser.</p>
+          <section className="form-panel" aria-label="Workspace">
             <div className="actions">
               <Link className="btn btn-primary" href="/cases">Open my cases</Link>
               <Link className="btn btn-secondary" href="/firstlight">Open FIRSTLIGHT</Link>

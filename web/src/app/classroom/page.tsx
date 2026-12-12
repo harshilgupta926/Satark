@@ -45,7 +45,7 @@ export default function ClassroomPage() {
         <LearnTabs current="/classroom" />
         <div className="eyebrow">Classroom</div>
         <h1>Teach from a live session.</h1>
-        <p className="lead">A teaching summary of the analyses run in this browser tab. It records only the threat category, the triage score and the time. Analysed text and links are never stored, and nothing is saved as a student record. Closing the tab clears it.</p>
+        <p className="lead">A summary of this session’s checks for teaching. Only the category, triage score and time are kept; text and links are never stored.</p>
 
         {entries === null ? <p role="status" className="hint">Loading session…</p> : (<>
           <dl className="sc-stats" aria-label="Session totals">
@@ -64,18 +64,6 @@ export default function ClassroomPage() {
                     <span className="class-pattern-bar" aria-hidden="true"><span style={{ width: `${(count / maxCount) * 100}%` }} /></span>
                     <span className="class-pattern-count">{count} {count === 1 ? 'analysis' : 'analyses'}</span>
                   </li>))}</ul>}
-          </section>
-
-          <section className="form-panel" aria-labelledby="flow-title">
-            <h2 id="flow-title">Teaching flow</h2>
-            <ol className="class-flow">
-              <li>Present the suspicious content.</li>
-              <li>Ask learners to name the evidence they notice.</li>
-              <li>Run it through SATARK.</li>
-              <li>Compare the learners&apos; reasoning with the signals found.</li>
-              <li>Practice the pattern in Scam Challenge.</li>
-            </ol>
-            <p className="hint">Priority scores are triage signals, not verdicts. A low score never proves a message is safe.</p>
           </section>
 
           <div className="button-row">

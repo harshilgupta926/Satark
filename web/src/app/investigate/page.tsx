@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import SiteHeader from '../site-header';
 import { LatticeLoader, ThoughtLine } from '../../components/react-bits';
-import ServiceReadiness from '../../components/service-readiness';
 import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib/satark-auth';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
@@ -20,6 +19,7 @@ type Analysis = {
   recommendations: string[];
   limitations: string[];
   deterministic_signals: string[];
+  evidence?: Array<{ label: string; explanation: string; severity?: string }>;
   model: string;
   notice: string;
   model_suggestions?: {
@@ -258,25 +258,27 @@ export default function InvestigatePage() {
     }
   }
 
+  // One entry per kind of warning sign, even when a rule matched several times.
+  const signs = (result?.evidence ?? []).filter((sign, index, all) => all.findIndex(other => other.label === sign.label) === index);
+
   return (
     <main className="shell">
       <SiteHeader />
       <div className="container subpage" id="main-content" tabIndex={-1}>
-        <ServiceReadiness />
         <div className="eyebrow">Investigate</div>
         <h1>Start with the evidence.</h1>
-        <p className="lead">Submit a suspicious message or URL as text. SATARK checks it with its built-in rules. It never visits the link or runs a file.</p>
+        <p className="lead">Paste a suspicious message, email or link to see the warning signs behind it.</p>
         <section className="form-panel" aria-labelledby="investigation-title">
           <h2 id="investigation-title">New investigation</h2>
-          <p className="field-note">Checks run on built-in rules; no AI service or account is needed. If this site uses its own private AI model, your text goes only to that model. No third-party AI or reputation API is called in local-only mode. Never submit passwords, OTPs, private keys, or secrets.</p>
-          <label htmlFor="eml-file">Optional .eml email file (parsed locally, up to 256 KiB)</label>
+          <p className="field-note">Your text is never sent to an outside AI or reputation service.</p>
+          <label htmlFor="eml-file">Email file (.eml, optional)</label>
           <input id="eml-file" type="file" accept=".eml,message/rfc822" disabled={busy} onChange={event => void loadEmlFile(event.target.files?.[0] ?? null)} />
           {emlInfo && (
             <div className="notice-panel" aria-label="Parsed email headers">
-              <strong>Email header inspection (local)</strong>
+              <strong>Email headers</strong>
               <p className="hint">From: {emlInfo.from || 'Missing'} · Reply-To: {emlInfo.replyTo || 'None'} · SPF: {emlInfo.authResults.spf} · DKIM: {emlInfo.authResults.dkim} · DMARC: {emlInfo.authResults.dmarc}</p>
               {emlInfo.authBoundaryNote && <p className="hint">{emlInfo.authBoundaryNote}</p>}
-              {emlInfo.attachments.length > 0 && <p className="hint">Attachments ({emlInfo.attachments.length}): {emlInfo.attachments.map(a => `${a.filename}${a.riskyExtension ? ' [EXTENSION CUE]' : ''}${a.sha256 ? ` (${a.sha256.slice(0, 12)}…)` : ''}`).join(', ')}</p>}
+              {emlInfo.attachments.length > 0 && <p className="hint">Attachments ({emlInfo.attachments.length}): {emlInfo.attachments.map(a => `${a.filename}${a.riskyExtension ? ' (risky file type)' : ''}${a.sha256 ? ` (${a.sha256.slice(0, 12)}…)` : ''}`).join(', ')}</p>}
               {emlInfo.cues.length > 0 && <ul className="result-list">{emlInfo.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>}
               {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
             </div>
@@ -295,22 +297,17 @@ export default function InvestigatePage() {
               </button>
             </div>
           </div>
-          {busy && <div className="analysis-progress" aria-label="Analysis in progress"><LatticeLoader status="working" label="Analyzing" pattern="orbit" grid={3} color="#c4b5fd" showTimer /><ThoughtLine label="Reviewing submitted content" doneLabel="Analysis complete" steps={["Validating input", "Checking local rules", "Using self-hosted model if configured"]} working={busy} color="#c4b5fd" fontSize={13} shimmer /></div>}
-          {error && <div className="result error" role="alert">{error}</div>}
+          {busy && <div className="analysis-progress" aria-label="Analysis in progress"><LatticeLoader status="working" label="Analyzing" pattern="orbit" grid={3} color="#c4b5fd" showTimer /><ThoughtLine label="Reviewing submitted content" doneLabel="Analysis complete" steps={["Reading the text", "Checking for warning signs"]} working={busy} color="#c4b5fd" fontSize={13} shimmer /></div>}
+          {error && <p className="error-message" role="alert">{error}</p>}
           {result && <section className="analysis-result" aria-live="polite" aria-labelledby="analysis-result-title">
             <div className="result-top">
               <span className="pill">{result.threat_category}</span>
               <strong id="analysis-result-title">Triage score: {result.risk_score}/100</strong>
             </div>
-            <div className="risk-meter-panel" aria-label="Triage score">
-              <div className="risk-meter-labels"><span>Priority signal</span><span>{result.risk_score} / 100</span></div>
-              <div className="risk-meter-track" role="meter" aria-label="Triage score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, result.risk_score))}>
-                <span className="risk-meter-fill" style={{ width: Math.max(0, Math.min(100, result.risk_score)) + '%' }} />
-              </div>
-              <div className="risk-meter-scale"><span>Lower signal</span><span>Higher signal</span></div>
-              <p className="field-note">The score reflects how many warning signs were found and how serious they are. It is not a probability or a verdict.</p>
+            <div className="risk-meter-track" role="meter" aria-label="Triage score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, result.risk_score))}>
+              <span className="risk-meter-fill" style={{ width: Math.max(0, Math.min(100, result.risk_score)) + '%' }} />
             </div>
-            <p>{result.summary}</p><p className="field-note">{result.notice}</p>
+            <p>{result.summary}</p>
             {result.model_suggestions && <div className="notice-panel" aria-label="Unverified local-model suggestions">
               <h3>Unverified local-model suggestions</h3>
               <p>These suggestions come from this site’s private AI model and are not verified findings. The warning signs, summary and next steps above take priority.</p>
@@ -332,62 +329,47 @@ export default function InvestigatePage() {
                 </div>
               </div>)}
             </div>}
-            <h3>Warning signs found</h3>
-            {result.deterministic_signals.length > 0
-              ? <ul>{result.deterministic_signals.map((item, index) => <li key={index}>{item}</li>)}</ul>
-              : <div className="analysis-empty-state"><strong>No warning signs found</strong><p>None of the checks flagged this content. That does not mean it is safe.</p></div>}
-            <h3>Indicators and context</h3>
-            {result.key_indicators.length > 0
-              ? <ul>{result.key_indicators.map((item, index) => <li key={index}>{item}</li>)}</ul>
-              : <p className="field-note">No additional indicators were returned for this analysis.</p>}
-            <h3>Recommended next steps</h3>
-            {result.recommendations.length > 0
-              ? <ul>{result.recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul>
-              : <p className="field-note">No automated next steps were returned. Verify the source independently before acting.</p>}
-            {result.limitations.length > 0 && <><h3>Limitations</h3><ul>{result.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
-            <p className="hint">{result.notice} · Model: {result.model}</p>
+            <h3>Warning signs</h3>
+            {signs.length > 0
+              ? <ul className="result-list">{signs.map(sign => <li key={sign.label}><strong>{sign.label}</strong><p>{sign.explanation}</p></li>)}</ul>
+              : <p>None of the checks flagged this content. That does not mean it is safe.</p>}
+            {result.recommendations.length > 0 && <><h3>What to do</h3>
+              <ul>{result.recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
+            {result.limitations.length > 0 && <details className="result-details">
+              <summary>About this result</summary>
+              <ul>
+                <li>The triage score reflects how many warning signs were found and how serious they are. It is not a probability or a verdict.</li>
+                {result.limitations.map((item, index) => <li key={index}>{item}</li>)}
+              </ul>
+            </details>}
 
-            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border, #263143)' }}>
-              <h3>Save to FIRSTLIGHT case</h3>
+            <section className="result-save" aria-labelledby="save-case-title">
+              <h3 id="save-case-title">Save to a case</h3>
               {casesLoading ? (
-                <p className="hint">Loading workspace cases…</p>
+                <p className="hint">Loading cases…</p>
               ) : caseOptions.length > 0 ? (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 8 }}>
-                  <label htmlFor="investigate-case-select" className="hint">Target case:</label>
-                  <select
-                    id="investigate-case-select"
-                    value={selectedCaseId}
-                    onChange={(e) => { setSelectedCaseId(e.target.value); setSavedCaseId(''); }}
-                    style={{ padding: '6px 10px', borderRadius: 6 }}
-                  >
-                    {caseOptions.map((c) => (
-                      <option key={c.id} value={c.id}>{c.title} ({c.status})</option>
-                    ))}
+                <div className="actions">
+                  <label htmlFor="investigate-case-select" className="field-label">Case</label>
+                  <select id="investigate-case-select" value={selectedCaseId}
+                    onChange={(e) => { setSelectedCaseId(e.target.value); setSavedCaseId(''); }}>
+                    {caseOptions.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
                   </select>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={savingCase || !selectedCaseId}
-                    onClick={saveToCase}
-                  >
+                  <button type="button" className="btn btn-secondary" disabled={savingCase || !selectedCaseId} onClick={saveToCase}>
                     {savingCase ? 'Saving…' : 'Save note to case'}
                   </button>
                   {savedCaseId && (
                     <span className="hint" role="status">
-                      Saved to case. <Link href={`/firstlight?case_id=${encodeURIComponent(savedCaseId)}`}>Open in FIRSTLIGHT</Link>
+                      Saved. <Link href={`/firstlight?case_id=${encodeURIComponent(savedCaseId)}`}>Open in FIRSTLIGHT</Link>
                     </span>
                   )}
                 </div>
               ) : (
-                <p className="hint">
-                  No cases found in this workspace yet. <Link href="/cases">Create a case</Link> to attach investigation notes.
-                </p>
+                <p className="hint">No cases yet. <Link href="/cases">Create a case</Link> to keep this result.</p>
               )}
-              {saveCaseError && <p className="error" role="alert" style={{ marginTop: 8 }}>{saveCaseError}</p>}
-            </div>
+              {saveCaseError && <p className="error-message" role="alert">{saveCaseError}</p>}
+            </section>
           </section>}
         </section>
-        <div className="notice-panel"><strong>How to read the result</strong><p>A risk score is a triage signal, not proof that content is malicious or safe. Verify important claims through a trusted channel you open independently.</p></div>
       </div>
     </main>
   );

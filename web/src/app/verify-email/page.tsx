@@ -38,7 +38,7 @@ export default function VerifyEmailPage() {
           <div className="auth-aside">
             <div className="eyebrow">Account verification</div>
             <h1>Confirm your <span>identity.</span></h1>
-            <p className="lead">Email verification helps protect SATARK workspaces from unverified account registrations.</p>
+            <p className="lead">Confirm your email to finish setting up your account.</p>
             <Link className="btn btn-secondary" href="/login">Back to sign in</Link>
           </div>
           <section className="form-panel auth-card" aria-labelledby="verify-title" aria-live="polite">

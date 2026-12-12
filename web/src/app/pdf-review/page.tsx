@@ -2,7 +2,7 @@
 
 import SiteHeader from '../site-header';
 import { useMemo, useRef, useState } from 'react';
-import { FileSearch, Fingerprint, LockKeyhole, Download, RotateCcw, AlertTriangle, CheckCircle2, FileText } from '../../components/icons';
+import { FileSearch, Fingerprint, Download, RotateCcw, AlertTriangle, CheckCircle2, FileText } from '../../components/icons';
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
@@ -422,27 +422,12 @@ export default function PdfReviewPage() {
       <div className="container subpage local-review-page" id="main-content" tabIndex={-1}>
         <div className="eyebrow">Documents</div>
         <h1>Review the <span>document.</span></h1>
-        <p className="lead">Extract text from supported PDFs and plain-text files, fingerprint the original file, and check for explainable social-engineering cues—all in this browser tab.</p>
-
-        <section className="form-panel local-review-intro" aria-labelledby="document-method-heading">
-          <div className="panel-heading">
-            <div>
-              <div className="panel-kicker">Private by design</div>
-              <h2 id="document-method-heading">The file stays on your device</h2>
-            </div>
-            <span className="safe-chip"><LockKeyhole size={14} /> No file upload</span>
-          </div>
-          <div className="local-review-points">
-            <div><CheckCircle2 size={16} /><span>Text extraction and pattern checks run locally.</span></div>
-            <div><Fingerprint size={16} /><span>SHA-256 fingerprint of the original bytes.</span></div>
-            <div><AlertTriangle size={16} /><span>Patterns are triage hints—not a safe/malicious verdict.</span></div>
-          </div>
-        </section>
+        <p className="lead">Pull the text out of a PDF or text file and flag pressure, payment and credential requests, without uploading it.</p>
 
         <section className="form-panel" aria-labelledby="document-input-heading">
           <div className="panel-kicker">Supported input</div>
           <h2 id="document-input-heading">Choose a document</h2>
-          <p className="muted">PDF up to 15 MiB and 50 pages; TXT, Markdown, CSV or LOG up to 2 MiB. Office files, archives and embedded attachments are not opened. Optional English OCR is available for up to 10 scanned pages.</p>
+          <p className="muted">PDF up to 15 MB and 50 pages, or a text file up to 2 MB.</p>
           <label className="field-label" htmlFor="document-file">Document file</label>
           <input
             id="document-file"
@@ -452,7 +437,7 @@ export default function PdfReviewPage() {
             onChange={event => selectFile(event.target.files?.[0] ?? null)}
             aria-describedby="document-file-help"
           />
-          <p className="hint" id="document-file-help">Never open or execute a document to inspect it with SATARK. This tool extracts supported text; it does not execute document scripts or automatically open embedded links.</p>
+          <p className="hint" id="document-file-help">Documents are read here, never opened or run.</p>
           {file && <div className="file-selection"><FileText size={18} /><div><strong>{file.name}</strong><span>{(file.size / 1024).toFixed(1)} KiB · {file.type || 'type not supplied by browser'}</span></div><button type="button" className="btn btn-secondary" onClick={() => selectFile(null)} disabled={busy || ocrBusy}><RotateCcw size={14} /> Clear</button></div>}
           {error && <p className="error-message" role="alert">{error}</p>}
           {notice && <p className="success-message" role="status">{notice}</p>}
@@ -460,7 +445,7 @@ export default function PdfReviewPage() {
             <button type="button" className="btn btn-primary" onClick={() => void extract()} disabled={!file || busy || ocrBusy}>
               <FileSearch size={16} /> {busy ? 'Extracting locally…' : 'Extract and inspect locally'}
             </button>
-            <span className="hint">OCR uses bundled same-origin assets. The PDF, rendered pages and extracted text remain in this browser.</span>
+            <span className="hint">Text recognition runs in this browser.</span>
           </div>
           {ocrBusy && <div className="ocr-progress" role="status" aria-live="polite">
             <p>{ocrProgressLabel || 'Running local OCR…'}{ocrProgress !== null ? ` ${ocrProgress}%` : ''}</p>
@@ -547,12 +532,6 @@ export default function PdfReviewPage() {
             )}
           </>
         )}
-
-        <section className="sentinel-boundary" aria-label="Document review limitations">
-          <div className="boundary-icon"><AlertTriangle size={19} /></div>
-          <div><strong>What this can—and cannot—establish.</strong><p>This workflow extracts selectable text and optionally runs English OCR on a bounded number of scanned pages, then checks a small set of transparent patterns. OCR can be wrong. It does not inspect macros or attachments, validate document signatures, check URLs against reputation feeds, detect deepfakes, or certify authenticity. A missing indicator never proves safety.</p></div>
-          <a href="/tools">See what every tool checks <span aria-hidden="true">→</span></a>
-        </section>
       </div>
     </main>
   );

@@ -162,11 +162,11 @@ export default function QrPage() {
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">QR investigation</div>
         <h1>Decode first. Inspect locally.</h1>
-        <p className="lead">QR decoding happens in your browser. If a decoded value is an HTTP/HTTPS URL, SATARK can check the link without visiting it or sending it to any outside service.</p>
+        <p className="lead">Scan or upload a QR code to see what it contains before your phone opens it.</p>
         <section className="panel" aria-labelledby="upload-heading">
           <div className="eyebrow">Local processing</div>
           <h2 id="upload-heading">Choose a QR-code image</h2>
-          <p>JPEG, PNG or WebP · maximum 10 MiB · maximum 12 million pixels. Native decoding uses a bundled local fallback on unsupported browsers.</p>
+          <p className="muted">JPEG, PNG or WebP, up to 10 MB.</p>
           <label className="field-label" htmlFor="qr-image">QR image</label>
           <input id="qr-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError(''); setAnalysisError(''); setNotice(''); setPayloads([]); setAnalyses({}); }} />
           {file && <p className="muted">{file.name} · {(file.size / 1024).toFixed(1)} KiB</p>}
@@ -210,14 +210,6 @@ export default function QrPage() {
             <p className="muted">A decoded URL is never opened automatically. This inspection evaluates the URL as text; it does not fetch pages, resolve redirects, or check live reputation.</p>
           </section>
         )}
-        <section className="panel">
-          <h2>Local-only guarantees and limits</h2>
-          <ul>
-            <li>The image is decoded in your browser using the native decoder when available and a bundled pure-JavaScript fallback otherwise; the image is not uploaded by this page.</li>
-            <li>Links are checked with SATARK's own rules. No outside reputation or AI service is used.</li>
-            <li>This page does not fetch or execute the decoded destination and cannot guarantee detection across all browsers.</li>
-          </ul>
-        </section>
       </div>
     </main>
   );
