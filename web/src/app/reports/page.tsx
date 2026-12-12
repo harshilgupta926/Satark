@@ -89,7 +89,7 @@ export default function ReportsPage() {
       'Category: ' + analysis.threat_category,
       'Risk signal: ' + analysis.risk_score + '/100',
       'Summary: ' + analysis.summary,
-      'Deterministic signals: ' + (analysis.deterministic_signals.join('; ') || 'None reported'),
+      'Warning signs found: ' + (analysis.deterministic_signals.join('; ') || 'None reported'),
       'Indicators: ' + (analysis.key_indicators.join('; ') || 'None reported'),
       'Recommendations: ' + (analysis.recommendations.join('; ') || 'None reported'),
       'Limitations: ' + (analysis.limitations.join('; ') || 'See analysis notice'),
@@ -131,8 +131,8 @@ export default function ReportsPage() {
     const sections = [
       ...(notes ? [{ heading: 'Review notes', body: notes }] : []),
       ...(analysis ? [
-        { heading: 'Executive & Analysis Summary', body: `${analysis.threat_category} · heuristic priority ${analysis.risk_score}/100\n${analysis.summary}` },
-        { heading: 'Deterministic Signals', body: analysis.deterministic_signals.join('\n') || 'None reported' },
+        { heading: 'Executive & Analysis Summary', body: `${analysis.threat_category} · triage score ${analysis.risk_score}/100\n${analysis.summary}` },
+        { heading: 'Warning Signs Found', body: analysis.deterministic_signals.join('\n') || 'None reported' },
         { heading: 'Indicators', body: analysis.key_indicators.join('\n') || 'None reported' },
         { heading: 'Recommendations', body: analysis.recommendations.join('\n') || 'None reported' },
         { heading: 'Methodology & Limitations', body: `${analysis.limitations.join('\n')}\nModel/method: ${analysis.model}\nCaptured: ${savedAnalysis?.created_at}` },
@@ -158,8 +158,8 @@ ${sections.map(s => `<section><h2>${escapeHtml(s.heading)}</h2><pre>${escapeHtml
     const sections = [
       ...(notes ? [{ heading: 'Review notes', body: notes }] : []),
       ...(analysis ? [
-        { heading: 'Analysis summary', body: `${analysis.threat_category} · heuristic priority ${analysis.risk_score}/100\n${analysis.summary}` },
-        { heading: 'Deterministic signals', body: analysis.deterministic_signals.join('\n') || 'None reported' },
+        { heading: 'Analysis summary', body: `${analysis.threat_category} · triage score ${analysis.risk_score}/100\n${analysis.summary}` },
+        { heading: 'Warning signs found', body: analysis.deterministic_signals.join('\n') || 'None reported' },
         { heading: 'Indicators', body: analysis.key_indicators.join('\n') || 'None reported' },
         { heading: 'Recommendations', body: analysis.recommendations.join('\n') || 'None reported' },
         { heading: 'Limitations and method', body: `${analysis.limitations.join('\n')}\nModel/method: ${analysis.model}\nCaptured: ${savedAnalysis?.created_at}` },

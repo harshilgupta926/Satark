@@ -98,7 +98,7 @@ export default function PersistentReports({notes,analysis}:{notes:string;analysi
         analysis_snapshot:analysis,
         limitations:[
           'Report is an immutable snapshot of the persisted case evidence, findings, and notes at generation time.',
-          'AI or deterministic analysis results are triage findings and are not independently verified facts.',
+          'Automated findings are leads for review, not independently verified facts.',
           'The report digest detects snapshot changes relative to the saved digest; it does not prove source authenticity.',
         ],
       };

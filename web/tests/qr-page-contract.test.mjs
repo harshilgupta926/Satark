@@ -26,9 +26,9 @@ test('QR page uses bounded local decoding and never fetches decoded URLs', async
 
 test('capability directory labels local media tools and their limits honestly', async () => {
   const source = await readFile(new URL('../src/app/tools/page.tsx', import.meta.url), 'utf8');
-  assert.ok(source.includes('QR-code investigation'));
-  assert.ok(source.includes('PDF & text document review'));
-  assert.ok(source.includes('Video frame sampling'));
+  assert.ok(source.includes('QR code decoder'));
+  assert.ok(source.includes('Document review'));
+  assert.ok(source.includes('Video frames'));
   assert.ok(source.includes('Optional English OCR covers up to 10 low-text'));
   assert.ok(source.includes('does not analyze audio'));
 });

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import SiteHeader from '../site-header';
 import { useLocalMode } from '../local-workspace-panel';
-import FirstlightReadiness from '../../components/firstlight-readiness';
 import { confirmMfaEnrollment, createTenant, disableMfa, getMfaStatus, getSession, listMyTenants, listWorkspaceInvitations, requestEmailVerification, requestPasswordReset, revokeWorkspaceInvitation, sendWorkspaceInvitation, setActiveTenant, signIn, signOut, signUp, startMfaEnrollment, type SatarkSession, type SatarkTenant } from '../../lib/satark-auth';
 
 export default function LoginPage() {
@@ -223,19 +222,20 @@ export default function LoginPage() {
           <div className="auth-aside">
             <div className="eyebrow">Secure workspace access</div>
             <h1>Investigations that <span>remember.</span></h1>
-            <p className="lead">Sign in to access tenant-scoped incidents, evidence, and investigation history. Your access is enforced by SATARK-managed authentication and tenant-scoped backend authorization.</p>
+            <p className="lead">Sign in to your team’s incidents, evidence and investigation history. Only members of a workspace can see what is inside it.</p>
             <div className="info-panel">
-              <strong>Access model</strong>
-              <p className="muted">Workspace membership controls access. The browser never receives a service-role credential. A newly created workspace grants owner access only to the signed-in account.</p>
+              <strong>Who can see what</strong>
+              <p className="muted">Each workspace has its own members and roles. When you create a workspace, you are its owner and decide who else joins.</p>
             </div>
-            <FirstlightReadiness />
-            <Link className="btn btn-secondary" href="/investigate">Continue to public investigation tools ↗</Link>
+            <Link className="btn btn-secondary" href="/investigate">Use the free checks without an account ↗</Link>
           </div>
           <section className="form-panel auth-card" aria-labelledby="auth-title">
             {!session ? <>
-              <div className="card-head"><span>Identity</span><span className="pill">{mode === 'signin' ? 'Sign in' : 'Create account'}</span></div>
-              <h2 id="auth-title">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
-              <p className="muted">SATARK manages your password and session. Account recovery requires configured SMTP email delivery.</p>
+              <div className="card-head"><span>Account</span><span className="pill">{recovering ? 'Recovery' : mode === 'signin' ? 'Sign in' : 'Create account'}</span></div>
+              {!recovering && <>
+                <h2 id="auth-title">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+                <p className="muted">Your password and session are handled by SATARK.</p>
+              </>}
               {recovering ? <>
                 <h2 id="auth-title">Recover your account</h2>
                 <p className="muted">Enter your account email. For privacy, we show the same confirmation whether or not an account exists.</p>

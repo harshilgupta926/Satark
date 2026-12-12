@@ -68,12 +68,12 @@ export default function FirstlightReadiness() {
           <div className="panel-kicker">Service status</div>
           <h2 id="fl-readiness-title">What this workspace can use right now.</h2>
         </div>
-        <span className="fl-readiness-state">{unavailable ? 'STATUS UNAVAILABLE' : !snapshot ? 'CHECKING…' : snapshot.healthProbesRun ? 'HEALTH CHECKED' : 'FROM SETTINGS'}</span>
+        {(unavailable || !snapshot) && <span className="fl-readiness-state">{unavailable ? 'STATUS UNAVAILABLE' : 'CHECKING…'}</span>}
       </div>
       {unavailable ? (
-        <p className="fl-readiness-note" role="status">Status could not be loaded. Do not assume telemetry, storage or response services are available.</p>
+        <p className="fl-readiness-note" role="status">Status could not be loaded. Refresh the page to try again.</p>
       ) : !snapshot ? (
-        <p className="fl-readiness-note" role="status">Reading this deployment's settings. No secrets are shown.</p>
+        <p className="fl-readiness-note" role="status">Checking what this workspace offers…</p>
       ) : (
         <>
           <div className="fl-capability-grid">
@@ -87,11 +87,7 @@ export default function FirstlightReadiness() {
               </article>
             ))}
           </div>
-          <p className="fl-readiness-note">
-            Read {new Date(snapshot.generatedAt).toLocaleString('en-IN')}. {snapshot.healthProbesRun
-              ? 'The server ran a health check.'
-              : 'Statuses come from settings, not live probes.'} A connected service is confirmed only when you use it.
-          </p>
+          <p className="fl-readiness-note">Each connected service is checked the first time you use it.</p>
         </>
       )}
     </section>

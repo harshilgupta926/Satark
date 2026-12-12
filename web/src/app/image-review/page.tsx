@@ -403,7 +403,7 @@ export default function ImageReviewPage() {
               <p><strong>Error Level Analysis (ELA mean / std):</strong> {inspection.elaMean === null || inspection.elaStd === null ? 'Unavailable' : `${inspection.elaMean.toFixed(2)} / ${inspection.elaStd.toFixed(2)}`}</p>
               <p><strong>High-frequency edge residual:</strong> {inspection.lapMean === null ? 'Unavailable' : inspection.lapMean.toFixed(2)}</p>
               <p><strong>Flat-region ratio:</strong> {inspection.flatRatio === null ? 'Unavailable' : `${(inspection.flatRatio * 100).toFixed(1)}%`}</p>
-              <p className="hint">Experimental image-forensic triage signal (Error Level Analysis, edge residual, and flat-region heuristics). Treat as a supporting lead alongside metadata and QR/URL checks, not a standalone authenticity verdict.</p>
+              <p className="hint">Experimental image-forensic triage signal: a supporting lead to weigh alongside the metadata and any QR or link checks, never a verdict on whether the image is genuine.</p>
             </div>
             {inspection.elaPreview && (
               <div className="info-panel">
