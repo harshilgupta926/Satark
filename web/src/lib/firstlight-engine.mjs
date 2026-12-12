@@ -13,7 +13,7 @@
 import attackCatalog from './firstlight-attack-techniques.json' with { type: 'json' };
 import { correlateEvidence } from './firstlight-correlation.mjs';
 
-export const RULE_VERSION = '1.1.0';
+export const RULE_VERSION = '1.2.0';
 export const RULE_REVIEW_DATE = '2026-12-03';
 export const RULE_AUTHOR = 'SATARK maintainers';
 
@@ -28,11 +28,14 @@ const RULES = {
   'Potentially suspicious network activity': { rule_id: 'FL-NETWORK-001', description: 'Flags network activity summaries with indicators that merit destination and process review.', severity: 'medium', attack_techniques: [], logic_type: 'network_indicator_heuristic', limitations: ['Destination reputation is not independently checked; temporal correlation does not prove causation.'], false_positive_notes: ['Shared hosting, CDNs, security scanners, and newly provisioned services can appear unusual.'], test_fixture_refs: ['tests/test_firstlight_rules.py'] },
   'Possible data staging': { rule_id: 'FL-DISCOVERY-001', description: 'Flags file paths or archive names that may indicate data staging for further investigation.', severity: 'high', attack_techniques: ['T1074'], logic_type: 'file_path_heuristic', limitations: ['File paths and archive names do not prove collection, staging, or exfiltration.'], false_positive_notes: ['Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns.'], test_fixture_refs: ['tests/test_firstlight_rules.py'] },
   'Follow-on identity session': { rule_id: 'FL-IDENTITY-003', description: 'Correlates a session event with a preceding authentication event for analyst review.', severity: 'info', attack_techniques: ['T1078'], logic_type: 'temporal_correlation', limitations: ['A session following authentication is expected in normal activity; verify account and session provenance.'], false_positive_notes: ['Normal application sessions and token refresh activity commonly follow authentication.'], test_fixture_refs: ['tests/test_firstlight_rules.py'] },
-  'Repeated failed endpoint authentications': { rule_id: 'FL-NATIVE-AUTH-001', description: 'Flags at least five failed authentication events from one source IP within five minutes on a native sensor.', severity: 'high', attack_techniques: ['T1110'], logic_type: 'time_window_threshold', limitations: ['A failure burst does not prove password guessing, account compromise, or intent.'], false_positive_notes: ['Shared NAT, scanners, misconfigured clients, and mistyped credentials can produce bursts.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_auth_failure_burst'], review_date: '2026-12-08' },
-  'Successful authentication after a failure burst': { rule_id: 'FL-NATIVE-AUTH-002', description: 'Flags a successful authentication from the same source IP within thirty minutes after a five-failure burst.', severity: 'critical', attack_techniques: ['T1110', 'T1078'], logic_type: 'sequence_correlation', limitations: ['The sequence is a triage signal and does not establish that credentials were guessed or used by an adversary.'], false_positive_notes: ['Shared NAT, scanners, password resets, and legitimate users retrying credentials can produce this sequence.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_auth_success_after_failure_burst'], review_date: '2026-12-08' },
-  'Outbound connection to a commonly abused service port': { rule_id: 'FL-NATIVE-NET-001', description: 'Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports.', severity: 'medium', attack_techniques: [], logic_type: 'network_port_heuristic', limitations: ['Port and destination metadata alone do not establish command and control, process intent, or malicious payload.'], false_positive_notes: ['Legitimate remote administration, custom services, labs, and application protocols may use these ports.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_outbound_abused_port'], review_date: '2026-12-08' },
-  'Script-capable process launched from a temporary directory': { rule_id: 'FL-NATIVE-PROC-001', description: 'Flags script-capable processes whose executable path is under a temporary or shared-memory directory.', severity: 'high', attack_techniques: ['T1059'], logic_type: 'process_path_heuristic', limitations: ['The rule does not inspect script contents, parent process, command line, or execution intent.'], false_positive_notes: ['Installers, package managers, test runners, and legitimate temporary scripts can match.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_temp_directory_script_process'], review_date: '2026-12-08' },
+  'Repeated failed endpoint authentications': { rule_id: 'FL-NATIVE-AUTH-001', description: 'Flags at least four failed authentication events from one source IP within five minutes, at least five spread over two hours, or at least ten from three or more sources in one IPv4 /24 within five minutes, on a native sensor.', severity: 'high', attack_techniques: ['T1110'], logic_type: 'time_window_threshold', limitations: ['A failure burst does not prove password guessing, account compromise, or intent.'], false_positive_notes: ['Shared NAT, scanners, misconfigured clients, and mistyped credentials can produce bursts.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_auth_failure_burst'], review_date: '2026-12-08' },
+  'Successful authentication after a failure burst': { rule_id: 'FL-NATIVE-AUTH-002', description: 'Flags a successful authentication from the same source (or any source in the same distributed-guessing /24) within thirty minutes after a failure pattern.', severity: 'critical', attack_techniques: ['T1110', 'T1078'], logic_type: 'sequence_correlation', limitations: ['The sequence is a triage signal and does not establish that credentials were guessed or used by an adversary.'], false_positive_notes: ['Shared NAT, scanners, password resets, and legitimate users retrying credentials can produce this sequence.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_auth_success_after_failure_burst'], review_date: '2026-12-08' },
+  'Outbound connection to a commonly abused service port': { rule_id: 'FL-NATIVE-NET-001', description: 'Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports; IRC (6667) alerts only beside a script-capable temporary-directory process within fifteen minutes.', severity: 'medium', attack_techniques: [], logic_type: 'network_port_heuristic', limitations: ['Port and destination metadata alone do not establish command and control, process intent, or malicious payload.'], false_positive_notes: ['Legitimate remote administration, custom services, labs, and application protocols may use these ports.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_outbound_abused_port'], review_date: '2026-12-08' },
+  'Script-capable process launched from a temporary directory': { rule_id: 'FL-NATIVE-PROC-001', description: 'Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.', severity: 'high', attack_techniques: ['T1059'], logic_type: 'process_path_heuristic', limitations: ['The rule does not inspect script contents, parent process, command line, or execution intent.'], false_positive_notes: ['Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available.'], test_fixture_refs: ['tests/test_firstlight_engine.py::test_native_temp_directory_script_process'], review_date: '2026-12-08' },
 };
+
+const PACKAGE_BUILD_PREFIXES = ['/tmp/pip-', '/var/tmp/pip-', '/tmp/npm-', '/tmp/yarn--', '/tmp/cargo-install'];
+const PACKAGE_MANAGERS = ['pip', 'npm', 'yarn', 'cargo', 'python', 'node', 'apt', 'dpkg', 'make', 'setuptools'];
 
 export function ruleMetadata(title) {
   const entry = RULES[title];
@@ -250,6 +253,18 @@ export async function investigateCase(caseObj, evidence, options = {}) {
 
   const records = [...validRecords.entries()];
   const nativeAuth = new Map();
+  // IRC (6667) is common legitimate traffic: it alerts only beside a script-capable process
+  // running from a temporary directory within fifteen minutes.
+  const tempScriptTimes = [];
+  for (const [, rec] of records) {
+    const recDetails = isObject(get(rec, 'details', {})) ? get(rec, 'details', {}) : {};
+    const ctx = recDetails.provider === 'firstlight-native-sensor' && isObject(recDetails.details) ? recDetails.details : recDetails;
+    if (strGet(rec, 'kind').toLowerCase() === 'process_start' &&
+        containsAny(strGet(ctx, 'process').toLowerCase(), ['powershell', 'wscript', 'cscript', 'cmd.exe', 'bash', 'python']) &&
+        ['/tmp/', '/var/tmp/', '/dev/shm/'].some(prefix => strGet(ctx, 'executable').toLowerCase().startsWith(prefix))) {
+      tempScriptTimes.push(timestampMs(get(rec, 'timestamp', null)));
+    }
+  }
   for (const [evidenceId, record] of records) {
     const kind = strGet(record, 'kind').toLowerCase();
     const source = strGet(record, 'source').toLowerCase();
@@ -315,13 +330,19 @@ export async function investigateCase(caseObj, evidence, options = {}) {
     if (nativeProvider && kind === 'network_connection') {
       const remoteIp = strGet(nativeDetails, 'remote_ip');
       const remotePort = get(nativeDetails, 'remote_port', null);
-      if (isGlobalIp(remoteIp) && [1337, 2323, 4444, 5555, 6667, 31337].includes(remotePort)) {
+      const observedAt = timestampMs(get(record, 'timestamp', null));
+      const corroborated = remotePort !== 6667 || tempScriptTimes.some(moment => Math.abs(observedAt - moment) <= 15 * 60 * 1000);
+      if (isGlobalIp(remoteIp) && corroborated && [1337, 2323, 4444, 5555, 6667, 31337].includes(remotePort)) {
         addRule('Outbound connection to a commonly abused service port',
           'The native Linux sensor observed an outbound connection to a public address on a port sometimes associated with remote-control or botnet services. Port usage alone is not proof of compromise; validate the destination, process owner and business context.',
           'medium', [evidenceId], 'low');
       }
     }
-    if (nativeProvider && kind === 'process_start' && scriptProcess &&
+    const lineage = Array.isArray(processContext.lineage) ? processContext.lineage : [];
+    const ancestry = [parent, ...lineage.map(name => pyStr(name).toLowerCase())].join(' ');
+    const packageBuild = PACKAGE_BUILD_PREFIXES.some(prefix => executable.startsWith(prefix)) &&
+      (!ancestry.trim() || PACKAGE_MANAGERS.some(manager => ancestry.includes(manager)));
+    if (nativeProvider && kind === 'process_start' && scriptProcess && !packageBuild &&
         ['/tmp/', '/var/tmp/', '/dev/shm/'].some(prefix => executable.startsWith(prefix))) {
       addRule('Script-capable process launched from a temporary directory',
         'The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.',
@@ -332,7 +353,7 @@ export async function investigateCase(caseObj, evidence, options = {}) {
       const observed = timestampMs(get(record, 'timestamp', null));
       if (Number.isFinite(observed)) {
         const group = nativeAuth.get(nativeDetails.source_ip) || [];
-        group.push({ observed, evidenceId, kind });
+        group.push({ observed, evidenceId, kind, ip: nativeDetails.source_ip });
         nativeAuth.set(nativeDetails.source_ip, group);
       }
     }
@@ -381,31 +402,69 @@ export async function investigateCase(caseObj, evidence, options = {}) {
     }
   }
 
+  const windowHit = (items, windowMs, threshold, minSources = 1) => {
+    let first = 0;
+    let best = null;
+    for (let last = 0; last < items.length; last++) {
+      while (first < last && items[last].observed - items[first].observed > windowMs) first++;
+      if (last - first + 1 >= threshold) {
+        const burst = items.slice(first, last + 1);
+        if (new Set(burst.map(item => item.ip)).size >= minSources && (best === null || burst.length > best.burst.length)) {
+          best = { burst, burstEnd: items[last].observed };
+        }
+      }
+    }
+    return best;
+  };
+  const reportFailures = (label, burst, burstEnd, authEvents, note) => {
+    addRule('Repeated failed endpoint authentications',
+      `${note} on a FIRSTLIGHT native-sensor endpoint. Shared NAT, scanners and mistyped credentials can produce similar patterns; validate the endpoint and source context.`,
+      'high', burst.slice(-20).map(item => item.evidenceId), 'medium');
+    const laterSuccess = authEvents.find(item => item.kind === 'auth_success' &&
+      item.observed >= burstEnd && item.observed <= burstEnd + 30 * 60 * 1000);
+    if (laterSuccess) {
+      addRule('Successful authentication after a failure burst',
+        `A successful authentication from ${laterSuccess.ip} followed the failure pattern for ${label} within 30 minutes. This sequence is a triage signal, not proof that credentials were guessed.`,
+        'critical', burst.slice(-5).map(item => item.evidenceId).concat([laterSuccess.evidenceId]), 'medium');
+    }
+  };
+  const ipv4Network = address => {
+    const parts = address.split('.');
+    if (parts.length === 4 && parts.every(part => /^[0-9]{1,3}$/.test(part) && Number(part) <= 255)) return `${parts.slice(0, 3).join('.')}.0/24`;
+    return null;
+  };
+
+  const alertedSources = new Set();
   for (const [sourceIp, authEvents] of nativeAuth) {
     authEvents.sort((a, b) => a.observed - b.observed);
     const failures = authEvents.filter(item => item.kind === 'auth_failed');
-    let start = 0;
-    let burstRefs = [];
-    let burstEnd = null;
-    for (let end = 0; end < failures.length; end++) {
-      while (start < end && failures[end].observed - failures[start].observed > 5 * 60 * 1000) start++;
-      if (end - start + 1 >= 5) {
-        burstRefs = failures.slice(start, end + 1).slice(-20).map(item => item.evidenceId);
-        burstEnd = failures[end].observed;
-        break;
-      }
+    const fast = windowHit(failures, 5 * 60 * 1000, 4);
+    const hit = fast || windowHit(failures, 2 * 3600 * 1000, 5);
+    if (hit) {
+      alertedSources.add(sourceIp);
+      const note = fast
+        ? `At least four failed authentication events from source ${sourceIp} occurred within five minutes`
+        : `At least five failed authentication events from source ${sourceIp} were spread over up to two hours (a slow guessing pattern)`;
+      reportFailures(sourceIp, hit.burst, hit.burstEnd, authEvents, note);
     }
-    if (burstEnd !== null) {
-      addRule('Repeated failed endpoint authentications',
-        `At least five failed authentication events from source ${sourceIp} occurred within five minutes on a FIRSTLIGHT native-sensor endpoint. Shared NAT, scanners and mistyped credentials can produce similar patterns; validate the endpoint and source context.`,
-        'high', burstRefs, 'medium');
-      const laterSuccess = authEvents.find(item => item.kind === 'auth_success' &&
-        item.observed >= burstEnd && item.observed <= burstEnd + 30 * 60 * 1000);
-      if (laterSuccess) {
-        addRule('Successful authentication after a failure burst',
-          `A successful authentication from ${sourceIp} followed a five-failure burst within 30 minutes. This sequence is a triage signal, not proof that credentials were guessed.`,
-          'critical', burstRefs.slice(-5).concat([laterSuccess.evidenceId]), 'medium');
-      }
+  }
+
+  // Distributed guessing: many sources in one IPv4 /24 each below the per-source threshold.
+  const networks = new Map();
+  for (const [sourceIp, authEvents] of nativeAuth) {
+    const network = ipv4Network(sourceIp);
+    if (network) networks.set(network, (networks.get(network) || []).concat(authEvents));
+  }
+  for (const [network, authEvents] of networks) {
+    const members = new Set(authEvents.map(item => item.ip));
+    if (members.size < 3 || [...members].some(ip => alertedSources.has(ip))) continue;
+    authEvents.sort((a, b) => a.observed - b.observed);
+    const failures = authEvents.filter(item => item.kind === 'auth_failed');
+    const hit = windowHit(failures, 5 * 60 * 1000, 10, 3);
+    if (hit) {
+      const sources = new Set(hit.burst.map(item => item.ip)).size;
+      reportFailures(network, hit.burst, hit.burstEnd, authEvents,
+        `At least ten failed authentication events from ${sources} different sources in ${network} occurred within five minutes (distributed guessing)`);
     }
   }
 
@@ -461,7 +520,124 @@ export async function investigateCase(caseObj, evidence, options = {}) {
     orchestrator: { status: 'completed', mode: 'bounded_deterministic', strategy: 'Preserve → triage → detect/correlate → reconstruct → verify',
       agent_count: agentTrace.length, model_agents_enabled: false,
       note: 'Named stages are deterministic workflow agents in this prototype, not independent LLM agents.' },
-    agents: agentTrace, agent_trace: agentTrace, findings, correlations, evidence_priorities: evidencePriorities, timeline, gaps };
+    agents: agentTrace, agent_trace: agentTrace, findings, correlations, finding_groups: groupFindings(findings, validRecords),
+    evidence_priorities: evidencePriorities, timeline, gaps };
+}
+
+// ---------- alert grouping (mirrors firstlight_engine.group_findings) ----------
+const GROUP_GAP_MS = 60 * 60 * 1000;
+const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
+const CONFIDENCE_RANK = { low: 0, medium: 1, high: 2 };
+
+function firstText(mappings, keys) {
+  for (const key of keys) {
+    for (const mapping of mappings) {
+      const value = get(mapping, key, null);
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return '';
+}
+
+/** The entity a finding concerns: endpoint, else account, else source address; structured fields only. */
+function recordEntity(records) {
+  const scopes = [];
+  for (const record of records) {
+    const details = isObject(get(record, 'details', null)) ? record.details : {};
+    const inner = details.provider === 'firstlight-native-sensor' && isObject(details.details) ? details.details : {};
+    scopes.push(details, inner);
+  }
+  const endpoint = firstText(scopes, ['agent_id', 'host', 'hostname']);
+  if (endpoint) return ['endpoint', endpoint];
+  const account = firstText(scopes, ['account', 'user', 'username']);
+  if (account) return ['account', account.toLowerCase()];
+  const address = firstText(scopes, ['source_ip', 'src_ip']);
+  if (address) return ['source_ip', address];
+  return ['unattributed', ''];
+}
+
+function highest(values, ranks, fallback) {
+  let best = null;
+  for (const value of values) {
+    const candidate = value ?? fallback;
+    if (best === null || (ranks[candidate] ?? 0) > (ranks[best] ?? 0)) best = candidate;
+  }
+  return best;
+}
+
+/** Group findings from the same rule about the same entity; findings are listed, never merged or dropped. */
+export function groupFindings(findings, validRecords) {
+  const members = [];
+  findings.forEach((item, order) => {
+    const refs = (item.evidence_ids || []).filter(ref => validRecords.has(ref));
+    if (!refs.length || item.rule_id === undefined || item.rule_id === null || item.rule_id === 'FL-GENERIC-000') return;
+    const cited = refs.map(ref => validRecords.get(ref));
+    const stamps = cited.map(record => timestampMs(get(record, 'timestamp', null)));
+    let startIndex = 0, endIndex = 0;
+    stamps.forEach((stamp, index) => {
+      if (stamp < stamps[startIndex]) startIndex = index;
+      if (stamp > stamps[endIndex]) endIndex = index;
+    });
+    const start = stamps[startIndex], end = stamps[endIndex];
+    members.push({ order, finding: item, entity: recordEntity(cited), start, end,
+      first_seen: Number.isFinite(start) ? get(cited[startIndex], 'timestamp', null) : null,
+      last_seen: Number.isFinite(end) ? get(cited[endIndex], 'timestamp', null) : null });
+  });
+
+  const buckets = new Map();
+  for (const member of members) {
+    const key = [pyStr(member.finding.rule_id), ...member.entity].join('\u0000');
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(member);
+  }
+  const groups = [];
+  for (const bucket of buckets.values()) {
+    bucket.sort((a, b) => cmpNum(a.start, b.start) || a.order - b.order);
+    let current = [];
+    let latest = null;
+    for (const member of bucket) {
+      if (current.length && member.start - latest > GROUP_GAP_MS) { groups.push(current); current = []; }
+      if (!current.length) latest = member.end;
+      current.push(member);
+      latest = Math.max(latest, member.end);
+    }
+    if (current.length) groups.push(current);
+  }
+  const minOrder = group => Math.min(...group.map(member => member.order));
+  groups.sort((a, b) => minOrder(a) - minOrder(b));
+
+  const labels = { endpoint: v => 'endpoint ' + v, account: v => 'account ' + v, source_ip: v => 'source ' + v,
+    unattributed: () => 'no recorded endpoint, account or source' };
+  return groups.map((group, index) => {
+    const head = group[0].finding;
+    const [entityType, entityValue] = group[0].entity;
+    const evidenceIds = [...new Set(group.flatMap(member => member.finding.evidence_ids.filter(ref => validRecords.has(ref))))];
+    const first = group.reduce((best, member) => (cmpNum(member.start, best.start) || member.order - best.order) < 0 ? member : best);
+    const last = group.reduce((best, member) => (cmpNum(member.end, best.end) || best.order - member.order) > 0 ? member : best);
+    const count = group.length;
+    const span = !(first.first_seen && last.last_seen) ? 'with no valid source time'
+      : first.first_seen === last.last_seen ? `at ${first.first_seen}` : `between ${first.first_seen} and ${last.last_seen}`;
+    const reason = count > 1
+      ? 'Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.'
+      : 'No other finding from this rule about this entity is within 60 minutes of it.';
+    return {
+      group_id: 'G-' + String(index + 1).padStart(3, '0'),
+      rule_id: head.rule_id,
+      title: head.title,
+      entity_type: entityType,
+      entity_value: entityValue,
+      finding_ids: group.map(member => member.finding.finding_id),
+      finding_count: count,
+      evidence_ids: evidenceIds,
+      first_seen: first.first_seen,
+      last_seen: last.last_seen,
+      severity: highest(group.map(member => member.finding.severity), SEVERITY_RANK, 'info'),
+      confidence: highest(group.map(member => member.finding.confidence), CONFIDENCE_RANK, 'low'),
+      timeline: group.map(member => ({ finding_id: member.finding.finding_id, first_seen: member.first_seen,
+        last_seen: member.last_seen, evidence_ids: member.finding.evidence_ids })),
+      explanation: `${count} finding${count === 1 ? '' : 's'} from rule ${head.rule_id} about ${labels[entityType](entityValue)}, ${span}. ${reason}`,
+    };
+  });
 }
 
 function isGlobalIp(value) {

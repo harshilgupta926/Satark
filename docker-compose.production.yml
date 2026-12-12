@@ -46,11 +46,11 @@ services:
       SATARK_REQUIRE_EMAIL_VERIFICATION: ${SATARK_REQUIRE_EMAIL_VERIFICATION:-true}
       SATARK_REQUIRE_MFA: ${SATARK_REQUIRE_MFA:-true}
       SATARK_MFA_ENCRYPTION_KEY: ${SATARK_MFA_ENCRYPTION_KEY:?Set a stable Fernet key}
-      SATARK_SMTP_HOST: ${SATARK_SMTP_HOST:?Configure SMTP}
+      SATARK_SMTP_HOST: ${SATARK_SMTP_HOST:-}
       SATARK_SMTP_PORT: ${SATARK_SMTP_PORT:-587}
-      SATARK_SMTP_USERNAME: ${SATARK_SMTP_USERNAME:?Configure SMTP}
-      SATARK_SMTP_PASSWORD: ${SATARK_SMTP_PASSWORD:?Configure SMTP}
-      SATARK_SMTP_FROM: ${SATARK_SMTP_FROM:?Configure SMTP}
+      SATARK_SMTP_USERNAME: ${SATARK_SMTP_USERNAME:-}
+      SATARK_SMTP_PASSWORD: ${SATARK_SMTP_PASSWORD:-}
+      SATARK_SMTP_FROM: ${SATARK_SMTP_FROM:-}
       SATARK_SMTP_USE_SSL: ${SATARK_SMTP_USE_SSL:-false}
       FIRSTLIGHT_API_TOKEN: ${FIRSTLIGHT_API_TOKEN:?Set an independent 32+ byte random API token}
       FIRSTLIGHT_SENSOR_ENCRYPTION_KEY: ${FIRSTLIGHT_SENSOR_ENCRYPTION_KEY:-}
@@ -179,8 +179,11 @@ services:
     environment:
       NODE_ENV: production
       SATARK_API_INTERNAL_URL: http://firstlight-api:8788
-      FIRSTLIGHT_API_URL: http://firstlight-api:8788
-      FIRSTLIGHT_API_TOKEN: ${FIRSTLIGHT_API_TOKEN:?Set an independent 32+ byte random API token}
+      # The web tier proxies with the user's session and never needs the API's
+      # service token or sensor keys. These report only whether the API has them.
+      FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: "${FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS:+1}${FIRSTLIGHT_SENSOR_ENCRYPTION_KEY:+1}"
+      FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED: "${FIRSTLIGHT_NATIVE_PROTECTED_NETWORKS:+1}"
+      SATARK_ENABLE_LIVE_RESPONSE: ${SATARK_ENABLE_LIVE_RESPONSE:-false}
       # Shared rate limiting through the self-hosted Redis REST proxy below
       # (same protocol as Upstash, so no hosted account is needed).
       UPSTASH_REDIS_REST_URL: http://redis-rest:80

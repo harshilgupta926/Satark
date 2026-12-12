@@ -1092,16 +1092,17 @@ def _assert_postgres_runtime_role_is_safe(connection) -> None:
 @router.get("/health/storage")
 def storage_health():
     try:
-        # A database can be healthy while required authentication controls are
-        # unusable. Fail readiness rather than advertising a secure deployment
-        # when mandatory MFA or email verification cannot actually operate.
+        # MFA encryption is required for a secure deployment when MFA is mandatory.
+        # SMTP is optional: without it, email-dependent operations fail closed, but
+        # existing verified accounts and investigations remain available.
         if mfa_required():
             mfa_fernet()
-        if email_verification_required() and not email_verification_public_base():
-            raise HTTPException(503, "Mandatory email verification requires valid public URL and SMTP configuration.")
         security_controls = {
             "mandatory_mfa": mfa_required(),
             "mandatory_email_verification": email_verification_required(),
+        }
+        optional_integrations = {
+            "email_delivery": "configured" if email_verification_public_base() else "unavailable",
         }
         with engine.connect() as connection:
             connection.exec_driver_sql("SELECT 1")
@@ -1159,7 +1160,7 @@ def storage_health():
                         or policies != len(POSTGRES_RLS_TABLES) or not function_ready):
                     raise HTTPException(503, "PostgreSQL migrations or tenant row-level security are incomplete.")
                 return {"status": "ok", "database": "connected", "provider": "self-hosted",
-                    "schema_ready": True, "schema_revision": revision, "tenant_rls": True, "security_controls": security_controls}
+                    "schema_ready": True, "schema_revision": revision, "tenant_rls": True, "security_controls": security_controls, "optional_integrations": optional_integrations}
             tables = set(connection.exec_driver_sql(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).scalars().all())
@@ -1173,7 +1174,7 @@ def storage_health():
                 ).scalar_one_or_none()
             return {"status": "ok", "database": "connected", "provider": "self-hosted",
                 "schema_ready": True, "schema_revision": revision or "local-bootstrap",
-                "tenant_rls": False, "security_controls": security_controls}
+                "tenant_rls": False, "security_controls": security_controls, "optional_integrations": optional_integrations}
     except HTTPException:
         raise
     except Exception:
@@ -2401,7 +2402,7 @@ def investigate_persisted_case(body: dict, user: User = Depends(current_user), d
     rows = db.scalars(select(Evidence).where(Evidence.tenant_id == tenant_id, Evidence.case_id == case_id).order_by(Evidence.observed_at.asc()).limit(501)).all()
     if len(rows) > 500:
         raise HTTPException(413, "Case evidence exceeds the 500-record investigation limit.")
-    from firstlight_engine import investigate_case, sha256_record
+    from firstlight_engine import investigate_case, sha256_record, stored_evidence_details
     envelopes = []
     integrity = []
     for row in rows:
@@ -2410,12 +2411,13 @@ def investigate_persisted_case(body: dict, user: User = Depends(current_user), d
         valid = hmac.compare_digest(actual, row.source_sha256)
         try:
             parsed = json.loads(raw.decode("utf-8")) if row.content_type == "application/json" else {}
-            details = row.metadata_json if isinstance(row.metadata_json, dict) and row.metadata_json else (parsed if isinstance(parsed, dict) else {})
-            if isinstance(details.get("source_details"), dict):
-                details = details["source_details"]
+            details = stored_evidence_details(row.metadata_json, parsed)
         except (ValueError, UnicodeDecodeError):
             details = {}
-        record = {"event_id": row.id, "timestamp": row.observed_at.isoformat(), "source": row.source_label,
+        # SQLite returns naive datetimes; stored times are UTC, so say so explicitly
+        # (the durable worker does the same) rather than leave clients to guess.
+        observed_at = row.observed_at if row.observed_at.tzinfo else row.observed_at.replace(tzinfo=timezone.utc)
+        record = {"event_id": row.id, "timestamp": observed_at.isoformat(), "source": row.source_label,
             "kind": row.event_kind, "summary": row.summary, "details": details if isinstance(details, dict) else {}}
         digest = sha256_record(record)
         integrity.append({"evidence_id": row.id, "valid": valid, "status": "VERIFIED" if valid else "HASH MISMATCH"})

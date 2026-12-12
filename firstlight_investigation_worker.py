@@ -16,7 +16,7 @@ from datetime import timedelta, timezone
 from fastapi import HTTPException
 from sqlalchemy import case, or_, select, update
 
-from firstlight_engine import investigate_case, sha256_record
+from firstlight_engine import investigate_case, sha256_record, stored_evidence_details
 from firstlight_agents import run_independent_agents
 from satark_backend import (
     Case, Evidence, Finding, InvestigationJob, Report, SessionLocal, audit,
@@ -176,11 +176,9 @@ class InvestigationJobWorker:
                 if valid and item.content_type == "application/json":
                     try:
                         parsed = json.loads(raw.decode("utf-8"))
-                        details = item.metadata_json if isinstance(item.metadata_json, dict) and item.metadata_json else (parsed if isinstance(parsed, dict) else {})
-                        # The web app stores the original event fields under metadata.source_details
-                        # (beside its own bookkeeping keys). Rules must read the event fields.
-                        if isinstance(details.get("source_details"), dict):
-                            details = details["source_details"]
+                        # Original event fields live under metadata.source_details; the
+                        # helper keeps the sensor's endpoint identity alongside them.
+                        details = stored_evidence_details(item.metadata_json, parsed)
                     except (ValueError, UnicodeDecodeError):
                         details = {}
                 observed_at = item.observed_at

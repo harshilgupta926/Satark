@@ -1,5 +1,6 @@
 """Bounded spool, compaction and recovery behaviour of the native journal."""
 from __future__ import annotations
+import os
 
 import json
 from pathlib import Path
@@ -25,6 +26,7 @@ def test_spool_is_bounded_and_rejects_instead_of_dropping(tmp_path):
         append_hash_chain(journal, events(50, 10), max_bytes=size + 10)
     assert journal.stat().st_size == size  # nothing partially written
     assert verify_hash_chain(journal) == (True, 3)
+@pytest.mark.skipif(os.name == "nt", reason="journal compaction relies on POSIX rename-over-open-file and os.fchmod")
 
 
 def test_compaction_keeps_unacknowledged_records_and_chain_continuity(tmp_path):
@@ -40,6 +42,7 @@ def test_compaction_keeps_unacknowledged_records_and_chain_continuity(tmp_path):
     assert verify_hash_chain(journal) == (True, 4)
     # compaction is idempotent for an already-compacted point
     assert compact_journal(journal, hashes[2]) == 0
+@pytest.mark.skipif(os.name == "nt", reason="journal compaction relies on POSIX rename-over-open-file and os.fchmod")
 
 
 def test_pending_events_resume_from_checkpoint_after_compaction(tmp_path):
@@ -51,6 +54,7 @@ def test_pending_events_resume_from_checkpoint_after_compaction(tmp_path):
     compact_journal(journal, last)
     rest, _, _ = agent.pending_events(journal, checkpoint)
     assert [e["event_id"] for e in rest] == [e["event_id"] for e in events(6)[4:]]
+@pytest.mark.skipif(os.name == "nt", reason="needs POSIX symlinks and os.fchmod")
 
 
 def test_compaction_refuses_unknown_ack_tampered_or_symlinked_journals(tmp_path):
@@ -92,6 +96,7 @@ def run(log, state_file):
     rows, state = parse_auth_log_incremental(log, state_file)
     write_json_atomic(state_file, state)
     return rows
+@pytest.mark.skipif(os.name == "nt", reason="journal spool relies on POSIX rename-over-open-file and os.fchmod")
 
 
 def test_partial_final_line_is_not_consumed_until_complete(tmp_path):
@@ -104,6 +109,7 @@ def test_partial_final_line_is_not_consumed_until_complete(tmp_path):
     more = run(log, state)
     assert len(more) == 1 and "bob" in more[0]["raw_excerpt"]
     assert more[0]["event_id"] != rows[0]["event_id"]
+@pytest.mark.skipif(os.name == "nt", reason="journal spool relies on POSIX rename-over-open-file and os.fchmod")
 
 
 def test_truncation_and_rotation_start_a_new_identity_generation(tmp_path):
@@ -120,6 +126,7 @@ def test_truncation_and_rotation_start_a_new_identity_generation(tmp_path):
     third = run(log, state)
     assert len(third) == 1
     assert third[0]["event_id"] not in {first[0]["event_id"], *(e["event_id"] for e in second)}
+@pytest.mark.skipif(os.name == "nt", reason="journal spool relies on POSIX rename-over-open-file and os.fchmod")
 
 
 def test_repeated_coverage_gap_notices_are_distinct_events(tmp_path):

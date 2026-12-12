@@ -171,6 +171,28 @@ def test_same_record_from_two_sensors_in_one_case_is_two_events(env):
     assert counts(env.engine) == (2, 2)
 
 
+def test_investigation_keeps_each_sensors_endpoint_identity_and_groups_by_it(env):
+    c = env.user("a@example.test")
+    tenant, case = env.workspace(c, "A")
+    (s1, k1), (s2, k2) = env.enroll(c, tenant, case, "web-01"), env.enroll(c, tenant, case, "db-01")
+    start = int(time.time()) - 600
+    for sensor, key, address in ((s1, k1, "203.0.113.9"), (s2, k2, "198.51.100.7")):
+        burst = [line_event(f"Failed password for root from {address} port 22 attempt {n}".encode(),
+                            cursor=f"1:2:{n * 80}", observed=start + n * 30) for n in range(5)]
+        assert post(c, sensor, key, burst).json()["persisted"] == 5
+    response = c.post("/api/firstlight/investigate", json={"tenant_id": tenant, "case_id": case}, headers=origin())
+    assert response.status_code == 200, response.text
+    investigation = response.json()["investigation"]
+    bursts = [g for g in investigation["finding_groups"] if g["rule_id"] == "FL-NATIVE-AUTH-001"]
+    assert sorted((g["entity_type"], g["entity_value"]) for g in bursts) == sorted([("endpoint", s1), ("endpoint", s2)])
+    assert {f["finding_id"] for g in bursts for f in g["timeline"]} <= {f["finding_id"] for f in investigation["findings"]}
+    agents = {c["indicator_value"] for c in investigation["correlations"] if c["indicator_type"] == "agent"}
+    assert agents == {s1, s2}
+    # Stored times are UTC; a zone-less time would be read as local time by browsers.
+    assert all(event["timestamp"].endswith("+00:00") for event in investigation["timeline"])
+    assert all(g["first_seen"].endswith("+00:00") for g in bursts)
+
+
 def test_same_event_id_in_two_tenants_does_not_collide(env):
     a, b = env.user("a@example.test"), env.user("b@example.test")
     ta, ca = env.workspace(a, "A")
