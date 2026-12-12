@@ -25,7 +25,7 @@ export default function LearnPage() {
         <LearnTabs current="/learn" />
         <div className="eyebrow">Practice</div>
         <h1>Pause. Verify. Then act.</h1>
-        <p className="lead">Practice spotting common social-engineering patterns. This short quiz is educational and does not certify a message as safe or malicious.</p>
+        <p className="lead">Learn the tricks scammers use, then test yourself.</p>
         <section className="academy-lessons" aria-labelledby="lessons-title">
           <h2 id="lessons-title">Six patterns worth recognising</h2>
           <div className="lesson-grid">

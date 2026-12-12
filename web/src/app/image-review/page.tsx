@@ -1,7 +1,6 @@
 'use client';
 
 import SiteHeader from '../site-header';
-import ServiceReadiness from '../../components/service-readiness';
 import { useEffect, useRef, useState } from 'react';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -344,10 +343,9 @@ export default function ImageReviewPage() {
     <main className="shell">
       <SiteHeader />
       <div className="container subpage" id="main-content" tabIndex={-1}>
-        <ServiceReadiness />
         <div className="eyebrow">Image review</div>
         <h1>Inspect the image. Keep the file local.</h1>
-        <p className="lead">Review image dimensions, basic metadata markers, and a SHA-256 fingerprint directly in your browser. No file upload or third-party image API is used.</p>
+        <p className="lead">Check an image’s details and fingerprint it, without uploading it.</p>
         <div className="notice-panel">
           <strong>Scope and limits</strong>
           <p>This is a metadata and integrity review, not a deepfake detector or proof of authenticity. Metadata can be removed, edited, or forged; a matching hash proves only that two byte sequences are identical.</p>
@@ -359,7 +357,6 @@ export default function ImageReviewPage() {
           <input id="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void inspectFile(file); }}
             disabled={busy} />
-          <p className="hint">The file is read in this browser tab only. It is not sent to SATARK servers, stored in browser history, or saved to session storage.</p>
           {busy && <div className="analysis-progress" role="status">Reading image headers, decoding within the size limit, and calculating SHA-256…</div>}
           {error && <div className="result error" role="alert">{error}</div>}
         </section>
@@ -395,7 +392,7 @@ export default function ImageReviewPage() {
           {inspection.metadataHints.length > 0
             ? <ul>{inspection.metadataHints.map(hint => <li key={hint}>{hint}</li>)}</ul>
             : <p>No common metadata marker was detected by this lightweight parser. This does not prove the image contains no metadata.</p>}
-          <p className="hint">Metadata marker detection is best-effort and does not extract every tag or validate the image's origin.</p>
+          <p className="hint">Metadata can be missing or edited, and cannot prove where an image came from.</p>
           <h3>Forensic &amp; synthetic-artifact advisory</h3>
           <div className="workspace-grid">
             <div className="info-panel">

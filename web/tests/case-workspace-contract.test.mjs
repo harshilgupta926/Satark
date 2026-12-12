@@ -52,7 +52,7 @@ test('case workspace is discoverable and included in browser acceptance', () => 
   assert.match(navigation, /href: '\/firstlight', label: 'Command'/);
   assert.match(navigation, /pathname === '\/cases' \|\| pathname === '\/reports'/, 'case and report routes should remain grouped under Command');
   assert.match(navigation, /toolDetailRoutes\.has\(pathname\)/, 'tool detail routes should remain grouped under Protect');
-  assert.match(homepage, /\['Cases', 'Keep cases, notes and evidence together/);
+  assert.match(fs.readFileSync(new URL('../src/components/mission-select.tsx', import.meta.url), 'utf8'), /href: '\/cases'/);
   assert.match(page, /\/firstlight\?case_id=/);
   assert.match(firstlightCasePanel, /get\('case_id'\)/);
   assert.match(firstlightCasePanel, /That case is not available in the currently selected workspace/);

@@ -17,19 +17,6 @@ export function useLocalMode(): LocalModeStatus {
   return useSyncExternalStore(subscribe, getLocalModeStatus, () => SERVER_STATUS);
 }
 
-/** Thin notice shown on every page while the browser-only workspace is in use. */
-export function LocalModeNotice() {
-  const { active, durable } = useLocalMode();
-  if (!active) return null;
-  return (
-    <div className="local-mode-bar" role="status">
-      <strong>Browser-only workspace</strong>
-      <span>{durable ? 'Your cases and evidence stay in this browser; nothing is uploaded.' : 'Storage is blocked here, so work is kept for this tab only.'}</span>
-      <span>Back up from “This device” in the menu.</span>
-    </div>
-  );
-}
-
 export function DeviceWorkspacePanel() {
   const { active, durable } = useLocalMode();
   const fileInput = useRef<HTMLInputElement>(null);

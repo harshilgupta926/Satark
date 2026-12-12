@@ -367,7 +367,7 @@ export default function MediaReviewPage() {
       <div className="container subpage local-review-page" id="main-content" tabIndex={-1}>
         <div className="eyebrow">Media</div>
         <h1>Inspect the <span>frames.</span></h1>
-        <p className="lead">Read browser-decoded metadata, fingerprint the original video file, and sample a handful of representative frames without uploading the media.</p>
+        <p className="lead">Check a video’s details and pull a few frames to look at, without uploading it.</p>
 
         <section className="form-panel local-review-intro" aria-labelledby="media-method-heading">
           <div className="panel-heading">
@@ -407,7 +407,6 @@ export default function MediaReviewPage() {
             <button type="button" className="btn btn-primary" onClick={() => void inspect()} disabled={!file || !metadata?.withinLimits || busy}>
               <ScanSearch size={16} /> {busy ? 'Sampling frames locally…' : 'Inspect six representative frames'}
             </button>
-            <span className="hint">The selected video is read via a local object URL; the page makes no remote media request.</span>
           </div>
         </section>
 
@@ -418,7 +417,7 @@ export default function MediaReviewPage() {
               <span className="safe-chip"><Activity size={14} /> {review.frames.length} LOCAL SAMPLES</span>
             </div>
             <div className="local-review-hash"><span><Fingerprint size={15} /> Original file SHA-256</span><code>{review.fileSha256}</code></div>
-            <p className="hint">Each preview is an independently encoded JPEG sample. Its hash is a reproducible identifier for that preview—not a hash of the source video's original decoded frame or a proof of provenance.</p>
+            <p className="hint">Each frame has its own fingerprint; it is not a fingerprint of the original video.</p>
             <div className="media-frame-grid">
               {review.frames.map(frame => <article className="media-frame-card" key={frame.index}>
                 <img src={frame.preview} alt={'Locally sampled video frame ' + frame.index + ' at ' + frame.timestampSeconds.toFixed(2) + ' seconds'} loading="lazy" decoding="async" />

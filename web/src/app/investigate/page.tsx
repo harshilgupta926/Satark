@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import SiteHeader from '../site-header';
 import { LatticeLoader, ThoughtLine } from '../../components/react-bits';
-import ServiceReadiness from '../../components/service-readiness';
 import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib/satark-auth';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
@@ -262,13 +261,12 @@ export default function InvestigatePage() {
     <main className="shell">
       <SiteHeader />
       <div className="container subpage" id="main-content" tabIndex={-1}>
-        <ServiceReadiness />
         <div className="eyebrow">Investigate</div>
         <h1>Start with the evidence.</h1>
-        <p className="lead">Submit a suspicious message or URL as text. SATARK checks it with its built-in rules. It never visits the link or runs a file.</p>
+        <p className="lead">Paste a suspicious message, email or link to see the warning signs behind it.</p>
         <section className="form-panel" aria-labelledby="investigation-title">
           <h2 id="investigation-title">New investigation</h2>
-          <p className="field-note">Checks run on built-in rules; no AI service or account is needed. If this site uses its own private AI model, your text goes only to that model. No third-party AI or reputation API is called in local-only mode. Never submit passwords, OTPs, private keys, or secrets.</p>
+          <p className="field-note">Your text is never sent to an outside AI or reputation service.</p>
           <label htmlFor="eml-file">Optional .eml email file (parsed locally, up to 256 KiB)</label>
           <input id="eml-file" type="file" accept=".eml,message/rfc822" disabled={busy} onChange={event => void loadEmlFile(event.target.files?.[0] ?? null)} />
           {emlInfo && (

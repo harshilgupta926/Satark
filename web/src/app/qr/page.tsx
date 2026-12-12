@@ -162,7 +162,7 @@ export default function QrPage() {
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">QR investigation</div>
         <h1>Decode first. Inspect locally.</h1>
-        <p className="lead">QR decoding happens in your browser. If a decoded value is an HTTP/HTTPS URL, SATARK can check the link without visiting it or sending it to any outside service.</p>
+        <p className="lead">Scan or upload a QR code to see what it contains before your phone opens it.</p>
         <section className="panel" aria-labelledby="upload-heading">
           <div className="eyebrow">Local processing</div>
           <h2 id="upload-heading">Choose a QR-code image</h2>

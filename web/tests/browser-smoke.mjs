@@ -172,20 +172,12 @@ async function inspectViewport(viewport, label) {
     assert.match(responseHeaders['strict-transport-security'] || '', /max-age=31536000/,
       `${label}: HSTS must be present on ${route.path}`);
     await page.locator('body').waitFor();
-    // Route transitions must be a fixed, temporary overlay, never normal-flow
-    // content that leaves a large brand card above every page.
-    await page.waitForFunction(() => {
-      const veil = document.querySelector('.route-veil');
-      return !!veil && getComputedStyle(veil).visibility === 'hidden';
-    });
-    const veilLayout = await page.locator('.route-veil').evaluate(element => ({
-      position: getComputedStyle(element).position,
-      opacity: getComputedStyle(element).opacity,
-      pointerEvents: getComputedStyle(element).pointerEvents,
+    // No navigation veil or pinned notice, and no deployment status readouts.
+    const chrome = await page.evaluate(() => ({
+      overlays: document.querySelectorAll('.route-veil, .local-mode-bar').length,
+      statusPanels: document.querySelectorAll('.fl-readiness, .readiness-banner, .ledger-state .risk-chip').length,
     }));
-    assert.equal(veilLayout.position, 'fixed', `${label}: route veil must not occupy document flow`);
-    assert.equal(veilLayout.opacity, '0', `${label}: route veil must be hidden when idle`);
-    assert.equal(veilLayout.pointerEvents, 'none', `${label}: hidden route veil must not block controls`);
+    assert.deepEqual(chrome, { overlays: 0, statusPanels: 0 }, `${label}: unexpected overlay or status panel on ${route.path}`);
 
     // Run axe against every primary route at every supported smoke viewport.
     await page.addScriptTag({ path: axePath });
@@ -252,31 +244,14 @@ async function inspectViewport(viewport, label) {
         `${label}: Escape should return keyboard focus to the mobile navigation toggle`);
     }
     if (route.path === '/firstlight') {
-      assert.match(bodyText, /what this workspace can use right now\./i,
-        `${label}: FIRSTLIGHT must show service status in plain words`);
-      const readiness = page.locator('.fl-readiness');
-      await readiness.waitFor({ state: 'visible' });
-      // The badge is shown only while loading or when status cannot be read.
-      const badge = readiness.locator('.fl-readiness-state');
-      if (await badge.count()) {
-        assert.match(await badge.innerText(), /STATUS UNAVAILABLE|CHECKING…/, `${label}: unexpected readiness badge`);
-      }
-      assert.doesNotMatch(await readiness.innerText(), /healthy/i,
-        `${label}: service status must not imply an unprobed service is healthy`);
+      assert.doesNotMatch(bodyText, /what this workspace can use right now/i, `${label}: FIRSTLIGHT must not show a settings readout`);
       // Do not let the route-scoped fixture affect the later sign-in smoke test.
       await page.evaluate(() => localStorage.removeItem('satark:auth-session:v1'));
     }
     if (route.path === '/') {
-      const disclosure = page.locator('.tools-disclosure');
-      // Force the disclosure into its expanded state instead of toggling it.
-      // A click is state-dependent and can accidentally close it if browser
-      // state or a prior interaction already left it open.
-      await disclosure.evaluate(element => { element.open = true; });
-      const qrLink = disclosure.getByRole('link', { name: /open qr decoder/i });
-      assert.equal(await qrLink.getAttribute('href'), '/qr', 'home QR capability must open the implemented local decoder');
-      const qrCard = disclosure.locator('.tool-card').filter({ hasText: 'QR code decoder' });
-      assert.match((await qrCard.textContent()) || '', /never visits the link/i,
-        'home QR copy must say the destination is never opened');
+      assert.doesNotMatch(bodyText, /your setup|what this site offers|what satark checks|modules|account needed|accounts needed/i,
+        `${label}: homepage must not show setup notes or counts`);
+      assert.equal(await page.locator('.sentinel-primary').getAttribute('href'), '/investigate');
     }
     if (!['/', '/login', '/reset-password', '/accept-invitation', '/verify-email'].includes(route.path)) {
       assert.equal(await page.locator('.nav-links a[aria-current="page"]').count(), 1,
