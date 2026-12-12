@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ModelArtifactTests(unittest.TestCase):
     def test_web_models_are_byte_identical_to_trained_models(self):
-        for name in ("url-host-v3.json", "message-v2.json", "email-v2.json", "pdf-v2.json"):
+        for name in ("url-host-v4.json", "message-v2.json", "email-v2.json", "pdf-v2.json"):
             self.assertEqual((ROOT / "ml/models" / name).read_bytes(), (ROOT / "web/src/lib/models" / name).read_bytes(), name)
 
     def test_parity_fixture_is_current(self):

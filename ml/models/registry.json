@@ -292,7 +292,7 @@
     },
     {
       "architecture": "L2 binary logistic regression (20,000 char 3-5-gram + structural host tokens)",
-      "artifact": "ml/models/url-host-v3.json",
+      "artifact": null,
       "artifact_bytes": 346352,
       "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
       "evaluation": {
@@ -327,14 +327,40 @@
       "name": "satark-url-host-v3",
       "previous_version": "satark-url-host-v2",
       "sha256": "4c20b121197d106887c8ecc93b0c023ba2ade2918426f686439d2e3ac29b215e",
-      "status": "production",
+      "status": "superseded",
       "task": "url-hostname-lexical",
       "thresholds": {
         "elevated": 0.543105,
         "high": 1.877457
       },
       "training_dataset": "UCI PhiUSIIL ID 967 (CC BY 4.0; hostname-only; 80,000 per class; registered-domain-disjoint 80/10/10)",
-      "version": "3.0.0"
+      "version": "3.0.0",
+      "archived_artifact": "ml/models/archive/url-host-v3.json"
+    },
+    {
+      "name": "satark-url-host-v4",
+      "task": "url-hostname-lexical",
+      "version": "4.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-host-v4.json",
+      "sha256": "b0851639d8c40d58c65c73be2c5bc90a4b199950e543a6a282c0a67ead82006b",
+      "artifact_bytes": 347746,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "",
+      "thresholds": {
+        "elevated": 1.156913,
+        "high": 2.288635
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9261214175856045,
+          "recall_high": 0.6296157684630739,
+          "fpr_high": 0.009368836291913214
+        }
+      },
+      "previous_version": "satark-url-host-v3",
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
     }
   ]
 }

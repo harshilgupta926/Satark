@@ -87,13 +87,46 @@ def feature_tokens(d: str):
 def load(path, limit=None):
     out = []
     with open(path, encoding="utf-8", errors="ignore") as f:
-        for line in f:
+        if str(path).lower().endswith(".csv"):
+            import csv
+            lines = (row.get("Domain") or "" for row in csv.DictReader(f))  # Majestic Million layout, rank order
+        else:
+            lines = f
+        for line in lines:
             h = host_of(line)
             if h:
                 out.append(h)
             if limit and len(out) >= limit:
                 break
     return out
+
+
+def label_count(h: str) -> int:
+    return min(len(h.split(".")), 6)
+
+
+def reserved_for_evaluation(domain: str) -> bool:
+    """Deterministic half of registered domains that training never sees."""
+    return hashlib.sha256(domain.encode("utf-8")).digest()[0] % 2 == 1
+
+
+def balance_by_structure(phish, benign, per_class, rng):
+    """Equal class counts within each label count, so host depth alone predicts nothing."""
+    strata = {}
+    for label, hosts in ((1, phish), (0, benign)):
+        for h in hosts:
+            strata.setdefault(label_count(h), ({1: [], 0: []}))[label].append(h)
+    P, B = [], []
+    for k in sorted(strata):
+        groups = strata[k]
+        take = min(len(groups[1]), len(groups[0]))
+        for hosts, out in ((groups[1], P), (groups[0], B)):
+            hosts = sorted(hosts)
+            rng.shuffle(hosts)
+            out.extend(hosts[:take])
+    rng.shuffle(P)
+    rng.shuffle(B)
+    return P[:per_class], B[:per_class]
 
 
 def main():
@@ -105,27 +138,52 @@ def main():
     ap.add_argument("--phish", required=True)
     ap.add_argument("--benign", required=True)
     ap.add_argument("--out", default="ml/candidates/url-host-candidate.json")
+    ap.add_argument("--name", default="satark-url-host-v1", help="Model name recorded in the artifact (must match ml/promote.py --name)")
     ap.add_argument("--per-class", type=int, default=120000)
     ap.add_argument("--phish-source", default="user-provided phishing host list; see provenance manifest")
     ap.add_argument("--benign-source", default="user-provided benign host list; see provenance manifest")
     ap.add_argument("--benign-ranked", action="store_true", help="Set only when benign input is popularity-ranked")
+    ap.add_argument("--extra-benign", default=None,
+                    help="Popularity-ranked benign hosts (e.g. majestic_million.csv). Half of its registered domains are "
+                         "kept out of training entirely and written to --popular-holdout for false-alarm evaluation")
+    ap.add_argument("--extra-benign-source", default="Majestic Million (CC BY 3.0, downloads.majestic.com)")
+    ap.add_argument("--popular-holdout", default="ml/candidates/url-popular-holdout.txt")
+    ap.add_argument("--test-out", default=None, help="Write the held-out test split as label<TAB>host for model comparison")
+    ap.add_argument("--balance-structure", action="store_true",
+                    help="Balance classes within each host label count so subdomain depth is not a shortcut")
     a = ap.parse_args()
     rng = random.Random(SEED)
 
     phish = sorted(set(load(a.phish)))
     benign_ranked = load(a.benign, 400000)  # popularity ranked: keep order for the top-k false-positive check
     benign_ranked = list(dict.fromkeys(benign_ranked))
-    phish_set = set(phish)
-    benign_ranked = [h for h in benign_ranked if h not in phish_set]
-    print(f"phishing hosts: {len(phish)}  benign hosts: {len(benign_ranked)}")
+    reserved = set()
+    if a.extra_benign:
+        popular = list(dict.fromkeys(load(a.extra_benign)))
+        reserved = {registered_domain(h) for h in popular if reserved_for_evaluation(registered_domain(h))}
+        os.makedirs(os.path.dirname(a.popular_holdout) or ".", exist_ok=True)
+        with open(a.popular_holdout, "w", encoding="utf-8", newline="\n") as out:
+            for rank, h in enumerate(popular, start=1):
+                if registered_domain(h) in reserved:
+                    out.write(f"{rank}\t{h}\n")
+        benign_ranked += [h for h in popular if registered_domain(h) not in reserved]
+        benign_ranked = list(dict.fromkeys(benign_ranked))
+    # A host labelled both ways teaches nothing reliable; drop it from both classes.
+    conflicts = set(phish) & set(benign_ranked)
+    phish = [h for h in phish if h not in conflicts and registered_domain(h) not in reserved]
+    benign_ranked = [h for h in benign_ranked if h not in conflicts and registered_domain(h) not in reserved]
+    print(f"phishing hosts: {len(phish)}  benign hosts: {len(benign_ranked)}  conflicts dropped: {len(conflicts)}")
 
     def sample(hosts, k):
         hosts = list(hosts)
         rng.shuffle(hosts)
         return hosts[:k]
 
-    P = sample(phish, a.per_class)
-    B = sample(benign_ranked, a.per_class)
+    if a.balance_structure:
+        P, B = balance_by_structure(phish, benign_ranked, a.per_class, rng)
+    else:
+        P = sample(phish, a.per_class)
+        B = sample(benign_ranked, a.per_class)
     hosts = P + B
     y = np.array([1] * len(P) + [0] * len(B))
     groups = [registered_domain(h) for h in hosts]
@@ -136,6 +194,12 @@ def main():
     part = np.array([bucket_of[g] for g in groups])
     validate_binary_splits({str(i): y[part == i] for i in (0, 1, 2)})
     docs = [doc(h) for h in hosts]
+    if a.test_out:
+        os.makedirs(os.path.dirname(a.test_out) or ".", exist_ok=True)
+        with open(a.test_out, "w", encoding="utf-8", newline="\n") as out:
+            for h, label, p in zip(hosts, y, part):
+                if p == 2:
+                    out.write(f"{int(label)}\t{h}\n")
 
     cv = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=5)
     Xtr_docs = [d for d, p in zip(docs, part) if p == 0]
@@ -186,15 +250,21 @@ def main():
     for i in np.nonzero(coef)[0]:
         weights[inv[int(i)]] = round(float(coef[i]), 6)
     model = {
-        "name": "satark-url-host-v1", "kind": "binary-token-logistic-regression", "ngram": list(NGRAM),
+        "name": a.name, "kind": "binary-token-logistic-regression", "ngram": list(NGRAM),
         "bias": round(float(clf.intercept_[0]), 6), "thresholds": {"elevated": round(thr_elev, 6), "high": round(thr_high, 6)},
         "weights": weights,
         "training": {"phishing_source": a.phish_source,
                      "benign_source": a.benign_source, "benign_popularity_ranked": bool(a.benign_ranked),
                      "per_class_requested": a.per_class, "actual_phishing_hosts": len(P), "actual_benign_hosts": len(B), "seed": SEED,
-                     "split": "by registered domain 80/10/10 (train/threshold/test)",
+                     "split": "registered-domain-disjoint 80/10/10 (train/threshold/test)"
+                              + ("; classes balanced within each host label count" if a.balance_structure else "")
+                              + ("; half of the popular-domain list's registered domains reserved for evaluation" if a.extra_benign else ""),
+                     "conflicting_hosts_dropped": len(conflicts),
                      "phish_file_sha256": hashlib.sha256(open(a.phish, "rb").read()).hexdigest(),
-                     "benign_file_sha256": hashlib.sha256(open(a.benign, "rb").read()).hexdigest()},
+                     "benign_file_sha256": hashlib.sha256(open(a.benign, "rb").read()).hexdigest(),
+                     **({"extra_benign_source": a.extra_benign_source,
+                         "extra_benign_file_sha256": hashlib.sha256(open(a.extra_benign, "rb").read()).hexdigest()}
+                        if a.extra_benign else {})},
         "metrics": metrics,
     }
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)

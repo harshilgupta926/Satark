@@ -53,3 +53,4 @@ data/evidence/
 ml/candidates/*-candidate.json
 # External hold-out sets contain third-party dataset text; keep them local.
 ml/candidates/*-holdout.jsonl
+ml/candidates/*-holdout.txt

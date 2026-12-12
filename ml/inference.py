@@ -19,7 +19,7 @@ from ml import train_pdf_v2 as _pdf
 
 MODEL_DIR = Path(__file__).resolve().parent / "models"
 EMAIL_MIN_CHARS = 300
-_FILES = {"url": "url-host-v3.json", "message": "message-v2.json", "email": "email-v2.json", "pdf": "pdf-v2.json"}
+_FILES = {"url": "url-host-v4.json", "message": "message-v2.json", "email": "email-v2.json", "pdf": "pdf-v2.json"}
 
 
 @lru_cache(maxsize=None)
