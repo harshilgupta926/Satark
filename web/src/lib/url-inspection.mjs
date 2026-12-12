@@ -1,3 +1,5 @@
+import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
+
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly', 'rb.gy', 'rebrand.ly', 'tiny.cc']);
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
 
@@ -101,6 +103,11 @@ export function inspectUrl(input) {
   if (isNonPublicIpv4(hostname) || isPrivateIpv6(hostname) || hostname === 'localhost' || hostname.endsWith('.localhost')) {
     add('info', 'Non-public or special-use address', 'This address belongs to a local, reserved, or special-use range. SATARK does not connect to it.');
   }
+  const brand = isIp ? null : borrowedBrand(hostname);
+  if (brand) add('high', 'Pretends to belong to ' + brand.brand.toUpperCase(), brandExplanation(brand) + ' Open the brand’s app or type its address yourself instead.');
+  const carried = embeddedAddressParams(parsed);
+  if (carried.length) add('low', 'Carries another web address', 'The parameter ' + carried.join(', ') + ' holds a second address. Scammers use this to bounce you from a familiar site to theirs.');
+  if (!brand && !isIp && hasAbusedTld(hostname)) add('low', 'Domain ending often used by throwaway sites', 'This ending is cheap to register and common on short-lived scam sites. Many honest sites use it too.');
   const labels = hostname.split('.').filter(Boolean);
   if (labels.length >= 5) add('low', 'Deeply nested hostname', 'The hostname has many subdomain labels. Confirm the registered domain rather than trusting a familiar-looking subdomain.');
   if (hostname.endsWith('.')) add('low', 'Trailing dot in hostname', 'The hostname has a trailing dot; normalize it before comparing it with an allowlist.');
