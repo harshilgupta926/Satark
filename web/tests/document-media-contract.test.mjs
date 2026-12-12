@@ -21,7 +21,7 @@ test('document review keeps parsing bounded and in-browser', async () => {
   assert.ok(source.includes('workerBlobURL: false'));
   assert.ok(source.includes('activeOcrWorker.current?.terminate()'));
   assert.ok(source.includes('recognition can be inaccurate'));
-  assert.ok(source.includes('not evidence that the document is safe'));
+  assert.ok(source.includes('does not mean the document is safe'));
   assert.match(source, /id="document-file"[\s\S]*?disabled=\{busy \|\| ocrBusy\}/, 'file selection must not replace a document during extraction or OCR');
 });
 
