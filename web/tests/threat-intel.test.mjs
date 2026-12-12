@@ -23,8 +23,9 @@ test('local mode labels external reputation as disabled and never calls those se
   assert.match(localAnalysis, /External lookups are disabled in local-only mode/);
   assert.match(localAnalysis, /No submitted content was sent to a third-party AI or threat-intelligence API/);
   assert.match(localAnalysis, /No exact match in the currently fresh local cache\. This is not a safety verdict\./);
-  assert.doesNotMatch(page, /Local threat-intelligence cache/);
-  assert.match(investigatePage, /Local threat-intelligence cache/);
+  assert.doesNotMatch(page, /Known-bad list check/);
+  assert.match(investigatePage, /Known-bad list check/);
+  assert.match(investigatePage, /result\.threat_intel\.status !== 'not_configured'/, 'an unconfigured list is not shown to visitors');
   assert.doesNotMatch(route, /api\.groq\.com|urlhaus-api\.abuse\.ch|api\.abuseipdb\.com/);
   assert.match(route, /analyzeWithLocalModel\(input\.trim\(\)\)/);
 });
@@ -40,7 +41,7 @@ test('default environment has no third-party analysis provider keys', () => {
 
 test('URL and IP heuristics do not claim no-match means safe', () => {
   assert.match(localAnalysis, /insufficient evidence, not a safety verdict/);
-  assert.match(localAnalysis, /A review signal only/);
+  assert.match(localAnalysis, /On its own it is not proof/);
   assert.match(localAnalysis, /isPublicIpAddress\(candidate\)/);
 });
 

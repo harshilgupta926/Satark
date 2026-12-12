@@ -76,7 +76,7 @@ test('shipped model files record their training data and held-out metrics', () =
 test('analysis adds learned-model signals as advisory evidence and still works for benign text', () => {
   const bad = analyzeLocally(('WINNER! You have won a £1000 prize. Claim at http://secure-update-account.xyz/now. Verify your account immediately. ').repeat(5));
   assert.ok(bad.evidence.some((e) => e.category === 'learned-model'));
-  assert.ok(bad.limitations.some((l) => /learned models/i.test(l)));
+  assert.ok(bad.limitations.some((l) => /Built-in models .* not probabilities/i.test(l)));
   const good = analyzeLocally('Lunch at noon? Menu is at https://github.com/');
   assert.ok(!good.evidence.some((e) => e.category === 'learned-model'));
   assert.equal(good.learned_models.length, 4);

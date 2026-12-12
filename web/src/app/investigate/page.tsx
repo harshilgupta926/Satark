@@ -319,8 +319,8 @@ export default function InvestigatePage() {
               {result.model_suggestions.recommendations.length > 0 && <ul>{result.model_suggestions.recommendations.map((item, index) => <li key={'model-recommendation-' + index}>{item}</li>)}</ul>}
               <p className="hint">Source: {result.model_suggestions.model} · Status: unverified</p>
             </div>}
-            {result.threat_intel && <div className="notice-panel" aria-label="Local threat-intelligence status">
-              <h3>Local threat-intelligence cache</h3>
+            {result.threat_intel && result.threat_intel.status !== 'not_configured' && <div className="notice-panel" aria-label="Known-bad list check">
+              <h3>Known-bad list check</h3>
               <p><strong>Status: {result.threat_intel.status.replace(/_/g, ' ')}</strong> — {result.threat_intel.detail}</p>
               {result.local_ioc_cache && <p className="hint">{result.local_ioc_cache.fresh_sources} fresh source(s) · {result.local_ioc_cache.stale_sources} stale source(s)</p>}
               {result.local_ioc_cache?.matches.map((match, index) => <div className="evidence" key={match.source_id + ':' + match.type + ':' + index}>
