@@ -2402,7 +2402,7 @@ def investigate_persisted_case(body: dict, user: User = Depends(current_user), d
     rows = db.scalars(select(Evidence).where(Evidence.tenant_id == tenant_id, Evidence.case_id == case_id).order_by(Evidence.observed_at.asc()).limit(501)).all()
     if len(rows) > 500:
         raise HTTPException(413, "Case evidence exceeds the 500-record investigation limit.")
-    from firstlight_engine import investigate_case, sha256_record
+    from firstlight_engine import investigate_case, sha256_record, stored_evidence_details
     envelopes = []
     integrity = []
     for row in rows:
@@ -2411,9 +2411,7 @@ def investigate_persisted_case(body: dict, user: User = Depends(current_user), d
         valid = hmac.compare_digest(actual, row.source_sha256)
         try:
             parsed = json.loads(raw.decode("utf-8")) if row.content_type == "application/json" else {}
-            details = row.metadata_json if isinstance(row.metadata_json, dict) and row.metadata_json else (parsed if isinstance(parsed, dict) else {})
-            if isinstance(details.get("source_details"), dict):
-                details = details["source_details"]
+            details = stored_evidence_details(row.metadata_json, parsed)
         except (ValueError, UnicodeDecodeError):
             details = {}
         record = {"event_id": row.id, "timestamp": row.observed_at.isoformat(), "source": row.source_label,

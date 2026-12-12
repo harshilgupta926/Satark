@@ -118,7 +118,27 @@ def build_cases():
         native("PB1", "process_start", "2025-10-06T08:01:00Z", {"process": "python3", "executable": "/tmp/pip-build-2/setup.py", "parent": "pip", "lineage": ["pip", "bash"]}),
         native("PB2", "process_start", "2025-10-06T08:02:00Z", {"process": "bash", "executable": "/tmp/pip-evil/run", "parent": "sshd", "lineage": ["sshd"]}),
     ]
+    def on_endpoint(event_id, timestamp, agent, executable):
+        # Stored native evidence carries the sensor's endpoint identity as agent_id.
+        return env(event_id, "process_start", "native-sensor", "native process_start", timestamp,
+                   {"provider": "firstlight-native-sensor", "agent_id": agent,
+                    "details": {"process": "bash", "executable": executable}})
+
+    grouping = [
+        on_endpoint("G1", "2025-10-07T08:00:00Z", "lab-01", "/tmp/a.sh"),
+        on_endpoint("G2", "2025-10-07T08:20:00Z", "lab-01", "/tmp/b.sh"),
+        on_endpoint("G3", "2025-10-07T09:20:00Z", "lab-01", "/tmp/c.sh"),      # exactly 60 minutes after G2: same group
+        on_endpoint("G4", "2025-10-07T10:21:00Z", "lab-01", "/tmp/d.sh"),      # 61 minutes later: new group
+        on_endpoint("G5", "2025-10-07T08:05:00Z", "lab-02", "/dev/shm/e.sh"),  # other endpoint
+        on_endpoint("G6", "not-a-time", "lab-01", "/tmp/f.sh"),               # no valid source time
+        env("G7", "authentication", "IdP", "Successful login from a new device", "2025-10-07T08:10:00Z",
+            {"account": "Ana@Example.org", "result": "success", "novel_source": True}),
+        env("G8", "authentication", "IdP", "Successful login from a new device", "2025-10-07T08:40:00Z",
+            {"account": "ana@example.org", "result": "success", "novel_source": True}),
+        env("G9", "email", "Mail gateway", "Mailbox rule created: inbox forwarding", "2025-10-07T08:15:00Z"),
+    ]
     cases = {
+        "alert-grouping": grouping,
         "native-sensor-patterns": native_patterns,
         "native-sensor-rules": native_case,
         "account-takeover-chain": chain,
