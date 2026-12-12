@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import subprocess
 import unittest
 import uuid
 from unittest.mock import patch
+
+if os.name == "nt":
+    raise unittest.SkipTest("the response helper is Linux-only (pwd, AF_UNIX, nftables); CI runs it on Ubuntu")
 
 from scripts import satark_firstlight_response as helper
 from integrations.native_response import available_response_actions

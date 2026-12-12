@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,7 @@ def _proc(proc: Path, pid: int, ppid: int, name: str, uid: str, cmdline: bytes, 
 
 
 class ProcessLineageTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "builds a fake /proc with symlinked exe entries, which needs POSIX symlinks")
     def test_lineage_command_line_and_effective_root_indicator(self):
         with tempfile.TemporaryDirectory() as td:
             proc = Path(td)
@@ -69,6 +71,7 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(persistence_kind("/etc/sudoers.d/a"), "privilege_policy")
         self.assertEqual(persistence_kind("/etc/ld.so.preload"), "dynamic_loader_preload")
         self.assertIsNone(persistence_kind("/etc/hostname"))
+    @unittest.skipIf(os.name == "nt", "persistence paths are classified as Linux POSIX paths")
 
     def test_persistence_change_is_high_and_tagged(self):
         with tempfile.TemporaryDirectory() as td:
@@ -84,6 +87,7 @@ class PersistenceTests(unittest.TestCase):
             events = integrity_events(before, after, observed_at=5)
         self.assertEqual(events[0]["severity"], "high")
         self.assertEqual(events[0]["persistence_kind"], "ssh_authorized_keys")
+    @unittest.skipIf(os.name == "nt", "watch paths are Linux POSIX paths")
 
     def test_default_watch_paths_only_existing(self):
         with tempfile.TemporaryDirectory() as td:

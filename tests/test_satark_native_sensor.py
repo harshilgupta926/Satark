@@ -52,6 +52,7 @@ class NativeSensorTests(unittest.TestCase):
             self._symlink_or_skip(link, log)
             with self.assertRaises(ValueError):
                 parse_auth_log(link)
+    @unittest.skipIf(os.name == "nt", "builds a fake /proc with symlinked exe entries, which needs POSIX symlinks")
 
     def test_process_snapshot_emits_distinct_start_and_exit_events(self):
         with tempfile.TemporaryDirectory() as td:
@@ -80,6 +81,7 @@ class NativeSensorTests(unittest.TestCase):
                 event["event_type"] == "process_end"
                 for event in process_events(current, incomplete)
             ))
+    @unittest.skipIf(os.name == "nt", "the cursor state file is replaced atomically while open, which Windows refuses")
 
     def test_incremental_auth_log_cursor_avoids_duplicate_reads_and_keeps_partial_lines(self):
         with tempfile.TemporaryDirectory() as td:

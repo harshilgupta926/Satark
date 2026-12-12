@@ -90,6 +90,7 @@ class NativeAgentTests(unittest.TestCase):
         url, command_base = _response_endpoint("https://firstlight.example/api/firstlight/native-sensors/events")
         self.assertEqual(url, "https://firstlight.example/api/firstlight/native-sensors/commands/next")
         self.assertTrue(command_base.endswith("/commands/"))
+    @unittest.skipIf(os.name == "nt", "the response helper talks over an AF_UNIX socket, which Windows Python lacks")
 
     def test_native_response_agent_uses_only_fixed_root_helper(self):
         sensor_id = "44444444-4444-4444-8444-444444444444"
