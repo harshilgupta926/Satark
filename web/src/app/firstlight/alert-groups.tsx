@@ -28,7 +28,9 @@ export const severityChip = (severity: string) => (severity === 'high' || severi
 
 function when(value: string | null) {
   if (!value) return 'no valid source time';
-  const parsed = Date.parse(value);
+  // The engine reads a time without a zone as UTC; the browser would read it as local time.
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/i.test(value) || !value.includes('T') ? value : value + 'Z';
+  const parsed = Date.parse(zoned);
   return Number.isFinite(parsed) ? new Date(parsed).toLocaleString('en-IN') : value;
 }
 
@@ -43,22 +45,23 @@ export default function AlertGroups({ groups }: { groups: FindingGroup[] }) {
         {grouped} finding{grouped === 1 ? '' : 's'} grouped by rule and endpoint, account or source, with at most 60 minutes
         between consecutive findings. Every finding is still listed below; a group is a triage aid, not proof of one incident.
       </p>
-      {groups.map(group => (
+      {groups.map((group, index) => (
         <article className="finding-card" key={group.group_id}>
-          <div className="finding-number">{group.finding_count}×</div>
+          <div className="finding-number">{String(index + 1).padStart(2, '0')}</div>
           <div>
             <div className="finding-title-row">
               <h3>{group.title}</h3>
               <span className={severityChip(group.severity)}>{group.severity}</span>
             </div>
             <p>
-              <strong>{ENTITY_LABEL[group.entity_type] ?? 'Entity'}</strong>
-              {group.entity_value ? <> · <code>{group.entity_value}</code></> : null}
+              <strong>{group.finding_count} finding{group.finding_count === 1 ? '' : 's'}</strong>
+              {' · '}{ENTITY_LABEL[group.entity_type] ?? 'Entity'}
+              {group.entity_value ? <> <code>{group.entity_value}</code></> : null}
               {' · '}{when(group.first_seen)}{group.last_seen && group.last_seen !== group.first_seen ? ' → ' + when(group.last_seen) : ''}
             </p>
             <p>{group.explanation}</p>
             <details>
-              <summary>Timeline · {group.finding_ids.length} finding{group.finding_ids.length === 1 ? '' : 's'} · rule {group.rule_id}</summary>
+              <summary>Timeline</summary>
               <ol className="reference-list">
                 {group.timeline.map(item => (
                   <li key={item.finding_id}>
@@ -67,7 +70,7 @@ export default function AlertGroups({ groups }: { groups: FindingGroup[] }) {
                 ))}
               </ol>
             </details>
-            <small>Group {group.group_id} · Confidence: {group.confidence} · {group.evidence_ids.length} evidence reference{group.evidence_ids.length === 1 ? '' : 's'}</small>
+            <small>Group {group.group_id} · Rule {group.rule_id} · Confidence: {group.confidence} · {group.evidence_ids.length} evidence reference{group.evidence_ids.length === 1 ? '' : 's'}</small>
           </div>
         </article>
       ))}

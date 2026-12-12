@@ -188,6 +188,9 @@ def test_investigation_keeps_each_sensors_endpoint_identity_and_groups_by_it(env
     assert {f["finding_id"] for g in bursts for f in g["timeline"]} <= {f["finding_id"] for f in investigation["findings"]}
     agents = {c["indicator_value"] for c in investigation["correlations"] if c["indicator_type"] == "agent"}
     assert agents == {s1, s2}
+    # Stored times are UTC; a zone-less time would be read as local time by browsers.
+    assert all(event["timestamp"].endswith("+00:00") for event in investigation["timeline"])
+    assert all(g["first_seen"].endswith("+00:00") for g in bursts)
 
 
 def test_same_event_id_in_two_tenants_does_not_collide(env):

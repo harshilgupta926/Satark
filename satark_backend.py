@@ -2414,7 +2414,10 @@ def investigate_persisted_case(body: dict, user: User = Depends(current_user), d
             details = stored_evidence_details(row.metadata_json, parsed)
         except (ValueError, UnicodeDecodeError):
             details = {}
-        record = {"event_id": row.id, "timestamp": row.observed_at.isoformat(), "source": row.source_label,
+        # SQLite returns naive datetimes; stored times are UTC, so say so explicitly
+        # (the durable worker does the same) rather than leave clients to guess.
+        observed_at = row.observed_at if row.observed_at.tzinfo else row.observed_at.replace(tzinfo=timezone.utc)
+        record = {"event_id": row.id, "timestamp": observed_at.isoformat(), "source": row.source_label,
             "kind": row.event_kind, "summary": row.summary, "details": details if isinstance(details, dict) else {}}
         digest = sha256_record(record)
         integrity.append({"evidence_id": row.id, "valid": valid, "status": "VERIFIED" if valid else "HASH MISMATCH"})

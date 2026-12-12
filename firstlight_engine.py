@@ -301,7 +301,18 @@ def group_findings(findings: list[dict[str, Any]], valid_records: dict[str, dict
         first_seen = first["first_seen"]
         last_seen = last["last_seen"]
         count = len(group)
-        span = f"between {first_seen} and {last_seen}" if first_seen and last_seen else "with no valid source time"
+        if not (first_seen and last_seen):
+            span = "with no valid source time"
+        elif first_seen == last_seen:
+            span = f"at {first_seen}"
+        else:
+            span = f"between {first_seen} and {last_seen}"
+        reason = (
+            "Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; "
+            "grouping is for triage and does not show they are one incident."
+            if count > 1 else
+            "No other finding from this rule about this entity is within 60 minutes of it."
+        )
         result.append({
             "group_id": f"G-{number:03d}",
             "rule_id": head["rule_id"],
@@ -319,8 +330,7 @@ def group_findings(findings: list[dict[str, Any]], valid_records: dict[str, dict
                           "last_seen": member["last_seen"], "evidence_ids": member["finding"]["evidence_ids"]} for member in group],
             "explanation": (
                 f"{count} finding{'' if count == 1 else 's'} from rule {head['rule_id']} about "
-                f"{labels[entity_type].format(entity_value)}, {span}. Grouped because they share a rule and an entity "
-                f"with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident."
+                f"{labels[entity_type].format(entity_value)}, {span}. {reason}"
             ),
         })
     return result

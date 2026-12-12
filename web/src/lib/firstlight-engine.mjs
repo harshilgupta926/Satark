@@ -615,7 +615,11 @@ export function groupFindings(findings, validRecords) {
     const first = group.reduce((best, member) => (cmpNum(member.start, best.start) || member.order - best.order) < 0 ? member : best);
     const last = group.reduce((best, member) => (cmpNum(member.end, best.end) || best.order - member.order) > 0 ? member : best);
     const count = group.length;
-    const span = first.first_seen && last.last_seen ? `between ${first.first_seen} and ${last.last_seen}` : 'with no valid source time';
+    const span = !(first.first_seen && last.last_seen) ? 'with no valid source time'
+      : first.first_seen === last.last_seen ? `at ${first.first_seen}` : `between ${first.first_seen} and ${last.last_seen}`;
+    const reason = count > 1
+      ? 'Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.'
+      : 'No other finding from this rule about this entity is within 60 minutes of it.';
     return {
       group_id: 'G-' + String(index + 1).padStart(3, '0'),
       rule_id: head.rule_id,
@@ -631,8 +635,7 @@ export function groupFindings(findings, validRecords) {
       confidence: highest(group.map(member => member.finding.confidence), CONFIDENCE_RANK, 'low'),
       timeline: group.map(member => ({ finding_id: member.finding.finding_id, first_seen: member.first_seen,
         last_seen: member.last_seen, evidence_ids: member.finding.evidence_ids })),
-      explanation: `${count} finding${count === 1 ? '' : 's'} from rule ${head.rule_id} about ${labels[entityType](entityValue)}, ${span}. ` +
-        'Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.',
+      explanation: `${count} finding${count === 1 ? '' : 's'} from rule ${head.rule_id} about ${labels[entityType](entityValue)}, ${span}. ${reason}`,
     };
   });
 }

@@ -122,26 +122,27 @@ export default function FirstlightPage() {
   const findings = useMemo(() => buildFirstlightFindings(evidence), [evidence]);
   async function runSharedInvestigation() {
     if (!caseOpen || serverBusy || evidence.length === 0) return;
-    setServerBusy(true);
     setServerInvestigation(null);
+    // The shared engine investigates evidence stored in the workspace, so it can
+    // verify the stored bytes itself; it never accepts evidence from the browser.
+    const tenantId = getActiveTenant();
+    if (!persistentCaseId || !tenantId) {
+      setNotice('Save this case to your workspace first (Persistent case workspace, below). The shared engine investigates saved evidence only, so it can check the stored bytes itself. The local deterministic view below covers unsaved evidence.');
+      return;
+    }
+    setServerBusy(true);
     setNotice('');
     try {
-      const previewFingerprint = await digest(evidence.map(item => item.id + ':' + item.digest).sort().join('\n'));
-      const caseId = persistentCaseId || 'FL-PREVIEW-' + previewFingerprint.slice(0, 16);
-      const title = persistentCaseId
-        ? 'Saved case investigation'
-        : 'Imported evidence preview';
       const response = await authenticatedFetch('/api/firstlight/investigate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          case_id: caseId,
-          title,
-          evidence: evidence.map(({ id, time, source, kind, summary, digest, details }) => ({ id, time, source, kind, summary, digest, details: details || {} })),
-        }),
+        body: JSON.stringify({ tenant_id: tenantId, case_id: persistentCaseId }),
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(typeof payload?.error === 'string' ? payload.error : 'Shared investigation could not be completed.');
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const reason = typeof payload?.error === 'string' ? payload.error : typeof payload?.detail === 'string' ? payload.detail : '';
+        throw new Error('Shared investigation could not be completed' + (reason ? ': ' + reason : '.'));
+      }
       setServerInvestigation(payload);
       log('SHARED_INVESTIGATION_COMPLETED', 'Python engine reviewed ' + payload.integrity_summary.verified + ' verified and ' + payload.integrity_summary.mismatched + ' mismatched evidence record(s).');
       setNotice('Shared Python investigation completed. Review the stage trace and integrity results below.');
