@@ -422,7 +422,7 @@ export default function PdfReviewPage() {
       <div className="container subpage local-review-page" id="main-content" tabIndex={-1}>
         <div className="eyebrow">Documents</div>
         <h1>Review the <span>document.</span></h1>
-        <p className="lead">Extract text from supported PDFs and plain-text files, fingerprint the original file, and check for explainable social-engineering cues—all in this browser tab.</p>
+        <p className="lead">Pull the text out of a PDF or text file and flag pressure, payment and credential requests, without uploading it.</p>
 
         <section className="form-panel local-review-intro" aria-labelledby="document-method-heading">
           <div className="panel-heading">
@@ -452,7 +452,7 @@ export default function PdfReviewPage() {
             onChange={event => selectFile(event.target.files?.[0] ?? null)}
             aria-describedby="document-file-help"
           />
-          <p className="hint" id="document-file-help">Never open or execute a document to inspect it with SATARK. This tool extracts supported text; it does not execute document scripts or automatically open embedded links.</p>
+          <p className="hint" id="document-file-help">Documents are read here, never opened or run.</p>
           {file && <div className="file-selection"><FileText size={18} /><div><strong>{file.name}</strong><span>{(file.size / 1024).toFixed(1)} KiB · {file.type || 'type not supplied by browser'}</span></div><button type="button" className="btn btn-secondary" onClick={() => selectFile(null)} disabled={busy || ocrBusy}><RotateCcw size={14} /> Clear</button></div>}
           {error && <p className="error-message" role="alert">{error}</p>}
           {notice && <p className="success-message" role="status">{notice}</p>}
@@ -460,7 +460,7 @@ export default function PdfReviewPage() {
             <button type="button" className="btn btn-primary" onClick={() => void extract()} disabled={!file || busy || ocrBusy}>
               <FileSearch size={16} /> {busy ? 'Extracting locally…' : 'Extract and inspect locally'}
             </button>
-            <span className="hint">OCR uses bundled same-origin assets. The PDF, rendered pages and extracted text remain in this browser.</span>
+            <span className="hint">Text recognition runs in this browser.</span>
           </div>
           {ocrBusy && <div className="ocr-progress" role="status" aria-live="polite">
             <p>{ocrProgressLabel || 'Running local OCR…'}{ocrProgress !== null ? ` ${ocrProgress}%` : ''}</p>

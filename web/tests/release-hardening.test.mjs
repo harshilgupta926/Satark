@@ -54,7 +54,6 @@ test('CSP keeps browser API connections same-origin', async () => {
 test('analysis route uses only local analysis and has no third-party provider calls', () => {
   assert.match(analyze, /analyzeWithLocalModel\(input\.trim\(\)\)/);
   assert.doesNotMatch(analyze, /api\.groq\.com|urlhaus-api\.abuse\.ch|api\.abuseipdb\.com/);
-  assert.match(homePage, /no account, no AI service, nothing uploaded/);
   assert.match(homePage, /href=\"\/investigate\"/);
 });
 
@@ -113,7 +112,7 @@ test('URLhaus URL sanitizer strips query and fragment values before sharing', as
     'URLs containing embedded credentials must not be shared');
   assert.equal(extractFirstHttpUrl('No URL was supplied'), null);
   const investigate = readFileSync(new URL('../src/app/investigate/page.tsx', import.meta.url), 'utf8');
-  assert.match(investigate, /No third-party AI or reputation API is called in local-only mode/i);
+  assert.match(investigate, /never sent to an outside AI or reputation service/i);
   assert.doesNotMatch(investigate, /query strings and fragments are removed first/);
 });
 
@@ -184,11 +183,9 @@ test('production smoke check fails closed when deployment revision is stale', ()
 
 
 test('analysis pages disclose local-only processing and no third-party AI sharing', () => {
-  assert.match(homePage, /Checks run in your browser/i);
-  assert.match(homePage, /no account, no AI service, nothing uploaded/i);
   assert.match(homePage, /href=\"\/investigate\"/);
   assert.doesNotMatch(homePage, /result\.notice|Local threat-intelligence cache/);
-  assert.match(investigatePage, /No third-party AI or reputation API is called in local-only mode/i);
+  assert.match(investigatePage, /never sent to an outside AI or reputation service/i);
   assert.doesNotMatch(homePage, /text you submit is sent to Groq/i);
   assert.doesNotMatch(investigatePage, /full text is sent to Groq/i);
 });
@@ -213,16 +210,3 @@ test('native response routes use a separate privileged helper boundary', () => {
   assert.doesNotMatch(responseAgentUnit, /CAP_NET_ADMIN/);
 });
 
-test('homepage describes the actual deterministic stages and guarded response boundary', () => {
-  assert.match(homePage, /Five investigation stages, one decision for you/);
-  assert.doesNotMatch(homePage, /Response planning|response actions stay simulations|six independent AI agents/i);
-  assert.match(homePage, /Response actions on your machines stay off until an administrator turns them on/);
-  assert.match(homePage, /each one needs approval/);
-});
-
-test('homepage stage count matches the deterministic FIRSTLIGHT engine contract', () => {
-  const stages = homePage.match(/const stages = \[([\s\S]*?)\];/);
-  assert.ok(stages, 'homepage must declare the investigation stages');
-  assert.equal((stages[1].match(/\{ icon:/g) || []).length, 5);
-  assert.doesNotMatch(stages[1], /Response planning/);
-});

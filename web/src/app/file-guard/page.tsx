@@ -71,7 +71,7 @@ export default function FileGuardPage() {
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">File Guard</div>
         <h1>Check a file before you open it.</h1>
-        <p className="lead">Pick any file. SATARK reads it inside this tab, never opens or runs it, and never uploads it. You get its SHA-256, what it really is, and the specific reasons it looks risky or not.</p>
+        <p className="lead">Pick any file to see what it really is and why it might be risky. It is never opened, run or uploaded.</p>
 
         <section className="form-panel" aria-labelledby="guard-pick">
           <div className="panel-kicker">Insert file</div>
@@ -125,7 +125,7 @@ export default function FileGuardPage() {
                 <ul>{report.archive_entries.map(e => <li key={e}><code>{e}</code></li>)}</ul></details>
             )}
 
-            <p className="hint">Known-bad hash lookup is not loaded in the browser, so a clean result never means the hash is known safe. Paste the SHA-256 into a trusted checker such as VirusTotal if the file matters.</p>
+            <p className="hint">No known-bad list is checked here, so a clean result is not proof of safety. You can look the SHA-256 up in a checker you trust.</p>
             {copyError && <p className="error-message" role="alert">{copyError}</p>}
             <div className="actions">
               <button type="button" className="btn btn-primary" onClick={copyHash}><Fingerprint aria-hidden="true" /> {copied ? 'Copied' : 'Copy SHA-256'}</button>

@@ -31,8 +31,7 @@ test('shared proxy uses only the SATARK internal API configuration', async () =>
   assert.doesNotMatch(source, /SUPABASE|supabase\.co|service_role/i);
 });
 
-test('homepage integration ledger advertises self-hosted storage only', async () => {
-  const source = await readFile(new URL('../src/components/ui/integrity-ledger.tsx', import.meta.url), 'utf8');
-  assert.match(source, /storage\.self_hosted/);
-  assert.doesNotMatch(source, /storage\.supabase/i);
+test('the homepage shows no deployment or service status', async () => {
+  const source = await readFile(new URL('../src/app/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /IntegrityLedger|ServiceReadiness|\/api\/capabilities|\/api\/health/);
 });
