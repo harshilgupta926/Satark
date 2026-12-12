@@ -117,7 +117,7 @@ export function inspectUrl(input) {
     hasFragment: Boolean(parsed.hash),
     findings,
     summary: findings.length
-      ? findings.length + ' review cue(s) found. These are heuristics, not a reputation check or a safety verdict.'
+      ? findings.length + ' warning sign(s) found. This looks at how the link is built; it is not a reputation check or a safety verdict.'
       : 'No configured URL-format cues were found. This is not a safety verdict.',
     notice: 'Local-only inspection. SATARK did not visit this URL, resolve DNS, follow redirects, or query threat-intelligence services. Query values and embedded credentials are not included in the result.',
   };
