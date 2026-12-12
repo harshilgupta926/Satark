@@ -186,5 +186,5 @@ def render() -> str:
 
 if __name__ == "__main__":
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(render(), encoding="utf-8")
+    FIXTURE.write_text(render(), encoding="utf-8", newline="\n")
     print(f"wrote {FIXTURE.relative_to(ROOT)}")
