@@ -3,7 +3,7 @@
 Provides deterministic evidence integrity checks, evidence-linked findings,
 timeline reconstruction, prioritization and a verifiable local audit chain.
 It does not seed sample incidents or propose/execute endpoint response actions.
-Live response is a separate, explicitly guarded Wazuh subsystem.
+Live response is a separate, explicitly guarded native subsystem.
 """
 from __future__ import annotations
 
@@ -187,6 +187,143 @@ def _timeline_sort_key(value: Any) -> datetime:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def stored_evidence_details(metadata: Any, parsed: Any) -> dict[str, Any]:
+    """Rule-facing details for a stored evidence row.
+
+    The web app and the native ingest route keep the original event under
+    metadata.source_details beside their own bookkeeping. Rules read the event
+    fields, but the endpoint identity lives in the bookkeeping (sensor_id), so
+    it is carried over as agent_id rather than dropped. An agent_id already in
+    the event is never overwritten.
+    """
+    details = metadata if isinstance(metadata, dict) and metadata else (parsed if isinstance(parsed, dict) else {})
+    source = details.get("source_details")
+    if isinstance(source, dict):
+        sensor_id = details.get("sensor_id")
+        details = dict(source)
+        if isinstance(sensor_id, str) and sensor_id.strip() and "agent_id" not in details:
+            details["agent_id"] = sensor_id.strip()
+    return details
+
+
+GROUP_GAP = timedelta(minutes=60)
+_SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+_CONFIDENCE_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def _first_text(mappings: list[dict[str, Any]], keys: tuple[str, ...]) -> str:
+    for key in keys:
+        for mapping in mappings:
+            value = mapping.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return ""
+
+
+def _record_entity(records: list[dict[str, Any]]) -> tuple[str, str]:
+    """The entity a finding concerns: endpoint, else account, else source address.
+
+    Only structured fields are used; nothing is guessed from free text.
+    """
+    scopes: list[dict[str, Any]] = []
+    for record in records:
+        details = record.get("details") if isinstance(record.get("details"), dict) else {}
+        inner = details.get("details") if details.get("provider") == "firstlight-native-sensor" and isinstance(details.get("details"), dict) else {}
+        scopes.extend([details, inner])
+    endpoint = _first_text(scopes, ("agent_id", "host", "hostname"))
+    if endpoint:
+        return "endpoint", endpoint
+    account = _first_text(scopes, ("account", "user", "username"))
+    if account:
+        return "account", account.lower()
+    address = _first_text(scopes, ("source_ip", "src_ip"))
+    if address:
+        return "source_ip", address
+    return "unattributed", ""
+
+
+def group_findings(findings: list[dict[str, Any]], valid_records: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group findings from the same rule about the same entity into alert groups.
+
+    Consecutive findings join a group while they are at most GROUP_GAP apart.
+    Findings are never merged or dropped; a group only lists them, so the
+    analyst sees one entry per burst instead of one per matching event.
+    """
+    members = []
+    for order, item in enumerate(findings):
+        refs = [ref for ref in item.get("evidence_ids", []) if ref in valid_records]
+        if not refs or item.get("rule_id") in (None, "FL-GENERIC-000"):
+            continue
+        cited = [valid_records[ref] for ref in refs]
+        stamps = [(_timeline_sort_key(record.get("timestamp")), index) for index, record in enumerate(cited)]
+        start_key, start_index = min(stamps)
+        end_key, end_index = max(stamps, key=lambda pair: (pair[0], -pair[1]))
+        valid_start = start_key != datetime.max.replace(tzinfo=timezone.utc)
+        valid_end = end_key != datetime.max.replace(tzinfo=timezone.utc)
+        members.append({
+            "order": order, "finding": item, "entity": _record_entity(cited),
+            "start": start_key, "end": end_key,
+            "first_seen": cited[start_index].get("timestamp") if valid_start else None,
+            "last_seen": cited[end_index].get("timestamp") if valid_end else None,
+        })
+
+    buckets: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for member in members:
+        buckets.setdefault((str(member["finding"]["rule_id"]), *member["entity"]), []).append(member)
+
+    groups: list[list[dict[str, Any]]] = []
+    for bucket in buckets.values():
+        bucket.sort(key=lambda member: (member["start"], member["order"]))
+        current: list[dict[str, Any]] = []
+        latest = None
+        for member in bucket:
+            if current and member["start"] - latest > GROUP_GAP:
+                groups.append(current)
+                current = []
+            if not current:
+                latest = member["end"]
+            current.append(member)
+            latest = max(latest, member["end"])
+        if current:
+            groups.append(current)
+    groups.sort(key=lambda group: min(member["order"] for member in group))
+
+    labels = {"endpoint": "endpoint {}", "account": "account {}", "source_ip": "source {}", "unattributed": "no recorded endpoint, account or source{}"}
+    result = []
+    for number, group in enumerate(groups, start=1):
+        head = group[0]["finding"]
+        entity_type, entity_value = group[0]["entity"]
+        evidence_ids = list(dict.fromkeys(ref for member in group for ref in member["finding"]["evidence_ids"] if ref in valid_records))
+        first = min(group, key=lambda member: (member["start"], member["order"]))
+        last = max(group, key=lambda member: (member["end"], -member["order"]))
+        first_seen = first["first_seen"]
+        last_seen = last["last_seen"]
+        count = len(group)
+        span = f"between {first_seen} and {last_seen}" if first_seen and last_seen else "with no valid source time"
+        result.append({
+            "group_id": f"G-{number:03d}",
+            "rule_id": head["rule_id"],
+            "title": head["title"],
+            "entity_type": entity_type,
+            "entity_value": entity_value,
+            "finding_ids": [member["finding"]["finding_id"] for member in group],
+            "finding_count": count,
+            "evidence_ids": evidence_ids,
+            "first_seen": first_seen,
+            "last_seen": last_seen,
+            "severity": max((member["finding"].get("severity", "info") for member in group), key=lambda value: _SEVERITY_RANK.get(value, 0)),
+            "confidence": max((member["finding"].get("confidence", "low") for member in group), key=lambda value: _CONFIDENCE_RANK.get(value, 0)),
+            "timeline": [{"finding_id": member["finding"]["finding_id"], "first_seen": member["first_seen"],
+                          "last_seen": member["last_seen"], "evidence_ids": member["finding"]["evidence_ids"]} for member in group],
+            "explanation": (
+                f"{count} finding{'' if count == 1 else 's'} from rule {head['rule_id']} about "
+                f"{labels[entity_type].format(entity_value)}, {span}. Grouped because they share a rule and an entity "
+                f"with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident."
+            ),
+        })
+    return result
 
 
 def make_audit_entry(action: str, actor: str, payload: dict[str, Any], previous_hash: str) -> dict[str, Any]:
@@ -685,6 +822,7 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         "agent_trace": agent_trace,
         "findings": findings,
         "correlations": correlate_indicators(records),
+        "finding_groups": group_findings(findings, valid_records),
         "evidence_priorities": evidence_priorities,
         "timeline": timeline,
         "gaps": gaps,

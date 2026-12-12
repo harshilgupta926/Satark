@@ -2,6 +2,1319 @@
  "cases": [
   {
    "case": {
+    "case_id": "case-alert-grouping",
+    "title": "alert-grouping"
+   },
+   "evidence": [
+    {
+     "evidence_id": "G1",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "agent_id": "lab-01",
+       "details": {
+        "executable": "/tmp/a.sh",
+        "process": "bash"
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "G1",
+      "kind": "process_start",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T08:00:00Z"
+     },
+     "sha256": "b0e3dc4426ee57c97cf6572283d1af2e402a0e430532e20f5c498ef3ac3ac222"
+    },
+    {
+     "evidence_id": "G2",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "agent_id": "lab-01",
+       "details": {
+        "executable": "/tmp/b.sh",
+        "process": "bash"
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "G2",
+      "kind": "process_start",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T08:20:00Z"
+     },
+     "sha256": "5ef3fbd51626e1aa1f0205f53a2d5371937e8127f2ce927cad5279b2f312f171"
+    },
+    {
+     "evidence_id": "G3",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "agent_id": "lab-01",
+       "details": {
+        "executable": "/tmp/c.sh",
+        "process": "bash"
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "G3",
+      "kind": "process_start",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T09:20:00Z"
+     },
+     "sha256": "827055aec5820e6d344011f2b483181e958365e558333208c60f9bbe6144b5b7"
+    },
+    {
+     "evidence_id": "G4",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "agent_id": "lab-01",
+       "details": {
+        "executable": "/tmp/d.sh",
+        "process": "bash"
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "G4",
+      "kind": "process_start",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T10:21:00Z"
+     },
+     "sha256": "97aa8c4b4c03acf669e6d59c669b76f52e4a3e9144ee327e0e2a7c64a3a1bb40"
+    },
+    {
+     "evidence_id": "G5",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "agent_id": "lab-02",
+       "details": {
+        "executable": "/dev/shm/e.sh",
+        "process": "bash"
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "G5",
+      "kind": "process_start",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T08:05:00Z"
+     },
+     "sha256": "efff1114aeaa9af5ee64bb03d0e3f3b714ffb1a1462ab53e1ce9800f5caf9c0c"
+    },
+    {
+     "evidence_id": "G6",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "agent_id": "lab-01",
+       "details": {
+        "executable": "/tmp/f.sh",
+        "process": "bash"
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "G6",
+      "kind": "process_start",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "not-a-time"
+     },
+     "sha256": "020b3a362cd6b606bd9e8b40e7cdb032b64ffd4565a1f386c72a6ae1da39e103"
+    },
+    {
+     "evidence_id": "G7",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "account": "Ana@Example.org",
+       "novel_source": true,
+       "result": "success"
+      },
+      "event_id": "G7",
+      "kind": "authentication",
+      "source": "IdP",
+      "summary": "Successful login from a new device",
+      "timestamp": "2025-10-07T08:10:00Z"
+     },
+     "sha256": "268ba4c63e2df788bb0a1e39e6b28ba394a4934ca45736921a3c15c9fd8e9b91"
+    },
+    {
+     "evidence_id": "G8",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "account": "ana@example.org",
+       "novel_source": true,
+       "result": "success"
+      },
+      "event_id": "G8",
+      "kind": "authentication",
+      "source": "IdP",
+      "summary": "Successful login from a new device",
+      "timestamp": "2025-10-07T08:40:00Z"
+     },
+     "sha256": "b8a877d20d627668b714a21249bb6481762c12e572640e624d8a1b610c581be0"
+    },
+    {
+     "evidence_id": "G9",
+     "integrity_status": "verified",
+     "record": {
+      "details": {},
+      "event_id": "G9",
+      "kind": "email",
+      "source": "Mail gateway",
+      "summary": "Mailbox rule created: inbox forwarding",
+      "timestamp": "2025-10-07T08:15:00Z"
+     },
+     "sha256": "02df1d63cad1e443ba830bd4a185053c9f28562e29ee1f41ea73f611be6072aa"
+    }
+   ],
+   "expected": {
+    "agent_trace": [
+     {
+      "agent_id": "evidence_integrity",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Evidence Integrity Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Checked 9 supplied records; 9 matched their sealed hash and identity."
+     },
+     {
+      "agent_id": "evidence_triage",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Evidence Triage Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Ranked supplied records using transparent volatility, relevance, recency and integrity heuristics; scores are not probabilities."
+     },
+     {
+      "agent_id": "detection_correlation",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Detection & Correlation Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Produced 9 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
+     },
+     {
+      "agent_id": "timeline_reconstruction",
+      "evidence_ids": [
+       "G1",
+       "G5",
+       "G7",
+       "G9",
+       "G2",
+       "G8",
+       "G3",
+       "G4",
+       "G6"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Timeline Reconstruction Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Ordered 9 supplied events by source timestamp; records with invalid integrity remain visible but untrusted."
+     },
+     {
+      "agent_id": "verification",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Verification & Gap Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Checked evidence references and recorded 2 explicit evidence gap(s); unsupported claims remain unverified."
+     }
+    ],
+    "agents": [
+     {
+      "agent_id": "evidence_integrity",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Evidence Integrity Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Checked 9 supplied records; 9 matched their sealed hash and identity."
+     },
+     {
+      "agent_id": "evidence_triage",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Evidence Triage Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Ranked supplied records using transparent volatility, relevance, recency and integrity heuristics; scores are not probabilities."
+     },
+     {
+      "agent_id": "detection_correlation",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Detection & Correlation Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Produced 9 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
+     },
+     {
+      "agent_id": "timeline_reconstruction",
+      "evidence_ids": [
+       "G1",
+       "G5",
+       "G7",
+       "G9",
+       "G2",
+       "G8",
+       "G3",
+       "G4",
+       "G6"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Timeline Reconstruction Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Ordered 9 supplied events by source timestamp; records with invalid integrity remain visible but untrusted."
+     },
+     {
+      "agent_id": "verification",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G5",
+       "G6",
+       "G7",
+       "G8",
+       "G9"
+      ],
+      "inputs": 9,
+      "mode": "deterministic",
+      "name": "Verification & Gap Agent",
+      "outputs": 9,
+      "status": "completed",
+      "summary": "Checked evidence references and recorded 2 explicit evidence gap(s); unsupported claims remain unverified."
+     }
+    ],
+    "case_id": "case-alert-grouping",
+    "correlations": [
+     {
+      "cross_source": false,
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3",
+       "G4",
+       "G6"
+      ],
+      "indicator_type": "agent",
+      "indicator_value": "lab-01",
+      "reason": "Shared agent 'lab-01' observed across 5 verified evidence items (native-sensor).",
+      "sources": [
+       "native-sensor"
+      ]
+     },
+     {
+      "cross_source": false,
+      "evidence_ids": [
+       "G7",
+       "G8"
+      ],
+      "indicator_type": "account",
+      "indicator_value": "ana@example.org",
+      "reason": "Shared account 'ana@example.org' observed across 2 verified evidence items (IdP).",
+      "sources": [
+       "IdP"
+      ]
+     }
+    ],
+    "evidence_priorities": [
+     {
+      "evidence_id": "G1",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 48,
+      "reasons": [
+       "Volatility: process (+30)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G2",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 48,
+      "reasons": [
+       "Volatility: process (+30)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G3",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 48,
+      "reasons": [
+       "Volatility: process (+30)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G4",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 48,
+      "reasons": [
+       "Volatility: process (+30)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G5",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 48,
+      "reasons": [
+       "Volatility: process (+30)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G6",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 48,
+      "reasons": [
+       "Volatility: process (+30)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G7",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 42,
+      "reasons": [
+       "Volatility: authentication (+24)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G8",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 42,
+      "reasons": [
+       "Volatility: authentication (+24)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "G9",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 38,
+      "reasons": [
+       "Volatility: general artifact (+8)",
+       "Investigation relevance heuristic (+20)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     }
+    ],
+    "finding_groups": [
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "lab-01",
+      "evidence_ids": [
+       "G1",
+       "G2",
+       "G3"
+      ],
+      "explanation": "3 findings from rule FL-NATIVE-PROC-001 about endpoint lab-01, between 2025-10-07T08:00:00Z and 2025-10-07T09:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 3,
+      "finding_ids": [
+       "F-001",
+       "F-002",
+       "F-003"
+      ],
+      "first_seen": "2025-10-07T08:00:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-10-07T09:20:00Z",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "G1"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-10-07T08:00:00Z",
+        "last_seen": "2025-10-07T08:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "G2"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-10-07T08:20:00Z",
+        "last_seen": "2025-10-07T08:20:00Z"
+       },
+       {
+        "evidence_ids": [
+         "G3"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-10-07T09:20:00Z",
+        "last_seen": "2025-10-07T09:20:00Z"
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "lab-01",
+      "evidence_ids": [
+       "G4"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-01, between 2025-10-07T10:21:00Z and 2025-10-07T10:21:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-004"
+      ],
+      "first_seen": "2025-10-07T10:21:00Z",
+      "group_id": "G-002",
+      "last_seen": "2025-10-07T10:21:00Z",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "G4"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-10-07T10:21:00Z",
+        "last_seen": "2025-10-07T10:21:00Z"
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "lab-02",
+      "evidence_ids": [
+       "G5"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-02, between 2025-10-07T08:05:00Z and 2025-10-07T08:05:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-005"
+      ],
+      "first_seen": "2025-10-07T08:05:00Z",
+      "group_id": "G-003",
+      "last_seen": "2025-10-07T08:05:00Z",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "G5"
+        ],
+        "finding_id": "F-005",
+        "first_seen": "2025-10-07T08:05:00Z",
+        "last_seen": "2025-10-07T08:05:00Z"
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "lab-01",
+      "evidence_ids": [
+       "G6"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about endpoint lab-01, with no valid source time. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-006"
+      ],
+      "first_seen": null,
+      "group_id": "G-004",
+      "last_seen": null,
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "G6"
+        ],
+        "finding_id": "F-006",
+        "first_seen": null,
+        "last_seen": null
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "ana@example.org",
+      "evidence_ids": [
+       "G7",
+       "G8"
+      ],
+      "explanation": "2 findings from rule FL-IDENTITY-001 about account ana@example.org, between 2025-10-07T08:10:00Z and 2025-10-07T08:40:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 2,
+      "finding_ids": [
+       "F-007",
+       "F-008"
+      ],
+      "first_seen": "2025-10-07T08:10:00Z",
+      "group_id": "G-005",
+      "last_seen": "2025-10-07T08:40:00Z",
+      "rule_id": "FL-IDENTITY-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "G7"
+        ],
+        "finding_id": "F-007",
+        "first_seen": "2025-10-07T08:10:00Z",
+        "last_seen": "2025-10-07T08:10:00Z"
+       },
+       {
+        "evidence_ids": [
+         "G8"
+        ],
+        "finding_id": "F-008",
+        "first_seen": "2025-10-07T08:40:00Z",
+        "last_seen": "2025-10-07T08:40:00Z"
+       }
+      ],
+      "title": "Unfamiliar successful login"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "G9"
+      ],
+      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, between 2025-10-07T08:15:00Z and 2025-10-07T08:15:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-009"
+      ],
+      "first_seen": "2025-10-07T08:15:00Z",
+      "group_id": "G-006",
+      "last_seen": "2025-10-07T08:15:00Z",
+      "rule_id": "FL-MAIL-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "G9"
+        ],
+        "finding_id": "F-009",
+        "first_seen": "2025-10-07T08:15:00Z",
+        "last_seen": "2025-10-07T08:15:00Z"
+       }
+      ],
+      "title": "Mailbox forwarding or rule change"
+     }
+    ],
+    "findings": [
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may abuse command or scripting interpreters to execute commands and scripts. Process ancestry and command content require endpoint corroboration.",
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactics": [
+         "execution"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1059/"
+       }
+      ],
+      "attack_techniques": [
+       "T1059"
+      ],
+      "confidence": "medium",
+      "description": "Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G1"
+      ],
+      "explanation": "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
+      "false_positive_notes": [
+       "Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available."
+      ],
+      "finding_id": "F-001",
+      "limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "logic_type": "process_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "rule_limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_temp_directory_script_process"
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may abuse command or scripting interpreters to execute commands and scripts. Process ancestry and command content require endpoint corroboration.",
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactics": [
+         "execution"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1059/"
+       }
+      ],
+      "attack_techniques": [
+       "T1059"
+      ],
+      "confidence": "medium",
+      "description": "Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G2"
+      ],
+      "explanation": "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
+      "false_positive_notes": [
+       "Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available."
+      ],
+      "finding_id": "F-002",
+      "limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "logic_type": "process_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "rule_limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_temp_directory_script_process"
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may abuse command or scripting interpreters to execute commands and scripts. Process ancestry and command content require endpoint corroboration.",
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactics": [
+         "execution"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1059/"
+       }
+      ],
+      "attack_techniques": [
+       "T1059"
+      ],
+      "confidence": "medium",
+      "description": "Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G3"
+      ],
+      "explanation": "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
+      "false_positive_notes": [
+       "Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available."
+      ],
+      "finding_id": "F-003",
+      "limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "logic_type": "process_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "rule_limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_temp_directory_script_process"
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may abuse command or scripting interpreters to execute commands and scripts. Process ancestry and command content require endpoint corroboration.",
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactics": [
+         "execution"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1059/"
+       }
+      ],
+      "attack_techniques": [
+       "T1059"
+      ],
+      "confidence": "medium",
+      "description": "Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G4"
+      ],
+      "explanation": "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
+      "false_positive_notes": [
+       "Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available."
+      ],
+      "finding_id": "F-004",
+      "limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "logic_type": "process_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "rule_limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_temp_directory_script_process"
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may abuse command or scripting interpreters to execute commands and scripts. Process ancestry and command content require endpoint corroboration.",
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactics": [
+         "execution"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1059/"
+       }
+      ],
+      "attack_techniques": [
+       "T1059"
+      ],
+      "confidence": "medium",
+      "description": "Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G5"
+      ],
+      "explanation": "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
+      "false_positive_notes": [
+       "Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available."
+      ],
+      "finding_id": "F-005",
+      "limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "logic_type": "process_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "rule_limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_temp_directory_script_process"
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may abuse command or scripting interpreters to execute commands and scripts. Process ancestry and command content require endpoint corroboration.",
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactics": [
+         "execution"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1059/"
+       }
+      ],
+      "attack_techniques": [
+       "T1059"
+      ],
+      "confidence": "medium",
+      "description": "Flags script-capable processes whose executable path is under a temporary or shared-memory directory, except package-manager build directories (pip, npm, yarn, cargo) whose ancestry is unknown or names a package manager.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G6"
+      ],
+      "explanation": "The native Linux sensor observed a script-capable executable running from a temporary or shared-memory directory. This location is unusual but not proof of malicious execution; validate package provenance, owner and process ancestry.",
+      "false_positive_notes": [
+       "Test runners, virtualenvs in /tmp and legitimate temporary scripts can match. An attacker can imitate a package-manager directory name when no process ancestry is available."
+      ],
+      "finding_id": "F-006",
+      "limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "logic_type": "process_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "rule_limitations": [
+       "The rule does not inspect script contents, parent process, command line, or execution intent."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_temp_directory_script_process"
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may use legitimate account credentials to gain access, maintain access, or elevate privileges. A login event alone does not establish malicious use.",
+        "id": "T1078",
+        "name": "Valid Accounts",
+        "tactics": [
+         "initial-access",
+         "defense-evasion",
+         "persistence",
+         "privilege-escalation"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1078/"
+       }
+      ],
+      "attack_techniques": [
+       "T1078"
+      ],
+      "confidence": "medium",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G7"
+      ],
+      "explanation": "The source record describes a successful login in a new or unfamiliar context. This is an investigation lead, not proof of account compromise.",
+      "false_positive_notes": [
+       "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
+      ],
+      "finding_id": "F-007",
+      "limitations": [
+       "A novel login context is not proof of account compromise."
+      ],
+      "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-IDENTITY-001",
+      "rule_limitations": [
+       "A novel login context is not proof of account compromise."
+      ],
+      "rule_review_date": "2026-12-03",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "medium",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
+      "title": "Unfamiliar successful login"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may use legitimate account credentials to gain access, maintain access, or elevate privileges. A login event alone does not establish malicious use.",
+        "id": "T1078",
+        "name": "Valid Accounts",
+        "tactics": [
+         "initial-access",
+         "defense-evasion",
+         "persistence",
+         "privilege-escalation"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1078/"
+       }
+      ],
+      "attack_techniques": [
+       "T1078"
+      ],
+      "confidence": "medium",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G8"
+      ],
+      "explanation": "The source record describes a successful login in a new or unfamiliar context. This is an investigation lead, not proof of account compromise.",
+      "false_positive_notes": [
+       "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
+      ],
+      "finding_id": "F-008",
+      "limitations": [
+       "A novel login context is not proof of account compromise."
+      ],
+      "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-IDENTITY-001",
+      "rule_limitations": [
+       "A novel login context is not proof of account compromise."
+      ],
+      "rule_review_date": "2026-12-03",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "medium",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
+      "title": "Unfamiliar successful login"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may configure mailbox forwarding rules to collect copies of messages. A forwarding change is an investigative lead, not proof of mailbox compromise; verify authorization and destination.",
+        "id": "T1114.003",
+        "name": "Email Forwarding Rule",
+        "tactics": [
+         "collection"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1114/003/"
+       }
+      ],
+      "attack_techniques": [
+       "T1114.003"
+      ],
+      "confidence": "medium",
+      "description": "Flags a mailbox forwarding or rule-change event for authorization review.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "G9"
+      ],
+      "explanation": "The supplied record describes a mailbox forwarding or rule change. Verify the rule owner, destination, and authorization independently.",
+      "false_positive_notes": [
+       "Approved mailbox delegation, migrations, and user-configured forwarding can be legitimate."
+      ],
+      "finding_id": "F-009",
+      "limitations": [
+       "The rule or forwarding destination must be independently checked for authorization."
+      ],
+      "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-MAIL-001",
+      "rule_limitations": [
+       "The rule or forwarding destination must be independently checked for authorization."
+      ],
+      "rule_review_date": "2026-12-03",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
+      "title": "Mailbox forwarding or rule change"
+     }
+    ],
+    "gaps": [
+     "Only supplied artifacts were reviewed; no live endpoint or identity collection was performed.",
+     "No memory image or live process snapshot is included in the supplied evidence."
+    ],
+    "orchestrator": {
+     "agent_count": 5,
+     "mode": "bounded_deterministic",
+     "model_agents_enabled": false,
+     "note": "Named stages are deterministic workflow agents in this prototype, not independent LLM agents.",
+     "status": "completed",
+     "strategy": "Preserve → triage → detect/correlate → reconstruct → verify"
+    },
+    "schema_version": "1.1",
+    "timeline": [
+     {
+      "event_id": "G1",
+      "evidence_ids": [
+       "G1"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T08:00:00Z"
+     },
+     {
+      "event_id": "G5",
+      "evidence_ids": [
+       "G5"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T08:05:00Z"
+     },
+     {
+      "event_id": "G7",
+      "evidence_ids": [
+       "G7"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "Successful login from a new device",
+      "timestamp": "2025-10-07T08:10:00Z"
+     },
+     {
+      "event_id": "G9",
+      "evidence_ids": [
+       "G9"
+      ],
+      "integrity": "VERIFIED",
+      "source": "Mail gateway",
+      "summary": "Mailbox rule created: inbox forwarding",
+      "timestamp": "2025-10-07T08:15:00Z"
+     },
+     {
+      "event_id": "G2",
+      "evidence_ids": [
+       "G2"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T08:20:00Z"
+     },
+     {
+      "event_id": "G8",
+      "evidence_ids": [
+       "G8"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "Successful login from a new device",
+      "timestamp": "2025-10-07T08:40:00Z"
+     },
+     {
+      "event_id": "G3",
+      "evidence_ids": [
+       "G3"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T09:20:00Z"
+     },
+     {
+      "event_id": "G4",
+      "evidence_ids": [
+       "G4"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "2025-10-07T10:21:00Z"
+     },
+     {
+      "event_id": "G6",
+      "evidence_ids": [
+       "G6"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native process_start",
+      "timestamp": "not-a-time"
+     }
+    ]
+   },
+   "expected_verdicts": [
+    {
+     "actual_sha256": "b0e3dc4426ee57c97cf6572283d1af2e402a0e430532e20f5c498ef3ac3ac222",
+     "evidence_id": "G1",
+     "expected_sha256": "b0e3dc4426ee57c97cf6572283d1af2e402a0e430532e20f5c498ef3ac3ac222",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "5ef3fbd51626e1aa1f0205f53a2d5371937e8127f2ce927cad5279b2f312f171",
+     "evidence_id": "G2",
+     "expected_sha256": "5ef3fbd51626e1aa1f0205f53a2d5371937e8127f2ce927cad5279b2f312f171",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "827055aec5820e6d344011f2b483181e958365e558333208c60f9bbe6144b5b7",
+     "evidence_id": "G3",
+     "expected_sha256": "827055aec5820e6d344011f2b483181e958365e558333208c60f9bbe6144b5b7",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "97aa8c4b4c03acf669e6d59c669b76f52e4a3e9144ee327e0e2a7c64a3a1bb40",
+     "evidence_id": "G4",
+     "expected_sha256": "97aa8c4b4c03acf669e6d59c669b76f52e4a3e9144ee327e0e2a7c64a3a1bb40",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "efff1114aeaa9af5ee64bb03d0e3f3b714ffb1a1462ab53e1ce9800f5caf9c0c",
+     "evidence_id": "G5",
+     "expected_sha256": "efff1114aeaa9af5ee64bb03d0e3f3b714ffb1a1462ab53e1ce9800f5caf9c0c",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "020b3a362cd6b606bd9e8b40e7cdb032b64ffd4565a1f386c72a6ae1da39e103",
+     "evidence_id": "G6",
+     "expected_sha256": "020b3a362cd6b606bd9e8b40e7cdb032b64ffd4565a1f386c72a6ae1da39e103",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "268ba4c63e2df788bb0a1e39e6b28ba394a4934ca45736921a3c15c9fd8e9b91",
+     "evidence_id": "G7",
+     "expected_sha256": "268ba4c63e2df788bb0a1e39e6b28ba394a4934ca45736921a3c15c9fd8e9b91",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "b8a877d20d627668b714a21249bb6481762c12e572640e624d8a1b610c581be0",
+     "evidence_id": "G8",
+     "expected_sha256": "b8a877d20d627668b714a21249bb6481762c12e572640e624d8a1b610c581be0",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "02df1d63cad1e443ba830bd4a185053c9f28562e29ee1f41ea73f611be6072aa",
+     "evidence_id": "G9",
+     "expected_sha256": "02df1d63cad1e443ba830bd4a185053c9f28562e29ee1f41ea73f611be6072aa",
+     "status": "VERIFIED",
+     "valid": true
+    }
+   ],
+   "name": "alert-grouping"
+  },
+  {
+   "case": {
     "case_id": "case-native-sensor-patterns",
     "title": "native-sensor-patterns"
    },
@@ -1047,6 +2360,257 @@
        "Stored digest matches (+10)"
       ],
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     }
+    ],
+    "finding_groups": [
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "IR1"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, between 2025-10-05T08:00:00Z and 2025-10-05T08:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-10-05T08:00:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-10-05T08:00:00Z",
+      "rule_id": "FL-NATIVE-NET-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "IR1"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-10-05T08:00:00Z",
+        "last_seen": "2025-10-05T08:00:00Z"
+       }
+      ],
+      "title": "Outbound connection to a commonly abused service port"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "IR2"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, between 2025-10-05T07:55:00Z and 2025-10-05T07:55:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-002"
+      ],
+      "first_seen": "2025-10-05T07:55:00Z",
+      "group_id": "G-002",
+      "last_seen": "2025-10-05T07:55:00Z",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "IR2"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-10-05T07:55:00Z",
+        "last_seen": "2025-10-05T07:55:00Z"
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "PB2"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, between 2025-10-06T08:02:00Z and 2025-10-06T08:02:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-003"
+      ],
+      "first_seen": "2025-10-06T08:02:00Z",
+      "group_id": "G-003",
+      "last_seen": "2025-10-06T08:02:00Z",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "PB2"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-10-06T08:02:00Z",
+        "last_seen": "2025-10-06T08:02:00Z"
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "source_ip",
+      "entity_value": "192.0.2.50",
+      "evidence_ids": [
+       "SL0",
+       "SL1",
+       "SL2",
+       "SL3",
+       "SL4"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 192.0.2.50, between 2025-10-02T00:00:00Z and 2025-10-02T02:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-004"
+      ],
+      "first_seen": "2025-10-02T00:00:00Z",
+      "group_id": "G-004",
+      "last_seen": "2025-10-02T02:00:00Z",
+      "rule_id": "FL-NATIVE-AUTH-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "SL0",
+         "SL1",
+         "SL2",
+         "SL3",
+         "SL4"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-10-02T00:00:00Z",
+        "last_seen": "2025-10-02T02:00:00Z"
+       }
+      ],
+      "title": "Repeated failed endpoint authentications"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "source_ip",
+      "entity_value": "192.0.2.50",
+      "evidence_ids": [
+       "SL0",
+       "SL1",
+       "SL2",
+       "SL3",
+       "SL4",
+       "SL5"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 192.0.2.50, between 2025-10-02T00:00:00Z and 2025-10-02T02:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-005"
+      ],
+      "first_seen": "2025-10-02T00:00:00Z",
+      "group_id": "G-005",
+      "last_seen": "2025-10-02T02:20:00Z",
+      "rule_id": "FL-NATIVE-AUTH-002",
+      "severity": "critical",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "SL0",
+         "SL1",
+         "SL2",
+         "SL3",
+         "SL4",
+         "SL5"
+        ],
+        "finding_id": "F-005",
+        "first_seen": "2025-10-02T00:00:00Z",
+        "last_seen": "2025-10-02T02:20:00Z"
+       }
+      ],
+      "title": "Successful authentication after a failure burst"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "source_ip",
+      "entity_value": "203.0.113.10",
+      "evidence_ids": [
+       "DS0",
+       "DS1",
+       "DS2",
+       "DS3",
+       "DS4",
+       "DS5",
+       "DS6",
+       "DS7",
+       "DS8",
+       "DS9"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 203.0.113.10, between 2025-10-03T08:00:00Z and 2025-10-03T08:00:45Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-006"
+      ],
+      "first_seen": "2025-10-03T08:00:00Z",
+      "group_id": "G-006",
+      "last_seen": "2025-10-03T08:00:45Z",
+      "rule_id": "FL-NATIVE-AUTH-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "DS0",
+         "DS1",
+         "DS2",
+         "DS3",
+         "DS4",
+         "DS5",
+         "DS6",
+         "DS7",
+         "DS8",
+         "DS9"
+        ],
+        "finding_id": "F-006",
+        "first_seen": "2025-10-03T08:00:00Z",
+        "last_seen": "2025-10-03T08:00:45Z"
+       }
+      ],
+      "title": "Repeated failed endpoint authentications"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "source_ip",
+      "entity_value": "203.0.113.10",
+      "evidence_ids": [
+       "DS5",
+       "DS6",
+       "DS7",
+       "DS8",
+       "DS9",
+       "DS10"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 203.0.113.10, between 2025-10-03T08:00:25Z and 2025-10-03T08:03:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-007"
+      ],
+      "first_seen": "2025-10-03T08:00:25Z",
+      "group_id": "G-007",
+      "last_seen": "2025-10-03T08:03:00Z",
+      "rule_id": "FL-NATIVE-AUTH-002",
+      "severity": "critical",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "DS5",
+         "DS6",
+         "DS7",
+         "DS8",
+         "DS9",
+         "DS10"
+        ],
+        "finding_id": "F-007",
+        "first_seen": "2025-10-03T08:00:25Z",
+        "last_seen": "2025-10-03T08:03:00Z"
+       }
+      ],
+      "title": "Successful authentication after a failure burst"
      }
     ],
     "findings": [
@@ -2520,6 +4084,152 @@
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
      }
     ],
+    "finding_groups": [
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "NN0"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, between 2025-10-01T08:30:00Z and 2025-10-01T08:30:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-10-01T08:30:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-10-01T08:30:00Z",
+      "rule_id": "FL-NATIVE-NET-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "NN0"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-10-01T08:30:00Z",
+        "last_seen": "2025-10-01T08:30:00Z"
+       }
+      ],
+      "title": "Outbound connection to a commonly abused service port"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "NP0",
+       "NP1"
+      ],
+      "explanation": "2 findings from rule FL-NATIVE-PROC-001 about no recorded endpoint, account or source, between 2025-10-01T08:40:00Z and 2025-10-01T08:41:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 2,
+      "finding_ids": [
+       "F-002",
+       "F-003"
+      ],
+      "first_seen": "2025-10-01T08:40:00Z",
+      "group_id": "G-002",
+      "last_seen": "2025-10-01T08:41:00Z",
+      "rule_id": "FL-NATIVE-PROC-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "NP0"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-10-01T08:40:00Z",
+        "last_seen": "2025-10-01T08:40:00Z"
+       },
+       {
+        "evidence_ids": [
+         "NP1"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-10-01T08:41:00Z",
+        "last_seen": "2025-10-01T08:41:00Z"
+       }
+      ],
+      "title": "Script-capable process launched from a temporary directory"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "source_ip",
+      "entity_value": "203.0.113.9",
+      "evidence_ids": [
+       "NA0",
+       "NA1",
+       "NA2",
+       "NA3",
+       "NA4"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-001 about source 203.0.113.9, between 2025-10-01T08:00:00Z and 2025-10-01T08:04:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-004"
+      ],
+      "first_seen": "2025-10-01T08:00:00Z",
+      "group_id": "G-003",
+      "last_seen": "2025-10-01T08:04:00Z",
+      "rule_id": "FL-NATIVE-AUTH-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "NA0",
+         "NA1",
+         "NA2",
+         "NA3",
+         "NA4"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-10-01T08:00:00Z",
+        "last_seen": "2025-10-01T08:04:00Z"
+       }
+      ],
+      "title": "Repeated failed endpoint authentications"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "source_ip",
+      "entity_value": "203.0.113.9",
+      "evidence_ids": [
+       "NA0",
+       "NA1",
+       "NA2",
+       "NA3",
+       "NA4",
+       "NA5"
+      ],
+      "explanation": "1 finding from rule FL-NATIVE-AUTH-002 about source 203.0.113.9, between 2025-10-01T08:00:00Z and 2025-10-01T08:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-005"
+      ],
+      "first_seen": "2025-10-01T08:00:00Z",
+      "group_id": "G-004",
+      "last_seen": "2025-10-01T08:20:00Z",
+      "rule_id": "FL-NATIVE-AUTH-002",
+      "severity": "critical",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "NA0",
+         "NA1",
+         "NA2",
+         "NA3",
+         "NA4",
+         "NA5"
+        ],
+        "finding_id": "F-005",
+        "first_seen": "2025-10-01T08:00:00Z",
+        "last_seen": "2025-10-01T08:20:00Z"
+       }
+      ],
+      "title": "Successful authentication after a failure burst"
+     }
+    ],
     "findings": [
      {
       "attack_context": [],
@@ -3611,6 +5321,343 @@
        "Stored digest matches (+10)"
       ],
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     }
+    ],
+    "finding_groups": [
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "ana@example.org",
+      "evidence_ids": [
+       "E1"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-001 about account ana@example.org, between 2025-03-01T09:00:00Z and 2025-03-01T09:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-03-01T09:00:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-03-01T09:00:00Z",
+      "rule_id": "FL-IDENTITY-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E1"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-03-01T09:00:00Z",
+        "last_seen": "2025-03-01T09:00:00Z"
+       }
+      ],
+      "title": "Unfamiliar successful login"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "ana@example.org",
+      "evidence_ids": [
+       "E1",
+       "E2"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-003 about account ana@example.org, between 2025-03-01T09:00:00Z and 2025-03-01T09:01:00+00:00. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-002"
+      ],
+      "first_seen": "2025-03-01T09:00:00Z",
+      "group_id": "G-002",
+      "last_seen": "2025-03-01T09:01:00+00:00",
+      "rule_id": "FL-IDENTITY-003",
+      "severity": "info",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E1",
+         "E2"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-03-01T09:00:00Z",
+        "last_seen": "2025-03-01T09:01:00+00:00"
+       }
+      ],
+      "title": "Follow-on identity session"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E3"
+      ],
+      "explanation": "1 finding from rule FL-PHISH-001 about no recorded endpoint, account or source, between 2025-03-01T08:50:00Z and 2025-03-01T08:50:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-003"
+      ],
+      "first_seen": "2025-03-01T08:50:00Z",
+      "group_id": "G-003",
+      "last_seen": "2025-03-01T08:50:00Z",
+      "rule_id": "FL-PHISH-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E3"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-03-01T08:50:00Z",
+        "last_seen": "2025-03-01T08:50:00Z"
+       }
+      ],
+      "title": "Social-engineering indicators"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E4"
+      ],
+      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, between 2025-03-01T09:05:00Z and 2025-03-01T09:05:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-004"
+      ],
+      "first_seen": "2025-03-01T09:05:00Z",
+      "group_id": "G-004",
+      "last_seen": "2025-03-01T09:05:00Z",
+      "rule_id": "FL-MAIL-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E4"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-03-01T09:05:00Z",
+        "last_seen": "2025-03-01T09:05:00Z"
+       }
+      ],
+      "title": "Mailbox forwarding or rule change"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E5"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-002 about no recorded endpoint, account or source, between 2025-03-01T09:10:00Z and 2025-03-01T09:10:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-005"
+      ],
+      "first_seen": "2025-03-01T09:10:00Z",
+      "group_id": "G-005",
+      "last_seen": "2025-03-01T09:10:00Z",
+      "rule_id": "FL-IDENTITY-002",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E5"
+        ],
+        "finding_id": "F-005",
+        "first_seen": "2025-03-01T09:10:00Z",
+        "last_seen": "2025-03-01T09:10:00Z"
+       }
+      ],
+      "title": "Authentication setting changed"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "ws-01",
+      "evidence_ids": [
+       "E6"
+      ],
+      "explanation": "1 finding from rule FL-ENDPOINT-002 about endpoint ws-01, between 2025-03-01T09:20:00Z and 2025-03-01T09:20:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-006"
+      ],
+      "first_seen": "2025-03-01T09:20:00Z",
+      "group_id": "G-006",
+      "last_seen": "2025-03-01T09:20:00Z",
+      "rule_id": "FL-ENDPOINT-002",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E6"
+        ],
+        "finding_id": "F-006",
+        "first_seen": "2025-03-01T09:20:00Z",
+        "last_seen": "2025-03-01T09:20:00Z"
+       }
+      ],
+      "title": "Unusual process ancestry"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "endpoint",
+      "entity_value": "ws-02",
+      "evidence_ids": [
+       "E7"
+      ],
+      "explanation": "1 finding from rule FL-ENDPOINT-001 about endpoint ws-02, between 2025-03-01T09:21:00Z and 2025-03-01T09:21:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-007"
+      ],
+      "first_seen": "2025-03-01T09:21:00Z",
+      "group_id": "G-007",
+      "last_seen": "2025-03-01T09:21:00Z",
+      "rule_id": "FL-ENDPOINT-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E7"
+        ],
+        "finding_id": "F-007",
+        "first_seen": "2025-03-01T09:21:00Z",
+        "last_seen": "2025-03-01T09:21:00Z"
+       }
+      ],
+      "title": "Potentially suspicious endpoint activity"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "ws-01",
+      "evidence_ids": [
+       "E6",
+       "E8"
+      ],
+      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint ws-01, between 2025-03-01T09:20:00Z and 2025-03-01T09:30:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-008"
+      ],
+      "first_seen": "2025-03-01T09:20:00Z",
+      "group_id": "G-008",
+      "last_seen": "2025-03-01T09:30:00Z",
+      "rule_id": "FL-NETWORK-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E6",
+         "E8"
+        ],
+        "finding_id": "F-008",
+        "first_seen": "2025-03-01T09:20:00Z",
+        "last_seen": "2025-03-01T09:30:00Z"
+       }
+      ],
+      "title": "Potentially suspicious network activity"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E9",
+       "E10"
+      ],
+      "explanation": "2 findings from rule FL-DISCOVERY-001 about no recorded endpoint, account or source, between 2025-03-01T09:40:00Z and 2025-03-01T09:41:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 2,
+      "finding_ids": [
+       "F-009",
+       "F-010"
+      ],
+      "first_seen": "2025-03-01T09:40:00Z",
+      "group_id": "G-009",
+      "last_seen": "2025-03-01T09:41:00Z",
+      "rule_id": "FL-DISCOVERY-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E9"
+        ],
+        "finding_id": "F-009",
+        "first_seen": "2025-03-01T09:40:00Z",
+        "last_seen": "2025-03-01T09:40:00Z"
+       },
+       {
+        "evidence_ids": [
+         "E10"
+        ],
+        "finding_id": "F-010",
+        "first_seen": "2025-03-01T09:41:00Z",
+        "last_seen": "2025-03-01T09:41:00Z"
+       }
+      ],
+      "title": "Possible data staging"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E11"
+      ],
+      "explanation": "1 finding from rule FL-ENDPOINT-002 about no recorded endpoint, account or source, between 2025-03-01T09:22:00Z and 2025-03-01T09:22:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-011"
+      ],
+      "first_seen": "2025-03-01T09:22:00Z",
+      "group_id": "G-010",
+      "last_seen": "2025-03-01T09:22:00Z",
+      "rule_id": "FL-ENDPOINT-002",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E11"
+        ],
+        "finding_id": "F-011",
+        "first_seen": "2025-03-01T09:22:00Z",
+        "last_seen": "2025-03-01T09:22:00Z"
+       }
+      ],
+      "title": "Unusual process ancestry"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E11",
+       "E12"
+      ],
+      "explanation": "1 finding from rule FL-NETWORK-001 about no recorded endpoint, account or source, between 2025-03-01T09:22:00Z and 2025-03-01T09:31:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-012"
+      ],
+      "first_seen": "2025-03-01T09:22:00Z",
+      "group_id": "G-011",
+      "last_seen": "2025-03-01T09:31:00Z",
+      "rule_id": "FL-NETWORK-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E11",
+         "E12"
+        ],
+        "finding_id": "F-012",
+        "first_seen": "2025-03-01T09:22:00Z",
+        "last_seen": "2025-03-01T09:31:00Z"
+       }
+      ],
+      "title": "Potentially suspicious network activity"
      }
     ],
     "findings": [
@@ -5180,6 +7227,276 @@
        "Stored digest matches (+10)"
       ],
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     }
+    ],
+    "finding_groups": [
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "W0",
+       "W1",
+       "W2",
+       "W3",
+       "W4",
+       "W5",
+       "W6",
+       "W7",
+       "W8",
+       "W9",
+       "W10",
+       "W11",
+       "W12",
+       "W13",
+       "W14"
+      ],
+      "explanation": "15 findings from rule FL-IDENTITY-002 about no recorded endpoint, account or source, between 2025-04-01T00:00:00Z and 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 15,
+      "finding_ids": [
+       "F-001",
+       "F-003",
+       "F-005",
+       "F-007",
+       "F-009",
+       "F-011",
+       "F-013",
+       "F-014",
+       "F-016",
+       "F-018",
+       "F-019",
+       "F-020",
+       "F-021",
+       "F-022",
+       "F-023"
+      ],
+      "first_seen": "2025-04-01T00:00:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-04-01T00:00:00Z",
+      "rule_id": "FL-IDENTITY-002",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "W0"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W1"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W2"
+        ],
+        "finding_id": "F-005",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W3"
+        ],
+        "finding_id": "F-007",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W4"
+        ],
+        "finding_id": "F-009",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W5"
+        ],
+        "finding_id": "F-011",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W6"
+        ],
+        "finding_id": "F-013",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W7"
+        ],
+        "finding_id": "F-014",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W8"
+        ],
+        "finding_id": "F-016",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W9"
+        ],
+        "finding_id": "F-018",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W10"
+        ],
+        "finding_id": "F-019",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W11"
+        ],
+        "finding_id": "F-020",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W12"
+        ],
+        "finding_id": "F-021",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W13"
+        ],
+        "finding_id": "F-022",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W14"
+        ],
+        "finding_id": "F-023",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       }
+      ],
+      "title": "Authentication setting changed"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "W1",
+       "W2",
+       "W3",
+       "W4",
+       "W5",
+       "W6",
+       "W8",
+       "W9"
+      ],
+      "explanation": "8 findings from rule FL-WAZUH-001 about no recorded endpoint, account or source, between 2025-04-01T00:00:00Z and 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 8,
+      "finding_ids": [
+       "F-002",
+       "F-004",
+       "F-006",
+       "F-008",
+       "F-010",
+       "F-012",
+       "F-015",
+       "F-017"
+      ],
+      "first_seen": "2025-04-01T00:00:00Z",
+      "group_id": "G-002",
+      "last_seen": "2025-04-01T00:00:00Z",
+      "rule_id": "FL-WAZUH-001",
+      "severity": "info",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "W1"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W2"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W3"
+        ],
+        "finding_id": "F-006",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W4"
+        ],
+        "finding_id": "F-008",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W5"
+        ],
+        "finding_id": "F-010",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W6"
+        ],
+        "finding_id": "F-012",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W8"
+        ],
+        "finding_id": "F-015",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       },
+       {
+        "evidence_ids": [
+         "W9"
+        ],
+        "finding_id": "F-017",
+        "first_seen": "2025-04-01T00:00:00Z",
+        "last_seen": "2025-04-01T00:00:00Z"
+       }
+      ],
+      "title": "Wazuh source detection alert"
      }
     ],
     "findings": [
@@ -6959,6 +9276,199 @@
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
      }
     ],
+    "finding_groups": [
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "bo",
+      "evidence_ids": [
+       "T1"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-001 about account bo, between 2025-05-01T10:00:00 and 2025-05-01T10:00:00. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-05-01T10:00:00",
+      "group_id": "G-001",
+      "last_seen": "2025-05-01T10:00:00",
+      "rule_id": "FL-IDENTITY-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "T1"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-05-01T10:00:00",
+        "last_seen": "2025-05-01T10:00:00"
+       }
+      ],
+      "title": "Unfamiliar successful login"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "bo",
+      "evidence_ids": [
+       "T1",
+       "T2",
+       "T10"
+      ],
+      "explanation": "2 findings from rule FL-IDENTITY-003 about account bo, with no valid source time. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 2,
+      "finding_ids": [
+       "F-002",
+       "F-007"
+      ],
+      "first_seen": "2025-05-01T10:00:00",
+      "group_id": "G-002",
+      "last_seen": null,
+      "rule_id": "FL-IDENTITY-003",
+      "severity": "info",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "T1",
+         "T2"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-05-01T10:00:00",
+        "last_seen": "2025-05-01T12:30:00+02:00"
+       },
+       {
+        "evidence_ids": [
+         "T1",
+         "T10"
+        ],
+        "finding_id": "F-007",
+        "first_seen": "2025-05-01T10:00:00",
+        "last_seen": null
+       }
+      ],
+      "title": "Follow-on identity session"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "cy",
+      "evidence_ids": [
+       "T4"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-001 about account cy, between 2025-05-01 and 2025-05-01. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-003"
+      ],
+      "first_seen": "2025-05-01",
+      "group_id": "G-003",
+      "last_seen": "2025-05-01",
+      "rule_id": "FL-IDENTITY-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "T4"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-05-01",
+        "last_seen": "2025-05-01"
+       }
+      ],
+      "title": "Unfamiliar successful login"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "account",
+      "entity_value": "cy",
+      "evidence_ids": [
+       "T4",
+       "T5"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-003 about account cy, with no valid source time. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-004"
+      ],
+      "first_seen": "2025-05-01",
+      "group_id": "G-004",
+      "last_seen": null,
+      "rule_id": "FL-IDENTITY-003",
+      "severity": "info",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "T4",
+         "T5"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-05-01",
+        "last_seen": null
+       }
+      ],
+      "title": "Follow-on identity session"
+     },
+     {
+      "confidence": "medium",
+      "entity_type": "endpoint",
+      "entity_value": "h",
+      "evidence_ids": [
+       "T6",
+       "T7"
+      ],
+      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint h, between 2025-05-01T10:00:00.5+00:00 and 2025-05-01T10:00:01Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-005"
+      ],
+      "first_seen": "2025-05-01T10:00:00.5+00:00",
+      "group_id": "G-005",
+      "last_seen": "2025-05-01T10:00:01Z",
+      "rule_id": "FL-NETWORK-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "T6",
+         "T7"
+        ],
+        "finding_id": "F-005",
+        "first_seen": "2025-05-01T10:00:00.5+00:00",
+        "last_seen": "2025-05-01T10:00:01Z"
+       }
+      ],
+      "title": "Potentially suspicious network activity"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "endpoint",
+      "entity_value": "other",
+      "evidence_ids": [
+       "T8"
+      ],
+      "explanation": "1 finding from rule FL-NETWORK-001 about endpoint other, between 2025-05-01T10:00:02Z and 2025-05-01T10:00:02Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-006"
+      ],
+      "first_seen": "2025-05-01T10:00:02Z",
+      "group_id": "G-006",
+      "last_seen": "2025-05-01T10:00:02Z",
+      "rule_id": "FL-NETWORK-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "T8"
+        ],
+        "finding_id": "F-006",
+        "first_seen": "2025-05-01T10:00:02Z",
+        "last_seen": "2025-05-01T10:00:02Z"
+       }
+      ],
+      "title": "Potentially suspicious network activity"
+     }
+    ],
     "findings": [
      {
       "attack_context": [
@@ -7666,6 +10176,66 @@
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
      }
     ],
+    "finding_groups": [
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "U1"
+      ],
+      "explanation": "1 finding from rule FL-PHISH-001 about no recorded endpoint, account or source, between 2025-06-01T00:00:00Z and 2025-06-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-06-01T00:00:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-06-01T00:00:00Z",
+      "rule_id": "FL-PHISH-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "U1"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-06-01T00:00:00Z",
+        "last_seen": "2025-06-01T00:00:00Z"
+       }
+      ],
+      "title": "Social-engineering indicators"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "U2"
+      ],
+      "explanation": "1 finding from rule FL-DISCOVERY-001 about no recorded endpoint, account or source, between 2025-06-01T00:00:01Z and 2025-06-01T00:00:01Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-002"
+      ],
+      "first_seen": "2025-06-01T00:00:01Z",
+      "group_id": "G-002",
+      "last_seen": "2025-06-01T00:00:01Z",
+      "rule_id": "FL-DISCOVERY-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "U2"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-06-01T00:00:01Z",
+        "last_seen": "2025-06-01T00:00:01Z"
+       }
+      ],
+      "title": "Possible data staging"
+     }
+    ],
     "findings": [
      {
       "attack_context": [
@@ -7965,6 +10535,7 @@
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
      }
     ],
+    "finding_groups": [],
     "findings": [
      {
       "attack_techniques": [],
@@ -8242,6 +10813,37 @@
        "Stored digest matches (+10)"
       ],
       "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     }
+    ],
+    "finding_groups": [
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "E4"
+      ],
+      "explanation": "1 finding from rule FL-MAIL-001 about no recorded endpoint, account or source, between 2025-03-01T09:05:00Z and 2025-03-01T09:05:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-03-01T09:05:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-03-01T09:05:00Z",
+      "rule_id": "FL-MAIL-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "E4"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-03-01T09:05:00Z",
+        "last_seen": "2025-03-01T09:05:00Z"
+       }
+      ],
+      "title": "Mailbox forwarding or rule change"
      }
     ],
     "findings": [
@@ -8591,6 +11193,7 @@
       "recommended_next_step": "Quarantine from trusted conclusions; compare with a protected baseline and re-collect if possible."
      }
     ],
+    "finding_groups": [],
     "findings": [
      {
       "attack_techniques": [],
@@ -8816,6 +11419,7 @@
     "case_id": "case-empty",
     "correlations": [],
     "evidence_priorities": [],
+    "finding_groups": [],
     "findings": [
      {
       "attack_techniques": [],

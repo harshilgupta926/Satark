@@ -520,7 +520,121 @@ export async function investigateCase(caseObj, evidence, options = {}) {
     orchestrator: { status: 'completed', mode: 'bounded_deterministic', strategy: 'Preserve → triage → detect/correlate → reconstruct → verify',
       agent_count: agentTrace.length, model_agents_enabled: false,
       note: 'Named stages are deterministic workflow agents in this prototype, not independent LLM agents.' },
-    agents: agentTrace, agent_trace: agentTrace, findings, correlations, evidence_priorities: evidencePriorities, timeline, gaps };
+    agents: agentTrace, agent_trace: agentTrace, findings, correlations, finding_groups: groupFindings(findings, validRecords),
+    evidence_priorities: evidencePriorities, timeline, gaps };
+}
+
+// ---------- alert grouping (mirrors firstlight_engine.group_findings) ----------
+const GROUP_GAP_MS = 60 * 60 * 1000;
+const SEVERITY_RANK = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
+const CONFIDENCE_RANK = { low: 0, medium: 1, high: 2 };
+
+function firstText(mappings, keys) {
+  for (const key of keys) {
+    for (const mapping of mappings) {
+      const value = get(mapping, key, null);
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return '';
+}
+
+/** The entity a finding concerns: endpoint, else account, else source address; structured fields only. */
+function recordEntity(records) {
+  const scopes = [];
+  for (const record of records) {
+    const details = isObject(get(record, 'details', null)) ? record.details : {};
+    const inner = details.provider === 'firstlight-native-sensor' && isObject(details.details) ? details.details : {};
+    scopes.push(details, inner);
+  }
+  const endpoint = firstText(scopes, ['agent_id', 'host', 'hostname']);
+  if (endpoint) return ['endpoint', endpoint];
+  const account = firstText(scopes, ['account', 'user', 'username']);
+  if (account) return ['account', account.toLowerCase()];
+  const address = firstText(scopes, ['source_ip', 'src_ip']);
+  if (address) return ['source_ip', address];
+  return ['unattributed', ''];
+}
+
+function highest(values, ranks, fallback) {
+  let best = null;
+  for (const value of values) {
+    const candidate = value ?? fallback;
+    if (best === null || (ranks[candidate] ?? 0) > (ranks[best] ?? 0)) best = candidate;
+  }
+  return best;
+}
+
+/** Group findings from the same rule about the same entity; findings are listed, never merged or dropped. */
+export function groupFindings(findings, validRecords) {
+  const members = [];
+  findings.forEach((item, order) => {
+    const refs = (item.evidence_ids || []).filter(ref => validRecords.has(ref));
+    if (!refs.length || item.rule_id === undefined || item.rule_id === null || item.rule_id === 'FL-GENERIC-000') return;
+    const cited = refs.map(ref => validRecords.get(ref));
+    const stamps = cited.map(record => timestampMs(get(record, 'timestamp', null)));
+    let startIndex = 0, endIndex = 0;
+    stamps.forEach((stamp, index) => {
+      if (stamp < stamps[startIndex]) startIndex = index;
+      if (stamp > stamps[endIndex]) endIndex = index;
+    });
+    const start = stamps[startIndex], end = stamps[endIndex];
+    members.push({ order, finding: item, entity: recordEntity(cited), start, end,
+      first_seen: Number.isFinite(start) ? get(cited[startIndex], 'timestamp', null) : null,
+      last_seen: Number.isFinite(end) ? get(cited[endIndex], 'timestamp', null) : null });
+  });
+
+  const buckets = new Map();
+  for (const member of members) {
+    const key = [pyStr(member.finding.rule_id), ...member.entity].join('\u0000');
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(member);
+  }
+  const groups = [];
+  for (const bucket of buckets.values()) {
+    bucket.sort((a, b) => cmpNum(a.start, b.start) || a.order - b.order);
+    let current = [];
+    let latest = null;
+    for (const member of bucket) {
+      if (current.length && member.start - latest > GROUP_GAP_MS) { groups.push(current); current = []; }
+      if (!current.length) latest = member.end;
+      current.push(member);
+      latest = Math.max(latest, member.end);
+    }
+    if (current.length) groups.push(current);
+  }
+  const minOrder = group => Math.min(...group.map(member => member.order));
+  groups.sort((a, b) => minOrder(a) - minOrder(b));
+
+  const labels = { endpoint: v => 'endpoint ' + v, account: v => 'account ' + v, source_ip: v => 'source ' + v,
+    unattributed: () => 'no recorded endpoint, account or source' };
+  return groups.map((group, index) => {
+    const head = group[0].finding;
+    const [entityType, entityValue] = group[0].entity;
+    const evidenceIds = [...new Set(group.flatMap(member => member.finding.evidence_ids.filter(ref => validRecords.has(ref))))];
+    const first = group.reduce((best, member) => (cmpNum(member.start, best.start) || member.order - best.order) < 0 ? member : best);
+    const last = group.reduce((best, member) => (cmpNum(member.end, best.end) || best.order - member.order) > 0 ? member : best);
+    const count = group.length;
+    const span = first.first_seen && last.last_seen ? `between ${first.first_seen} and ${last.last_seen}` : 'with no valid source time';
+    return {
+      group_id: 'G-' + String(index + 1).padStart(3, '0'),
+      rule_id: head.rule_id,
+      title: head.title,
+      entity_type: entityType,
+      entity_value: entityValue,
+      finding_ids: group.map(member => member.finding.finding_id),
+      finding_count: count,
+      evidence_ids: evidenceIds,
+      first_seen: first.first_seen,
+      last_seen: last.last_seen,
+      severity: highest(group.map(member => member.finding.severity), SEVERITY_RANK, 'info'),
+      confidence: highest(group.map(member => member.finding.confidence), CONFIDENCE_RANK, 'low'),
+      timeline: group.map(member => ({ finding_id: member.finding.finding_id, first_seen: member.first_seen,
+        last_seen: member.last_seen, evidence_ids: member.finding.evidence_ids })),
+      explanation: `${count} finding${count === 1 ? '' : 's'} from rule ${head.rule_id} about ${labels[entityType](entityValue)}, ${span}. ` +
+        'Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.',
+    };
+  });
 }
 
 function isGlobalIp(value) {
