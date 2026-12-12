@@ -404,8 +404,8 @@ export default function PdfReviewPage() {
       `OCR/page selection capped: ${result.ocrPartial ? 'Yes' : 'No'}`,
       `Inspected at: ${result.extractedAt}`,
       '',
-      'Local heuristic signals',
-      ...(signals.length ? signals.map(item => `- ${item.label}: ${item.detail}`) : ['- No listed heuristic patterns were found. This does not mean the document is safe.']),
+      'Warning signs found',
+      ...(signals.length ? signals.map(item => `- ${item.label}: ${item.detail}`) : ['- No warning signs were found. This does not mean the document is safe.']),
       '',
       'Limitations',
       '- Analysis is a set of local text-pattern indicators, not a trained threat detector or a verdict.',
@@ -522,7 +522,7 @@ export default function PdfReviewPage() {
                   </div>
                   {signals.length ? <div className="document-signal-list">
                     {signals.map(item => <article className="document-signal" key={item.label}><span className="signal-mark"><AlertTriangle size={15} /></span><div><strong>{item.label}</strong><p>{item.detail}</p></div></article>)}
-                  </div> : <p className="empty-state">No listed heuristic patterns were detected in the extracted text. This is not evidence that the document is safe, genuine, or complete.</p>}
+                  </div> : <p className="empty-state">No warning signs were found in the extracted text. That does not mean the document is safe, genuine or complete.</p>}
                 </>
               )}
               <div className="actions">

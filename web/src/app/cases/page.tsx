@@ -206,7 +206,7 @@ export default function CasesPage() {
         <h1>Manage <span>saved cases.</span></h1>
         {localMode.active
           ? <p className="lead">Create and track investigations in a workspace that lives in this browser. Every change is recorded in a hash-chained audit trail you can verify, and nothing leaves your device.</p>
-          : <p className="lead">Create and track investigations across your workspaces. Case access and changes are authorized by the server and enforced by database row-level security—not by this interface alone.</p>}
+          : <p className="lead">Create and track investigations across your workspaces. Only members of a workspace can see or change its cases, and the server enforces that on every request.</p>}
         <DeviceWorkspacePanel />
 
         {!session ? (

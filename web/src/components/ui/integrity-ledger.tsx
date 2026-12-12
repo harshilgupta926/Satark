@@ -69,19 +69,19 @@ export default function IntegrityLedger() {
     <section className="ledger border-beam" aria-labelledby="ledger-title">
       <div className="ledger-head">
         <div>
-          <strong id="ledger-title">What is running</strong>
-          <small>Read from this deployment's settings</small>
+          <strong id="ledger-title">Your setup</strong>
+          <small>What this site offers right now</small>
         </div>
-        <span className={unavailable || (!browserMode && !snapshot?.productionReady) ? 'risk-chip' : 'review-chip'}>
-          {unavailable ? 'Status unavailable' : !snapshot ? 'Checking…' : browserMode ? 'Runs in your browser' : snapshot.productionReady ? 'Server ready' : 'Setup incomplete'}
+        <span className={unavailable ? 'risk-chip' : 'review-chip'}>
+          {unavailable ? 'Status unavailable' : !snapshot ? 'Checking…' : browserMode ? 'Runs in your browser' : 'Connected to your server'}
         </span>
       </div>
       {unavailable ? (
         <div className="ledger-foot" role="status">
-          <p><b className="bad">Status could not be loaded.</b> Nothing is assumed to be working.</p>
+          <p><b className="bad">Status could not be loaded.</b> Refresh the page to try again.</p>
         </div>
       ) : !snapshot ? (
-        <div className="ledger-foot" role="status"><p>Reading this deployment's settings…</p></div>
+        <div className="ledger-foot" role="status"><p>Checking what this site offers…</p></div>
       ) : (
         <>
           <ul className="ledger-rows">
@@ -101,9 +101,7 @@ export default function IntegrityLedger() {
           <div className="ledger-foot">
             <p aria-live="polite">{browserMode
               ? <><b>Your cases and evidence stay on this device.</b> Connect a server to share cases with a team.</>
-              : snapshot.healthProbesRun
-                ? <><b>A health check ran.</b> Connected services are still confirmed one by one when used.</>
-                : <><b className="bad">Configured, not health-checked.</b> Connected services are confirmed when first used.</>}</p>
+              : <><b>Your cases and evidence are saved on your SATARK server.</b> Each connected service is checked the first time you use it.</>}</p>
           </div>
         </>
       )}

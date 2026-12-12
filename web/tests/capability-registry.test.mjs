@@ -59,6 +59,17 @@ test('Compose never hands the web tier the API service token or sensor keys', as
   }
 });
 
+test('capability names and details are written for customers, not operators', () => {
+  const internal = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|FastAPI|Upstash|Ollama|nftables|schema|tenant|endpoint\/model|probed|unverified|deterministic|engine|API\b/;
+  for (const env of [{}, { SATARK_API_INTERNAL_URL: 'http://firstlight-api:8788', FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: '1',
+    FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED: '1', SATARK_ENABLE_LIVE_RESPONSE: 'true', SATARK_OLLAMA_BASE_URL: 'http://localhost:11434',
+    SATARK_OLLAMA_MODEL: 'm', UPSTASH_REDIS_REST_URL: 'https://redis.example.com', UPSTASH_REDIS_REST_TOKEN: 't' }]) {
+    for (const item of buildCapabilityRegistry(env).capabilities) {
+      assert.doesNotMatch(item.name + ' ' + item.details, internal, item.id);
+    }
+  }
+});
+
 test('unsafe self-hosted API URLs are disabled', () => {
   const registry = buildCapabilityRegistry({ SATARK_API_INTERNAL_URL: 'http://untrusted.example' });
   assert.equal(byId(registry, 'storage.self_hosted').status, 'disabled');
@@ -69,7 +80,7 @@ test('production without a shared limiter is disabled and not ready', () => {
   const registry = buildCapabilityRegistry({ VERCEL: '1' });
   assert.equal(byId(registry, 'rate_limit.shared').status, 'disabled');
   assert.equal(registry.productionReady, false);
-  assert.match(byId(registry, 'rate_limit.shared').details, /per-instance/i);
+  assert.match(byId(registry, 'rate_limit.shared').details, /per server instance/i);
 });
 
 test('rule code is explicitly unverified for live detection', () => {

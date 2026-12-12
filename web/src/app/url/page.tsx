@@ -35,7 +35,7 @@ export default function UrlReviewPage() {
         <p className="lead">Review URL structure locally before deciding what to do next. SATARK never fetches the destination from this page.</p>
         <section className="form-panel" aria-labelledby="url-inspect-heading">
           <h2 id="url-inspect-heading">URL structure review</h2>
-          <p className="field-note">Paste a link or hostname. Inspection runs in this browser using format-based heuristics only. If you omit the scheme, the input is interpreted as HTTPS.</p>
+          <p className="field-note">Paste a link or a domain name. It is checked in this browser by looking at how it is built; it is never opened. Links without http:// or https:// are read as HTTPS.</p>
           <label className="field-label" htmlFor="url-input">URL or hostname</label>
           <textarea id="url-input" value={input} onChange={event => { setInput(event.target.value); setResult(null); }}
             maxLength={4096} rows={3} placeholder="https://example.com/account/verify" />

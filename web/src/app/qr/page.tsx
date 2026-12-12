@@ -162,7 +162,7 @@ export default function QrPage() {
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">QR investigation</div>
         <h1>Decode first. Inspect locally.</h1>
-        <p className="lead">QR decoding happens in your browser. If a decoded value is an HTTP/HTTPS URL, SATARK can inspect the URL text with its local analysis engine without visiting the destination or calling a third-party API.</p>
+        <p className="lead">QR decoding happens in your browser. If a decoded value is an HTTP/HTTPS URL, SATARK can check the link without visiting it or sending it to any outside service.</p>
         <section className="panel" aria-labelledby="upload-heading">
           <div className="eyebrow">Local processing</div>
           <h2 id="upload-heading">Choose a QR-code image</h2>
@@ -195,7 +195,7 @@ export default function QrPage() {
                   {copyNotice && <p role="status" className="export-feedback">{copyNotice}</p>}
                   {analysisError && analyzingPayload === null && <p role="alert" className="error-message">{analysisError}</p>}
                   {analysis && <section className="analysis-result" aria-live="polite" aria-label="Local URL inspection result">
-                    <div className="result-top"><span className="pill">{analysis.threat_category}</span><strong>Heuristic priority: {analysis.risk_score}/100</strong></div>
+                    <div className="result-top"><span className="pill">{analysis.threat_category}</span><strong>Triage score: {analysis.risk_score}/100</strong></div>
                     <p>{analysis.summary}</p>
                     <p className="field-note">{analysis.notice}</p>
                     <h4>Observed signals</h4>
@@ -214,7 +214,7 @@ export default function QrPage() {
           <h2>Local-only guarantees and limits</h2>
           <ul>
             <li>The image is decoded in your browser using the native decoder when available and a bundled pure-JavaScript fallback otherwise; the image is not uploaded by this page.</li>
-            <li>URL inspection runs in SATARK's own engine. No outside reputation or AI service is called.</li>
+            <li>Links are checked with SATARK's own rules. No outside reputation or AI service is used.</li>
             <li>This page does not fetch or execute the decoded destination and cannot guarantee detection across all browsers.</li>
           </ul>
         </section>

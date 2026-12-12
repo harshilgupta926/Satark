@@ -62,7 +62,7 @@ export function summaryText(entries, now = new Date()) {
     `Generated: ${now.toISOString()}`,
     '',
     `Analyses: ${total}`,
-    `Average heuristic priority: ${average}/100`,
+    `Average triage score: ${average}/100`,
     `High-priority results (>= ${HIGH_PRIORITY_THRESHOLD}): ${highPriority}`,
     '',
     'Patterns:',
