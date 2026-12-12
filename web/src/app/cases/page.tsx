@@ -258,7 +258,7 @@ export default function CasesPage() {
               <section className="form-panel" aria-labelledby="new-case-heading">
                 <div className="panel-kicker">New investigation</div>
                 <h2 id="new-case-heading">Create a case</h2>
-                <p className="muted">Record a short, factual title. Add evidence and findings after the case has been created. Avoid putting passwords, tokens, or unnecessary personal data in case titles.</p>
+                <p className="muted">Keep the title short and factual. Do not put passwords or personal data in it.</p>
                 <form onSubmit={submitCase}>
                   <label className="field-label" htmlFor="new-case-title">Case title</label>
                   <input id="new-case-title" name="title" required minLength={1} maxLength={240} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Suspicious invoice message reported by finance" />

@@ -135,18 +135,6 @@ export default function FileGuardPage() {
           </section>
         )}
 
-        <section className="panel" aria-labelledby="guard-checks">
-          <h2 id="guard-checks">What it checks</h2>
-          <ul>
-            <li>File signature against the name, so a program renamed to look like a PDF is caught.</li>
-            <li>Tricks in the name: <code>invoice.pdf.exe</code> and hidden text-direction characters.</li>
-            <li>PDF auto-run actions, Office auto-open macros, download-and-run scripts, obfuscated JavaScript and dynamic Android code loading.</li>
-            <li>Program headers (Windows PE, Linux ELF, Android DEX) that are broken or inconsistent.</li>
-            <li>Packed or encrypted programs, shown by near-random content.</li>
-            <li>Android apps: sensitive permissions and bundled native libraries.</li>
-            <li>Links inside the file, scored by the same learned host model as the URL page.</li>
-          </ul>
-        </section>
       </div>
     </main>
   );

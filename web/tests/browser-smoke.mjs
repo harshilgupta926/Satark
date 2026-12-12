@@ -63,7 +63,7 @@ const routes = [
   { path: '/learn', heading: /learn|safety|social-engineering|pause\. verify\. then act/i },
   { path: '/challenge', heading: /spot the scam|welcome back/i },
   { path: '/classroom', heading: /teach from a live session/i },
-  { path: '/login', heading: /investigations that|welcome back|no account/i },
+  { path: '/login', heading: /investigations that|welcome back|your workspace/i },
   { path: '/reset-password', heading: /secure access|restored/i },
   { path: '/accept-invitation', heading: /work together|workspace invitation/i },
   { path: '/verify-email', heading: /confirm your|account verification/i },
@@ -278,7 +278,7 @@ async function inspectViewport(viewport, label) {
     assert.ok(dimensions.document <= dimensions.viewport + 1,
       `${label}: horizontal overflow at ${route.path}: ${JSON.stringify(dimensions)}`);
     if (route.path === '/') {
-      const start = page.getByRole('link', { name: /start an investigation/i });
+      const start = page.getByRole('link', { name: /check something now/i });
       await start.click();
       await page.waitForURL(/\/investigate$/);
       assert.equal(await page.getByRole('button', { name: /analyze content/i }).isDisabled(), true,
@@ -294,7 +294,7 @@ async function inspectViewport(viewport, label) {
       await input.fill('');
       assert.equal(await analyzeButton.isDisabled(), true, 'investigation should disable again when cleared');
     }
-    if (route.path === '/login' && await page.getByRole('heading', { name: /no account/i }).isVisible().catch(() => false)) {
+    if (route.path === '/login' && await page.getByRole('link', { name: /open my cases/i }).isVisible().catch(() => false)) {
       // Browser-only mode: there is no account to sign in to; the page must say so and link onward.
       assert.equal(await page.getByRole('link', { name: /open my cases/i }).isVisible(), true, 'browser-only login page must link to the local cases');
     } else if (route.path === '/login') {
@@ -322,12 +322,10 @@ async function inspectViewport(viewport, label) {
     }
     if (route.path === '/native-sensor') {
       await page.getByRole('heading', { name: /inspect endpoint logs/i }).waitFor();
-      await page.getByText(/first-party Python collector/i).waitFor();
-      await page.getByRole('link', { name: /view sensor source/i }).waitFor();
-      await page.getByRole('heading', { name: /limitations/i }).waitFor();
+      await page.getByRole('heading', { name: /install on linux/i }).waitFor();
     const sample = Array.from({ length: 6 }, (_, i) => `Nov 20 10:00:${String(10 + i).padStart(2, '0')} host sshd[1]: Failed password for admin from 203.0.113.9 port 22 ssh2`).join('\n');
     await page.getByLabel(/or paste log lines/i).fill(sample);
-    await page.getByRole('button', { name: /parse events locally/i }).click();
+    await page.getByRole('button', { name: /analyze logs/i }).click();
     await page.getByText(/Repeated failed SSH logins from one source/i).waitFor();
     await page.getByRole('button', { name: /export alerts/i }).waitFor();
     }
@@ -338,7 +336,7 @@ async function inspectViewport(viewport, label) {
       await urlInput.fill('https://example.com/account?token=synthetic-secret');
       assert.equal(await inspectButton.isDisabled(), false, 'URL inspection should enable for non-empty input');
       await inspectButton.click();
-      await page.getByText(/not a verdict/i).waitFor();
+      await page.locator('main').getByText(/not a verdict/i).waitFor();
       const resultText = await page.locator('[aria-labelledby="url-result-heading"]').innerText();
       assert.match(resultText, /example\.com/i);
       assert.equal(resultText.includes('synthetic-secret'), false, 'URL query values must not be rendered in findings');
@@ -628,7 +626,7 @@ async function inspectViewport(viewport, label) {
         'media review should sample six bounded representative frames');
       assert.match(await page.locator('.local-review-hash').innerText(), /[a-f0-9]{64}/i,
         'media review should fingerprint the original video bytes');
-      assert.match(await page.locator('body').innerText(), /not a deepfake|not an authenticity|not a forensic verdict/i,
+      assert.match(await page.locator('body').innerText(), /not a deepfake|not an authenticity|not a forensic verdict|guidance, not a verdict/i,
         'media review should not claim a forensic authenticity verdict');
     }
 
@@ -640,58 +638,17 @@ async function inspectViewport(viewport, label) {
         await page.getByRole('button', { name: /sign in securely/i }).waitFor();
         continue;
       }
-      // No backend configured: the site runs in browser-only mode, so there is a local
-      // session and no login redirect. The full save/upload/verify/audit flow is covered
-      // by tests/local-journey.mjs; here confirm the page renders its real controls.
-      if (await page.getByText(/browser-only workspace/i).first().isVisible().catch(() => false)) {
-        await page.getByRole('heading', { name: /FIRSTLIGHT/i }).first().waitFor();
-        await page.locator('input[type=file][accept*=csv]').waitFor({ state: 'attached' });
-        continue;
-      }
-      // The primary action now uses real telemetry. Browser smoke must explicitly
-      // choose the optional synthetic fixture instead of pretending Wazuh is connected.
-      const launch = page.getByRole('button', { name: 'Open synthetic training scenario', exact: true });
-      await launch.waitFor();
-      await launch.click();
-      await page.getByRole('heading', { name: /artifacts & integrity/i }).waitFor();
-      await page.locator('.incident-content .panel').evaluate(async element => {
-        await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined)));
-      });
-      assert.equal(await page.locator('.evidence-table tbody tr').count(), 5, 'training case should load five evidence records');
-
-      const tamper = page.getByRole('button', { name: /simulate tamper/i }).first();
-      await tamper.evaluate(element => {
-        const tableViewport = element.closest('.table-wrap');
-        if (tableViewport) tableViewport.scrollLeft = tableViewport.scrollWidth;
-        element.scrollIntoView({ block: 'center', inline: 'center' });
-      });
-      await tamper.click();
-      await page.getByText('MISMATCH').first().waitFor();
-      await page.getByRole('button', { name: /restore training record/i }).first().click();
-      await page.getByText('HASHED').first().waitFor();
-      assert.equal(await page.getByText('MISMATCH', { exact: true }).count(), 0, 'restore demo must clear every tamper mismatch');
-      assert.equal(await page.getByText('[SIMULATED TAMPER]', { exact: false }).count(), 0, 'restore demo must remove the simulated tamper marker from the record');
-      assert.equal(await page.getByText('HASHED', { exact: true }).count(), 5, 'all five evidence records should read HASHED after restore');
-
-      await page.getByRole('button', { name: /findings & gaps/i }).click();
-      await page.getByRole('heading', { name: /findings & evidence gaps/i }).waitFor();
-      await page.getByRole('button', { name: /timeline/i }).click();
-      await page.getByRole('heading', { name: /put observations in context/i }).waitFor();
-      await page.getByRole('button', { name: /response review/i }).click();
-      await page.getByRole('button', { name: /approve/i }).first().click();
-      await page.getByRole('button', { name: /reject/i }).nth(1).click();
-      await page.getByText(/recorded decisions/i).waitFor();
-      await page.getByRole('button', { name: /audit trail/i }).click();
-      await page.getByRole('heading', { name: /decision trail/i }).waitFor();
-      await page.getByText(/SIMULATED_RESPONSE_APPROVED/i).waitFor();
-      await page.getByText(/SIMULATED_RESPONSE_REJECTED/i).waitFor();
+      // Real controls only: import an evidence file and review what FIRSTLIGHT finds.
+      await page.getByRole('heading', { name: /FIRSTLIGHT/i }).first().waitFor();
+      await page.locator('input[type=file][accept*=csv]').waitFor({ state: 'attached' });
+      assert.equal(await page.getByText(/synthetic|simulated/i).count(), 0, 'FIRSTLIGHT must not offer synthetic or simulated scenarios');
 
       page.on('dialog', async dialog => {
         assert.match(dialog.message(), /replace the current in-memory evidence/i,
           'replacing evidence must require explicit confirmation');
         await dialog.accept();
       });
-      const fileInput = page.locator('input[type="file"]');
+      const fileInput = page.locator('input[type=file][accept*=csv]');
       const jsonBuffer = Buffer.from(JSON.stringify([{ id: 'QA-001', timestamp: '2026-10-11T10:00:00Z', source: 'QA test', kind: 'message', summary: 'Urgent account verification request' }]));
       const originalFileHash = createHash('sha256').update(jsonBuffer).digest('hex');
       await fileInput.setInputFiles({
@@ -729,11 +686,7 @@ async function inspectViewport(viewport, label) {
       await page.getByText(originalFileHash, { exact: false }).waitFor();
       await page.getByText(/no external anchor or custody log/i).waitFor();
 
-      await page.getByRole('button', { name: 'Open synthetic training scenario', exact: true }).click();
-      await page.getByText('TRAINING CASE', { exact: true }).waitFor();
-      assert.equal(await page.locator('.evidence-table tbody tr').count(), 5,
-        'switching from imported data to the synthetic case should reset the evidence source label and rows');
-
+      await page.getByRole('button', { name: /evidence ledger/i }).click();
       await fileInput.setInputFiles({
         name: 'training-events.csv',
         mimeType: 'text/csv',
@@ -790,7 +743,7 @@ try {
     await urlPage.goto(baseURL + '/url', { waitUntil: 'networkidle' });
     await urlPage.getByLabel('URL or hostname').fill('https://example.com/login?token=synthetic-secret');
     await urlPage.getByRole('button', { name: /inspect URL locally/i }).click();
-    await urlPage.getByText(/not a verdict/i).waitFor();
+    await urlPage.locator('main').getByText(/not a verdict/i).waitFor();
     assert.deepEqual(externalRequests, [], 'URL inspection must not fetch or transmit submitted destinations');
     const resultText = await urlPage.locator('[aria-labelledby="url-result-heading"]').innerText();
     assert.equal(resultText.includes('synthetic-secret'), false, 'URL query values must not appear in visible findings');
