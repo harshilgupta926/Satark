@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const css = fs.readFileSync(new URL('../src/app/satark-redesign.css', import.meta.url), 'utf8');
 const layout = fs.readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
 const navigation = fs.readFileSync(new URL('../src/app/site-header.tsx', import.meta.url), 'utf8');
-const atmosphere = fs.readFileSync(new URL('../src/components/arcade-atmosphere.tsx', import.meta.url), 'utf8');
+const theme = fs.readFileSync(new URL('../src/app/satark-arcade-reboot.css', import.meta.url), 'utf8');
 
 test('SATARK uses the pink-purple synthwave palette and local arcade typography', () => {
   assert.match(css, /--bg:\s*#090714/);
@@ -24,32 +24,35 @@ test('primary navigation stays compact while detail routes remain reachable', ()
   assert.match(navigation, /pathname === '\/cases' \|\| pathname === '\/reports'/);
 });
 
-test('WebGL atmosphere is decorative, reduced-motion aware and pauses hidden tabs', () => {
-  assert.match(layout, /<ArcadeAtmosphere \/>/);
+test('the arcade background stays decorative, reduced-motion aware and out of the way', () => {
+  const atmosphere = fs.readFileSync(new URL('../src/components/arcade-atmosphere.tsx', import.meta.url), 'utf8');
+  assert.match(layout, /<ArcadeCabinetBack \/><ArcadeAtmosphere \/>/);
+  assert.match(layout, /<ArcadeCabinetFront \/>/);
   assert.match(atmosphere, /prefers-reduced-motion: reduce/);
   assert.match(atmosphere, /document\.hidden/);
+  assert.match(atmosphere, /powerPreference: 'low-power'/);
   assert.match(css, /\.arcade-atmosphere/);
   assert.match(css, /pointer-events:\s*none/);
-  assert.match(atmosphere, /powerPreference: 'low-power'/);
+});
+
+test('no overlay intercepts navigation or pins notices over every page', () => {
+  assert.doesNotMatch(layout, /RouteExperience|LocalModeNotice/);
+  assert.equal(fs.existsSync(new URL('../src/app/route-experience.tsx', import.meta.url)), false);
+});
+
+test('the theme never loops text or panel decoration and keeps the pixel face for titles', () => {
+  assert.doesNotMatch(theme, /infinite/);
+  for (const selector of ['html body .nav-links a {', 'html body .btn, ', 'html body .pill, ', 'html body table th {']) {
+    const start = theme.indexOf(selector);
+    assert.ok(start >= 0, selector);
+    const rule = theme.slice(start, theme.indexOf('}', start));
+    assert.match(rule, /var\(--ax-body\)/, selector + ' uses the readable face');
+  }
+  assert.match(theme, /\.sentinel-hero h1 \{[^}]*var\(--ax-px\)/);
 });
 
 test('mobile navigation closes on Escape and restores focus to its toggle', () => {
   assert.match(navigation, /const mobileToggleRef = useRef<HTMLButtonElement>\(null\)/);
   assert.match(navigation, /event\.key === 'Escape'[\s\S]*?setMobileOpen\(false\)[\s\S]*?mobileToggleRef\.current\?\.focus\(\)/);
   assert.match(navigation, /ref=\{mobileToggleRef\}/);
-});
-
-test('global content stacking does not turn the fixed route veil into a flow element', () => {
-  assert.match(css, /body\s*>\s*:not\(\.arcade-atmosphere\):not\(\.route-veil\)\s*\{\s*position:\s*relative/);
-});
-
-
-test('OSDHack-inspired CRT finish is decorative, restrained and reduced-motion safe', () => {
-  const finish = fs.readFileSync(new URL('../src/app/satark-arcade-finish.css', import.meta.url), 'utf8');
-  assert.match(finish, /body::after[\s\S]*pointer-events:\s*none/);
-  assert.match(finish, /body::before[\s\S]*satark-sync-roll/);
-  assert.match(finish, /satark-hero-glint/);
-  assert.match(finish, /pipeline-node:hover/);
-  assert.match(finish, /prefers-reduced-motion:\s*reduce/);
-  assert.match(finish, /@media \(max-width:\s*760px\)/);
 });

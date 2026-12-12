@@ -18,7 +18,6 @@ test('every user-facing route is selectable on the home screen', () => {
   assert.deepEqual(missing, [], 'routes missing from MissionSelect: ' + missing.join(', '));
 });
 
-test('the Android app is offered with a safe external link', () => {
-  assert.match(select, /releases/);
-  assert.match(select, /noopener noreferrer/);
+test('no unsigned Android build is offered on the site', () => {
+  assert.doesNotMatch(select, /releases|\.apk|Android APK/);
 });

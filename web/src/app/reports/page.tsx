@@ -184,10 +184,10 @@ ${sections.map(s => `<section><h2>${escapeHtml(s.heading)}</h2><pre>${escapeHtml
       <div className="container subpage" id="main-content" tabIndex={-1}>
         <div className="eyebrow">Reports</div>
         <h1>Keep the reasoning reviewable.</h1>
-        <p className="lead">Draft and export review notes locally. Save report snapshots to this browser in device-only mode or to a shared workspace when using the hosted service.</p>
+        <p className="lead">Write up a case and export it as PDF, TXT or JSON.</p>
         <section className="form-panel" aria-labelledby="notes-title">
           <h2 id="notes-title">Investigation notes</h2>
-          <p className="field-note">Record observable facts, evidence references, unresolved questions, and your next steps. Reports remain local to this browser session unless you export them.</p>
+          <p className="field-note">Note what you saw, the evidence, open questions and next steps.</p>
           <div className="notice-panel" aria-live="polite">
             <strong>Latest session analysis</strong>
             {savedAnalysis ? <>

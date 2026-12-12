@@ -5,7 +5,7 @@ import { analyzeLocally, analyzeWithLocalModel } from '../src/lib/local-analysis
 test('local-only analysis produces explainable signals without calling network services', () => {
   const result = analyzeLocally('Urgent! verify your account at http://example.invalid/login');
   assert.equal(result.threat_category, 'Phishing');
-  assert.ok(result.deterministic_signals.includes('URL does not use HTTPS'));
+  assert.ok(result.deterministic_signals.includes('Link is not encrypted (no HTTPS)'));
   assert.ok(result.deterministic_signals.includes('Urgency or pressure language'));
   assert.equal(result.threat_intel.status, 'not_configured');
   assert.equal(result.local_ioc_cache.status, 'not_configured');

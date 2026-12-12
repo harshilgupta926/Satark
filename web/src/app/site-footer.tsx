@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 const workspace = [
   { href: '/investigate', label: 'Investigate' },
-  { href: '/tools', label: 'Tools & status' },
+  { href: '/tools', label: 'All tools' },
   { href: '/firstlight', label: 'FIRSTLIGHT' },
   { href: '/learn', label: 'Academy' },
 ];
@@ -18,7 +18,7 @@ export default function SiteFooter() {
       <div className="site-footer-inner">
         <div>
           <Link href="/" className="footer-brand"><span className="footer-brand-mark" aria-hidden="true">S</span> SATARK</Link>
-          <p className="footer-blurb">Evidence-led digital security triage. Local-first checks, transparent signals, human review.</p>
+          <p className="footer-blurb">Security checks for messages, links and files, and investigations for teams.</p>
         </div>
         <nav className="footer-col" aria-label="Workspace links">
           <h2>Workspace</h2>
@@ -28,7 +28,7 @@ export default function SiteFooter() {
           <h2>Records</h2>
           <ul>{records.map(l => <li key={l.href}><Link href={l.href}>{l.label}</Link></li>)}</ul>
         </nav>
-        <p className="footer-legal">SATARK provides triage guidance, not verdicts, forensic certification or incident-response services. A missing signal never proves content is safe — verify through a trusted channel before acting.</p>
+        <p className="footer-legal">Results are guidance, not a verdict. When in doubt, check with the sender through a channel you trust.</p>
       </div>
     </footer>
   );

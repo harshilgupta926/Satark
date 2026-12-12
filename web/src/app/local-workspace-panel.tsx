@@ -17,19 +17,6 @@ export function useLocalMode(): LocalModeStatus {
   return useSyncExternalStore(subscribe, getLocalModeStatus, () => SERVER_STATUS);
 }
 
-/** Thin notice shown on every page while the browser-only workspace is in use. */
-export function LocalModeNotice() {
-  const { active, durable } = useLocalMode();
-  if (!active) return null;
-  return (
-    <div className="local-mode-bar" role="status">
-      <strong>Browser-only workspace</strong>
-      <span>{durable ? 'Your cases and evidence stay in this browser; nothing is uploaded.' : 'Storage is blocked here, so work is kept for this tab only.'}</span>
-      <span>Back up from “This device” in the menu.</span>
-    </div>
-  );
-}
-
 export function DeviceWorkspacePanel() {
   const { active, durable } = useLocalMode();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -72,12 +59,8 @@ export function DeviceWorkspacePanel() {
   return (
     <section className="form-panel device-workspace" id="device-workspace" aria-labelledby="device-workspace-title">
       <div className="card-head"><span>Browser-only workspace</span><span className={durable ? 'safe-chip' : 'review-chip'}>{durable ? 'Saved in this browser' : 'This tab only'}</span></div>
-      <h2 id="device-workspace-title">Your workspace lives on this device</h2>
-      <p className="muted">
-        No account or server is needed. Cases, notes, findings, evidence files, sealed reports and the hash-chained audit trail are stored in this browser
-        and never uploaded. Clearing site data erases them, so export a backup. Sharing with teammates, e-mail invitations, sign-in security and live
-        endpoint response need the hosted SATARK service and are not available here.
-      </p>
+      <h2 id="device-workspace-title">Workspace backup</h2>
+      <p className="muted">Cases, evidence and reports are saved in this browser. Clearing site data erases them, so keep a backup.</p>
       {persisted === false && <p className="hint">This browser has not promised to keep the data. <button className="mini-btn" type="button" onClick={() => void keep()} disabled={busy}>Ask it to keep it</button></p>}
       <div className="actions">
         <button className="btn btn-primary" type="button" onClick={() => void exportBackup()} disabled={busy}>Export backup</button>

@@ -205,8 +205,8 @@ export default function CasesPage() {
         <div className="eyebrow">Case management</div>
         <h1>Manage <span>saved cases.</span></h1>
         {localMode.active
-          ? <p className="lead">Create and track investigations in a workspace that lives in this browser. Every change is recorded in a hash-chained audit trail you can verify, and nothing leaves your device.</p>
-          : <p className="lead">Create and track investigations across your workspaces. Only members of a workspace can see or change its cases, and the server enforces that on every request.</p>}
+          ? <p className="lead">Create and track investigations. Your cases stay in this browser, with a history no one can quietly edit.</p>
+          : <p className="lead">Create and track investigations with your team.</p>}
         <DeviceWorkspacePanel />
 
         {!session ? (
@@ -258,7 +258,7 @@ export default function CasesPage() {
               <section className="form-panel" aria-labelledby="new-case-heading">
                 <div className="panel-kicker">New investigation</div>
                 <h2 id="new-case-heading">Create a case</h2>
-                <p className="muted">Record a short, factual title. Add evidence and findings after the case has been created. Avoid putting passwords, tokens, or unnecessary personal data in case titles.</p>
+                <p className="muted">Keep the title short and factual. Do not put passwords or personal data in it.</p>
                 <form onSubmit={submitCase}>
                   <label className="field-label" htmlFor="new-case-title">Case title</label>
                   <input id="new-case-title" name="title" required minLength={1} maxLength={240} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Suspicious invoice message reported by finance" />

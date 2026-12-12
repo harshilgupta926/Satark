@@ -98,9 +98,9 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
     }
     const learnedHost = includeLearnedModels && !parsed.isIpHost ? scoreHost(parsed.hostname) : null;
     if (learnedHost && learnedHost.band !== 'low') signals.push({
-      category: 'learned-model', label: learnedHost.band === 'high' ? 'Learned URL model: host strongly resembles known phishing hosts' : 'Learned URL model: host partly resembles known phishing hosts',
+      category: 'learned-model', label: learnedHost.band === 'high' ? 'Link name looks like known phishing sites' : 'Link name partly resembles phishing sites',
       severity: learnedHost.band === 'high' ? 'medium' : 'low', evidence: parsed.evidence,
-      explanation: 'A small model trained on public phishing-host lists scored the hostname text. It sees only the host name, not the page, and can be wrong in both directions; verify the destination independently.',
+      explanation: 'A model trained on public phishing lists scored the site name. It does not open the page and can be wrong either way.',
     });
     if (parsed.brand) signals.push({
       category: 'impersonation', label: 'Link pretends to belong to ' + parsed.brand.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
@@ -131,8 +131,8 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
       explanation: 'The path appears to reference a file type that can execute code; do not download or run it unless independently verified.',
     });
     if (parsed.scheme !== 'https') signals.push({
-      category: 'url', label: 'URL does not use HTTPS', severity: 'medium', evidence: parsed.evidence,
-      explanation: 'Transport security alone does not establish whether a destination is malicious.',
+      category: 'url', label: 'Link is not encrypted (no HTTPS)', severity: 'medium', evidence: parsed.evidence,
+      explanation: 'Anything you type there can be read on the way. HTTPS alone would not make the site safe either.',
     });
     if (SHORTENERS.has(parsed.hostname)) signals.push({
       category: 'url', label: 'URL shortener', severity: 'low', evidence: parsed.evidence,
@@ -146,11 +146,11 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
 
   const learnedMessage = includeLearnedModels ? scoreMessage(input.replace(URL_PATTERN, ' ')) : null;
   if (learnedMessage && learnedMessage.band !== 'low') signals.push({
-    category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Learned email model' : 'Learned message model') + (learnedMessage.band === 'high' ? ': wording strongly resembles phishing or scam messages' : ': wording partly resembles phishing or scam messages'),
+    category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),
     severity: learnedMessage.band === 'high' ? 'medium' : 'low', evidence: excerpt(input, 120),
     explanation: learnedMessage.model === 'email'
-      ? 'A local model trained on multi-corpus phishing and safe email datasets scored the wording. It is one signal among the others, not a verdict.'
-      : 'A local model trained on SMS spam and short phishing datasets scored the wording. It is one signal among the others, not a verdict.',
+      ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
+      : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
   });
 
   // Parse MIME evidence locally when the input is an .eml message. Only bounded
@@ -235,8 +235,9 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   const impersonation = unique.some(item => item.category === 'impersonation');
   const coercion = unique.some(item => item.label === 'Police, court or legal threat' || item.label === 'Asks you to install a remote-access app');
   const category = credentialPressure || impersonation ? 'Phishing' : paymentPressure || coercion ? 'Scam' : unique.length ? 'Suspicious' : 'Needs review';
+  const kinds = new Set(unique.map(item => item.label)).size;
   const summary = unique.length
-    ? 'Found ' + unique.length + ' warning sign(s). Warning signs are not proof of a scam; check the sender and any link another way before acting.'
+    ? 'Found ' + kinds + (kinds === 1 ? ' warning sign.' : ' warning signs.') + ' Warning signs are not proof of a scam; check the sender and any link another way before acting.'
     : 'No warning signs found. That is not proof the content is safe: there is insufficient evidence, not a safety verdict.';
   return {
     threat_category: category,

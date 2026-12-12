@@ -8,18 +8,10 @@ type DetectionAlert = ReturnType<typeof analyzeLogText>['alerts'][number];
 
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
 
-const steps = [
-  { title: 'Collect local authentication signals', text: 'Read a bounded portion of an operator-selected Linux auth log. The sensor classifies failed and successful logins, privilege use and session changes.' },
-  { title: 'Watch important files', text: 'Create a bounded file manifest for paths you explicitly select. Later scans identify additions, modifications and missing files.' },
-  { title: 'Preserve traceable observations', text: 'Each event records its source, SHA-256 digest and stable identifier. A local JSONL hash chain detects ordinary journal edits.' },
-  { title: 'Verify before investigating', text: 'Check the journal chain and use the records as evidence for a human-led investigation. These observations are signals, not a verdict.' },
-];
-
 const commands = [
   { label: 'Collect authentication events', command: 'python satark_native_sensor.py auth-log --path /var/log/auth.log --journal ./state/native-events.jsonl' },
   { label: 'Scan explicitly selected paths', command: 'python satark_native_sensor.py file-scan --paths /etc/ssh /etc/sudoers.d --state ./state/file-manifest.json --journal ./state/native-events.jsonl' },
   { label: 'Verify the journal', command: 'python satark_native_sensor.py verify-journal --journal ./state/native-events.jsonl' },
-  { label: 'Run the sensor tests', command: 'python -m unittest -v tests.test_satark_native_sensor' },
 ];
 
 type ParsedSensorEvent = {
@@ -140,23 +132,19 @@ export default function NativeSensorPage() {
     <main className="shell">
       <SiteHeader />
       <div className="container subpage" id="main-content" tabIndex={-1}>
-        <div className="eyebrow">Endpoint sensor</div>
-        <h1>Inspect endpoint logs locally.</h1>
-        <p className="lead">Analyze Linux auth logs or sensor JSONL journals right in your browser, or run SATARK’s first-party Python collector on your host.</p>
-        <div className="actions">
-          <a className="btn btn-primary" href="https://github.com/kaustubhdua/Satark/blob/main/satark_native_sensor.py">View sensor source <span aria-hidden="true">↗</span></a>
-        </div>
+        <div className="eyebrow">Linux sensor</div>
+        <h1>Inspect endpoint logs.</h1>
+        <p className="lead">Paste or upload Linux sign-in logs to find brute force, root logins, privilege changes and persistence.</p>
 
         <section className="form-panel" aria-labelledby="browser-sensor-title">
-          <div className="panel-kicker">Works in-browser</div>
-          <h2 id="browser-sensor-title">Linux Auth-Log &amp; Sensor Journal Analyzer</h2>
-          <p className="muted">Upload or paste <code>/var/log/auth.log</code> or <code>native-events.jsonl</code>. SATARK’s own rule engine ({RULES.length} rules) flags brute force, root logins, privilege changes and persistence locally, then exports FIRSTLIGHT-ready JSON.</p>
-          <label className="field-label" htmlFor="sensor-log-file">Upload log or JSONL file (max 2 MiB)</label>
+          <h2 id="browser-sensor-title">Analyze logs</h2>
+          <p className="muted">A Linux <code>auth.log</code> or a SATARK sensor journal (<code>.jsonl</code>), up to 2 MB. {RULES.length} detection rules.</p>
+          <label className="field-label" htmlFor="sensor-log-file">Log file</label>
           <input id="sensor-log-file" type="file" accept=".log,.txt,.jsonl,.json" onChange={e => { void handleLogUpload(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
-          <label className="field-label" htmlFor="sensor-log-text" style={{ marginTop: '12px' }}>Or paste log lines</label>
+          <label className="field-label" htmlFor="sensor-log-text">Or paste log lines</label>
           <textarea id="sensor-log-text" rows={5} value={logText} onChange={e => setLogText(e.target.value)} placeholder="Nov 28 10:14:02 host sshd[1234]: Failed password for invalid user admin from 203.0.113.10 port 51234 ssh2" />
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={() => analyzeLog(logText)}>Parse events locally</button>
+            <button type="button" className="btn btn-primary" onClick={() => analyzeLog(logText)}>Analyze logs</button>
             {parsedEvents.length > 0 && (
               <button type="button" className="btn btn-secondary" onClick={exportFirstlightJson}>Export for FIRSTLIGHT ({parsedEvents.length})</button>
             )}
@@ -166,7 +154,7 @@ export default function NativeSensorPage() {
           </div>
           {logError && <p className="error-message" role="alert">{logError}</p>}
           {alerts.length > 0 && (
-            <div className="table-wrap" style={{ marginTop: '14px' }} aria-label="Detection alerts">
+            <div className="table-wrap" aria-label="Detection alerts">
               <table className="evidence-table">
                 <thead><tr><th>Severity</th><th>Rule</th><th>What it means</th><th>Lines</th></tr></thead>
                 <tbody>
@@ -183,7 +171,7 @@ export default function NativeSensorPage() {
             </div>
           )}
           {parsedEvents.length > 0 && (
-            <div className="table-wrap" style={{ marginTop: '14px' }}>
+            <div className="table-wrap">
               <table className="evidence-table">
                 <thead><tr><th>ID</th><th>Kind</th><th>Timestamp</th><th>Summary</th></tr></thead>
                 <tbody>
@@ -196,37 +184,12 @@ export default function NativeSensorPage() {
           )}
         </section>
 
-        <section className="panel" aria-labelledby="pipeline-title">
-          <h2 id="pipeline-title">How the host sensor works</h2>
-          <p>A small, auditable collection path with explicit limits.</p>
-          <ol className="sensor-steps">
-            {steps.map((step) => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}
-          </ol>
-        </section>
-
         <section className="panel" aria-labelledby="commands-title">
-          <h2 id="commands-title">Operator commands</h2>
-          <p>Run from a local checkout with Python 3.12 or later.</p>
+          <h2 id="commands-title">Install on Linux</h2>
+          <p className="muted">Requires Python 3.12 or later. Import the journal into FIRSTLIGHT as evidence.</p>
           <div className="sensor-commands">
             {commands.map(item => <div key={item.label}><h3>{item.label}</h3><pre><code>{item.command}</code></pre></div>)}
           </div>
-        </section>
-
-        <div className="workspace-grid">
-          <section className="workspace-card" aria-labelledby="safety-title">
-            <h2 id="safety-title">Safety boundaries</h2>
-            <ul><li>Reads only local paths the operator selects; symlinks and non-regular files are skipped.</li><li>Bounded log, file and scan sizes reduce accidental resource exhaustion.</li><li>Does not execute commands, contact providers, elevate privileges or isolate hosts.</li><li>Use least privilege and protect the journal and manifest.</li></ul>
-          </section>
-          <section className="workspace-card" aria-labelledby="limits-title">
-            <h2 id="limits-title">Limitations</h2>
-            <ul><li>This is a pull-based Linux sensor, not a resident daemon or a full EDR.</li><li>A local hash chain can be recomputed by a privileged attacker who rewrites the whole journal; external anchoring is needed for stronger assurance.</li><li>Local unit tests do not prove live host coverage or production readiness.</li><li>Central ingestion and automated response remain separate acceptance gates.</li></ul>
-          </section>
-        </div>
-
-        <section className="panel" aria-labelledby="next-title">
-          <h2 id="next-title">Next: investigate what it found</h2>
-          <p>Import the exported JSON journal as evidence in FIRSTLIGHT. Treat sensor events as signals that need context, not as a verdict.</p>
-          <a className="btn btn-secondary" href="/firstlight">Open FIRSTLIGHT <span aria-hidden="true">→</span></a>
         </section>
       </div>
     </main>
