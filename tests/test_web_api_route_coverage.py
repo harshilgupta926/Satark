@@ -61,6 +61,47 @@ class WebApiRouteCoverageTests(unittest.TestCase):
                 missing.append(f"{path} (used in {origin})")
         self.assertEqual(missing, [], "web code calls API paths that nothing serves")
 
+    def test_every_proxied_call_uses_a_method_the_backend_accepts(self):
+        """A button that POSTs to a GET-only route passes a path check but fails for the user."""
+        import firstlight_api
+
+        backend = []
+        for path, operations in firstlight_api.app.openapi()["paths"].items():
+            pattern = re.compile("^" + re.sub(r"\\\{[^}]*\\\}", "[^/]+", re.escape(path)) + "$")
+            backend.append((pattern, {method.upper() for method in operations}))
+        handlers = {}
+        for handler in (WEB / "app" / "api").rglob("route.ts"):
+            route = "/api/" + "/".join(handler.relative_to(WEB / "app" / "api").parts[:-1])
+            text = handler.read_text(encoding="utf-8")
+            exported = set(re.findall(r"export (?:const|async function|function) (GET|POST|PUT|PATCH|DELETE)\b", text))
+            handlers[route] = (exported, "proxySatarkApi" in text)
+        call = re.compile(r"(?:authenticatedFetch|fetch|api)\(\s*(['\"`])(/api/[^'\"`]*)\1([^;]{0,400})", re.S)
+        checked, wrong = 0, []
+        for file in list(WEB.rglob("*.ts")) + list(WEB.rglob("*.tsx")) + list(WEB.rglob("*.mjs")):
+            text = file.read_text(encoding="utf-8")
+            for match in call.finditer(text):
+                path = re.sub(r"\$\{[^}]*\}", "x", match.group(2)).split("?")[0].rstrip("/")
+                if path in IGNORED:
+                    continue
+                found = re.search(r"method\s*:\s*['\"](\w+)['\"]", match.group(3))
+                method = found.group(1).upper() if found else "GET"
+                where = f"{file.relative_to(ROOT)}:{text[:match.start()].count(chr(10)) + 1}"
+                checked += 1
+                specific = next((route for route in handlers if route != "/api/[...path]" and re.fullmatch(
+                    re.sub(r"\\\[[^\]]+\\\]", "[^/]+", re.escape(route)), path)), None)
+                if specific:
+                    exported, proxied = handlers[specific]
+                    if method not in exported:
+                        wrong.append(f"{method} {path}: Next handler {specific} exports {sorted(exported)} ({where})")
+                        continue
+                    if not proxied:
+                        continue
+                allowed = set().union(*[methods for pattern, methods in backend if pattern.match(path)] or [set()])
+                if method not in allowed:
+                    wrong.append(f"{method} {path}: backend allows {sorted(allowed) or 'nothing'} ({where})")
+        self.assertGreater(checked, 50, "the call scanner stopped finding the web app's API calls")
+        self.assertEqual(wrong, [], "web code calls an API path with a method nothing accepts")
+
 
 if __name__ == "__main__":
     unittest.main()
