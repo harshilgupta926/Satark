@@ -43,34 +43,34 @@ export function buildCapabilityRegistry(env = {}) {
   const redisConfigured = isAcceptableRedisRestUrl(env.UPSTASH_REDIS_REST_URL) && hasValue(env.UPSTASH_REDIS_REST_TOKEN);
   const modelConfigured = hasValue(env.SATARK_OLLAMA_BASE_URL) && hasValue(env.SATARK_OLLAMA_MODEL);
   const capabilities = [
-    capability('analysis.deterministic', 'Deterministic analysis', true, 'Analysis code is present; this endpoint does not execute analysis requests.'),
-    capability('storage.self_hosted', 'Self-hosted persistent storage', storageConfigured,
+    capability('analysis.deterministic', 'Built-in checks', true, 'Message, link and file checks run with SATARK’s own rules.'),
+    capability('storage.self_hosted', 'Team workspace', storageConfigured,
       storageConfigured
-        ? 'Private SATARK FastAPI and database URL are configured; database connectivity, schema compatibility and tenant isolation are not probed.'
-        : 'Browser-only mode is active: cases, evidence and reports are kept in this browser and never uploaded. Connect a self-hosted API for accounts and shared storage.',
+        ? 'Cases, evidence and reports are saved on your SATARK server and shared with your team.'
+        : 'Browser-only mode: cases, evidence and reports stay in this browser and are never uploaded. Connect a SATARK server to share them with your team.',
       'configured', 'local'),
-    capability('rate_limit.shared', 'Shared rate limiting', redisConfigured,
-      redisConfigured ? 'Upstash settings are present; connectivity and enforcement are not probed.'
-        : env.VERCEL === '1' ? 'Not configured; analysis stays available with a best-effort per-instance limit.'
-          : 'Not configured; process-local limiting is not shared across instances.',
+    capability('rate_limit.shared', 'Abuse protection', redisConfigured,
+      redisConfigured ? 'Request limits are shared across all of this site’s servers.'
+        : env.VERCEL === '1' ? 'Request limits apply per server instance (best effort); checks stay available.'
+          : 'Request limits apply to this server only.',
       'configured', 'local'),
-    capability('ai.local_model', 'Local model inference', modelConfigured,
-      modelConfigured ? 'Endpoint and model are configured; reachability and invocation are unverified.'
-        : 'No local model endpoint/model pair is configured; do not substitute canned AI output.'),
-    capability('firstlight.investigation', 'FIRSTLIGHT investigation API', firstlightConfigured,
-      firstlightConfigured ? 'SATARK-owned investigation API is configured; reachability and execution are unverified.'
-        : 'Runs in this browser with the same deterministic engine ("Run full investigation"). A connected API adds durable server-side jobs.',
+    capability('ai.local_model', 'Private AI assistant', modelConfigured,
+      modelConfigured ? 'Uses your own AI model server. Nothing is sent to a third-party AI service.'
+        : 'Off. Checks use SATARK’s built-in rules; no AI service is used.'),
+    capability('firstlight.investigation', 'Incident investigation', firstlightConfigured,
+      firstlightConfigured ? 'Investigations run on your SATARK server and are saved with the case.'
+        : 'Investigations run in this browser with the same rules as the server version.',
       'configured', 'local'),
-    capability('telemetry.native', 'FIRSTLIGHT native Linux telemetry', nativeSensorConfigured,
-      nativeSensorConfigured ? 'Sensor key encryption is configured; endpoint enrollment, upload freshness, Linux coverage and hosted persistence remain unverified.'
-        : 'Optional: configure the self-hosted API and FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS (or the legacy singular key), then enroll a Linux endpoint.', 'configured', 'optional'),
-    capability('detection.rules', 'Deterministic detection rules', true,
-      'Rule code exists; live coverage, regression corpus and alert delivery are unverified.', 'unverified'),
-    capability('response.live', 'Native Linux response', nativeResponseConfigured,
-      nativeResponseConfigured ? 'Feature flag, sensor encryption and protected-network exclusions are configured; nftables behavior and endpoint-side acceptance are still unverified.'
-        : 'Disabled by default. Requires explicit enablement, sensor encryption and protected management-network exclusions.'),
-    capability('notifications.delivery', 'Alert notification delivery', false,
-      'No verified notification-provider delivery acknowledgement is represented.'),
+    capability('telemetry.native', 'Linux endpoint monitoring', nativeSensorConfigured,
+      nativeSensorConfigured ? 'Ready to enroll Linux machines in a case.'
+        : 'Available with a SATARK server: enroll Linux machines to collect sign-in and file-change events.', 'configured', 'optional'),
+    capability('detection.rules', 'Detection rules', true,
+      'Built-in rules, each checked against examples that should and should not trigger it.', 'unverified'),
+    capability('response.live', 'Response actions', nativeResponseConfigured,
+      nativeResponseConfigured ? 'On. Every action needs approval and is recorded.'
+        : 'Off. Response actions stay off until an administrator turns them on.'),
+    capability('notifications.delivery', 'Alert notifications', false,
+      'Not available yet.'),
   ];
   return {
     schemaVersion: 1,

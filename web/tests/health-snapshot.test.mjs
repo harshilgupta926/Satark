@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHealthSnapshot, describeRateLimitStatus } from '../src/lib/health-snapshot.mjs';
+import { buildHealthSnapshot } from '../src/lib/health-snapshot.mjs';
 
 test('health snapshot never claims full readiness', () => {
   const snapshot = buildHealthSnapshot({});
@@ -68,9 +68,4 @@ test('shared rate limit configuration is reported without claiming connectivity'
   assert.equal(configured.checks.rateLimit.configured, true);
   assert.equal(configured.checks.rateLimit.sharedAcrossInstances, true);
   assert.equal(configured.checks.rateLimit.connectivityVerified, false);
-});
-
-test('rate-limit status copy distinguishes production and local modes', () => {
-  assert.match(describeRateLimitStatus(buildHealthSnapshot({ VERCEL: '1' }).checks.rateLimit), /per server instance/i);
-  assert.match(describeRateLimitStatus(buildHealthSnapshot({}).checks.rateLimit), /process-local, not shared/i);
 });

@@ -5,47 +5,35 @@ import MissionSelect from '../components/mission-select';
 
 import IntegrityLedger from '../components/ui/integrity-ledger';
 import {
-  ArrowRight, ArrowUpRight, ScanSearch, ShieldCheck, FileText, BookOpen, LockKeyhole, ScanLine, Eye, ShieldAlert,
-  Fingerprint, ListFilter, Radar, Clock3, SearchCheck, UserCheck, Image as ImageIcon, Film, FolderKanban, ChevronRight, Terminal,
+  ArrowUpRight, ScanSearch, BookOpen, LockKeyhole, Eye, ShieldAlert,
+  Fingerprint, ListFilter, Radar, Clock3, SearchCheck, UserCheck, ChevronRight,
 } from '../components/icons';
 
 const stages = [
-  { icon: Fingerprint, name: 'Evidence integrity', text: 'Checks every SHA-256 seal' },
+  { icon: Fingerprint, name: 'Evidence integrity', text: 'Checks nothing was altered' },
   { icon: ListFilter, name: 'Evidence triage', text: 'Sorts what to look at first' },
   { icon: Radar, name: 'Detection & correlation', text: 'Links signals to evidence' },
   { icon: Clock3, name: 'Timeline', text: 'Rebuilds the order of events' },
   { icon: SearchCheck, name: 'Verification & gaps', text: 'Says what is still unknown' },
 ];
 
-const bento = [
-  { icon: ScanSearch, title: 'Investigate a message or link', text: 'Paste a suspicious message or URL. See the signals behind the score, without SATARK opening the link.', href: '/investigate', cta: 'Start investigating', cls: 'span-3 wide-m', dots: true },
-  { icon: ShieldCheck, title: 'FIRSTLIGHT incident command', text: 'Investigate first-party Linux sensor telemetry or permitted source evidence, verify findings, and access guarded response controls only after endpoint acceptance.', href: '/firstlight', cta: 'Open FIRSTLIGHT', cls: 'span-3 wide-m', dots: true },
-  { icon: ScanLine, title: 'Decode a QR code', text: 'Read the destination as text before your phone opens it.', href: '/qr', cta: 'Decode a QR code', cls: 'span-2' },
-  { icon: FileText, title: 'Review a document', text: 'Extract PDF or text locally and flag pressure and payment cues.', href: '/pdf-review', cta: 'Review a document', cls: 'span-2' },
-  { icon: ImageIcon, title: 'Inspect an image', text: 'Read metadata markers and fingerprint the file in your browser.', href: '/image-review', cta: 'Inspect an image', cls: 'span-2' },
-  { icon: Film, title: 'Sample video frames', text: 'Pull six representative frames from a clip for a closer look. No deepfake verdicts.', href: '/media-review', cta: 'Sample a video', cls: 'span-3 wide-m' },
-  { icon: FolderKanban, title: 'Cases and reports', text: 'Keep investigations, evidence and report snapshots in your team workspace once it is connected.', href: '/cases', cta: 'Open cases', cls: 'span-3 wide-m' },
-  { icon: Terminal, title: 'Native endpoint sensor', text: 'Collect bounded Linux authentication signals and file-integrity changes with SATARK-authored tooling.', href: '/native-sensor', cta: 'Explore native sensor', cls: 'span-6 wide-m' },
-];
-
 const tools: Array<[string, string, string, string]> = [
   ['Text & message triage', 'Spot pressure tactics, impersonation cues and risky requests.', '/investigate', 'Open analysis'],
   ['URL review', 'Review a URL as text without automatically visiting it.', '/url', 'Open URL inspector'],
-  ['Image metadata & integrity', 'Inspect supported metadata markers and calculate a SHA-256 fingerprint locally. Not an authenticity verdict.', '/image-review', 'Open image review'],
-  ['QR-code investigation', 'Decode QR payloads locally with the native browser API and bundled fallback decoder. Destinations are never fetched automatically.', '/qr', 'Open QR decoder'],
-  ['PDF & text document review', 'Extract supported PDF and plain-text content locally, calculate a source fingerprint and inspect explainable text cues.', '/pdf-review', 'Open document review'],
-  ['Video frame sampling', 'Inspect MP4/WebM metadata and sample up to six frames within bounded size/duration limits. No deepfake verdict.', '/media-review', 'Open media review'],
-  ['Threat-intelligence status', 'The local indicator cache needs an approved, provenance-tracked feed. No match does not mean safe.', '/tools#intel', 'View status'],
-  ['Persistent case workspace', 'Create and track tenant-scoped investigation cases when the workspace backend is configured.', '/cases', 'Open cases'],
-  ['Reports & saved exports', 'Review local TXT/JSON exports and persistent report snapshots where the workspace database is configured.', '/reports', 'Open reports'],
-  ['Native Linux endpoint sensor', 'Review the first-party local auth-log and file-integrity collector, operator commands and evidence limitations.', '/native-sensor', 'Explore sensor'],
-  ['Academy & scam challenge', 'Practice recognizing social-engineering patterns with educational examples.', '/learn', 'Open learning'],
+  ['Image check', 'Read an image’s metadata and fingerprint it in your browser. Metadata alone cannot prove a photo is genuine.', '/image-review', 'Open image check'],
+  ['QR code decoder', 'See where a QR code points before your phone opens it. SATARK never visits the link.', '/qr', 'Open QR decoder'],
+  ['Document review', 'Pull the text out of a PDF, including scanned pages, and flag pressure and payment requests.', '/pdf-review', 'Open document review'],
+  ['Video frames', 'Check an MP4 or WebM file and pull up to six frames to look at closely. No deepfake verdicts.', '/media-review', 'Open video frames'],
+  ['Cases', 'Keep cases, notes and evidence together, on this device or shared with your team.', '/cases', 'Open cases'],
+  ['Reports', 'Export a case as PDF, TXT or JSON, with a fingerprint anyone can use to check it.', '/reports', 'Open reports'],
+  ['Linux sensor', 'Watch Linux sign-ins and important system files with SATARK’s lightweight sensor.', '/native-sensor', 'Explore the sensor'],
+  ['Academy & scam challenge', 'Practise spotting social-engineering tricks with realistic examples.', '/learn', 'Open the academy'],
 ];
 
 const principles = [
-  { icon: Eye, title: 'Uncertainty stays visible', text: 'Signals are triage guidance, not a verdict.' },
-  { icon: LockKeyhole, title: 'Privacy-aware by default', text: 'Submitted URLs are not automatically visited.' },
-  { icon: UserCheck, title: 'Human control over response decisions', text: 'Review and approval workflows are available; this deployment does not claim live containment.' },
+  { icon: Eye, title: 'Uncertainty stays visible', text: 'Every result shows the signals behind it, and says when it cannot tell.' },
+  { icon: LockKeyhole, title: 'Private by default', text: 'Links you check are never visited, and files never leave your device.' },
+  { icon: UserCheck, title: 'You stay in control', text: 'Response actions wait for a person to approve them.' },
 ];
 
 export default function Home() {
@@ -67,7 +55,7 @@ export default function Home() {
               <span><LockKeyhole size={14} aria-hidden="true" /> Links are never opened for you</span>
               <span><UserCheck size={14} aria-hidden="true" /> Human control over response decisions</span>
             </div>
-            <p className="field-note sentinel-privacy-note">Local deterministic checks by default. No third-party AI key is required and nothing leaves your browser. Connect your own server for shared cases and first-party Linux telemetry.</p>
+            <p className="field-note sentinel-privacy-note">Checks run in your browser: no account, no AI service, nothing uploaded. Connect a SATARK server to share cases with your team and monitor Linux machines.</p>
           </div>
           <IntegrityLedger />
         </section>
@@ -89,7 +77,7 @@ export default function Home() {
         <section className="home-section" aria-labelledby="pipeline-title">
           <div className="sentinel-section-heading">
             <div><div className="sentinel-overline">How FIRSTLIGHT works</div><h2 id="pipeline-title">Five investigation stages, one decision for you.</h2></div>
-            <p>Each stage has a defined purpose and hands structured results to the next. Findings remain tied to evidence; this is a staged deterministic workflow, not a collection of autonomous AI agents.</p>
+            <p>Each stage hands its results to the next, and every finding points back to the evidence behind it. The rules are written out and tested, not a black box.</p>
           </div>
           <div className="pipeline-card">
             <div className="dot-pattern" aria-hidden="true" />
@@ -107,7 +95,7 @@ export default function Home() {
                 <strong>You approve</strong><small>Nothing runs on its own</small>
               </li>
             </ol>
-            <p className="pipeline-caption">Records that fail integrity checks are quarantined before findings are drawn. Native response is a separate saved-case workflow, disabled until endpoint acceptance and local policy configuration.</p>
+            <p className="pipeline-caption">Evidence that fails its integrity check is set aside before any finding is made. Response actions on your machines stay off until an administrator turns them on, and each one needs approval.</p>
           </div>
         </section>
 
@@ -123,7 +111,7 @@ export default function Home() {
                 <h3>{title}</h3><p>{description}</p><a className="text-link" href={href}>{action}</a>
               </article>)}
             </div>
-            <div className="tool-boundary"><span aria-hidden="true">i</span><p><strong>Important boundary:</strong> SATARK does not visit submitted URLs or execute uploaded files. Image metadata cannot prove authenticity. Persistent cases and evidence require a configured database and verified tenant access.</p></div>
+            <div className="tool-boundary"><span aria-hidden="true">i</span><p><strong>Good to know:</strong> SATARK never opens the links you check or runs the files you inspect. Image metadata cannot prove a picture is genuine. Sharing cases with a team needs a SATARK server.</p></div>
           </details>
         </section>
 
@@ -136,7 +124,7 @@ export default function Home() {
 
         <section className="sentinel-boundary" aria-label="Capability status">
           <div className="boundary-icon"><ShieldAlert size={18} aria-hidden="true" /></div>
-          <div><strong>Built for careful triage, not false certainty.</strong><p>Scanned PDFs get optional English OCR. Audio analysis and deepfake detection are not supported. Links and QR destinations are never visited. Cases stay in this browser unless you connect a server. A missing signal never proves content is safe.</p></div>
+          <div><strong>Built for careful decisions, not false certainty.</strong><p>Scanned PDFs can be read with English text recognition. Audio and deepfake detection are not offered. Links and QR codes are never opened. Cases stay on this device unless you connect a server. No warning does not mean something is safe.</p></div>
           <a href="/tools">See every limit <ArrowUpRight size={15} aria-hidden="true" /></a>
         </section>
 

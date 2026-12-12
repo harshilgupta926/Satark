@@ -65,7 +65,7 @@ function addMatches(input, regex, category, label, severity, signals) {
       label,
       severity,
       evidence: excerpt(match[0]),
-      explanation: 'A review signal only; context is required before drawing a conclusion.',
+      explanation: 'A common sign of scams. On its own it is not proof; check it in context.',
     });
   }
 }
@@ -127,8 +127,8 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
     category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Learned email model' : 'Learned message model') + (learnedMessage.band === 'high' ? ': wording strongly resembles phishing or scam messages' : ': wording partly resembles phishing or scam messages'),
     severity: learnedMessage.band === 'high' ? 'medium' : 'low', evidence: excerpt(input, 120),
     explanation: learnedMessage.model === 'email'
-      ? 'A local model trained on multi-corpus phishing and safe email datasets scored the wording. Treat it as an advisory signal alongside deterministic checks, not a standalone verdict.'
-      : 'A local model trained on SMS spam and short phishing datasets scored the wording. Treat it as an advisory signal alongside deterministic checks, not a standalone verdict.',
+      ? 'A local model trained on multi-corpus phishing and safe email datasets scored the wording. It is one signal among the others, not a verdict.'
+      : 'A local model trained on SMS spam and short phishing datasets scored the wording. It is one signal among the others, not a verdict.',
   });
 
   // Parse MIME evidence locally when the input is an .eml message. Only bounded
@@ -206,8 +206,8 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   const paymentPressure = unique.some(item => item.label === 'Payment, prize, or transfer language');
   const category = credentialPressure ? 'Phishing' : paymentPressure ? 'Scam' : unique.length ? 'Suspicious' : 'Needs review';
   const summary = unique.length
-    ? 'Local checks found ' + unique.length + ' observable review signal(s). These rules do not establish maliciousness; verify the destination and context before acting.'
-    : 'Local checks did not find any configured review signals. This is insufficient evidence, not a safety verdict.';
+    ? 'Found ' + unique.length + ' warning sign(s). Warning signs are not proof of a scam; check the sender and any link another way before acting.'
+    : 'No warning signs found. That is not proof the content is safe: there is insufficient evidence, not a safety verdict.';
   return {
     threat_category: category,
     risk_score: score,
@@ -220,9 +220,9 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
       'Preserve the original evidence and record when and where it was obtained.',
     ],
     limitations: [
-      'No external threat-intelligence service was contacted; local cache status: ' + localIoc.status + '.',
-      'These heuristics can miss threats and produce false positives.',
-      'The four learned models (URL hostname, short-message, email and PDF structure) run locally as advisory signals. The URL model sees only the hostname, and the SMS model reflects a historical English benchmark; neither is a calibrated probability. No learned image score is shipped; local image metadata, ELA and QR inspection remain active.',
+      'No outside reputation service was contacted.',
+      'These checks can miss threats and can flag harmless content.',
+      'Built-in models read link host names, message wording, emails and PDF structure on this device. They can be wrong in both directions, and their scores are not probabilities.',
       'A score is a triage priority, not a probability of compromise.',
     ],
     deterministic_signals: unique.map(item => item.label),
