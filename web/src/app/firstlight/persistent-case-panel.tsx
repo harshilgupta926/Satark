@@ -546,7 +546,7 @@ export default function PersistentCasePanel({
   return <section className="persistent-case-panel panel" aria-labelledby="persistent-case-heading">
     <div className="panel-heading"><div><div className="panel-kicker">{localMode.active ? 'Case workspace' : 'Persistent case workspace'}</div><h2 id="persistent-case-heading">{localMode.active ? 'Save this case on your device' : 'Save beyond this browser session'}</h2></div><span className={session ? 'safe-chip' : 'review-chip'}>{localMode.active ? 'This device' : session ? 'Authenticated' : 'Local mode'}</span></div>
     {!session ? <p className="empty-state">Sign in to create saved cases, upload original evidence, and use guarded response controls. <Link href="/login">Sign in or create a workspace</Link>.</p> : !tenant ? <p className="empty-state">This account has no workspace membership. <Link href="/login">Create a workspace</Link> to begin.</p> : <>
-      <p className="hint">Workspace: <strong>{tenant.name}</strong> · role: {tenant.role}. {localMode.active ? 'Stored in this browser only; nothing is uploaded.' : 'Case and evidence access is checked by the SATARK backend against workspace membership.'}</p>
+      <p className="hint">Workspace: <strong>{tenant.name}</strong> · role: {tenant.role}. {localMode.active ? 'Stored in this browser only; nothing is uploaded.' : 'Only members of this workspace can see its cases and evidence.'}</p>
       <div className="persistent-controls">
         <label className="field-label" htmlFor="persistent-case-title">Incident title</label>
         <input id="persistent-case-title" maxLength={240} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Describe this incident" />

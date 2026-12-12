@@ -58,7 +58,7 @@ test('image review keeps unavailable forensic measurements distinct from zero', 
   assert.ok(source.includes("inspection.lapMean === null ? 'Unavailable'"));
   assert.ok(source.includes("inspection.flatRatio === null ? 'Unavailable'"));
   assert.ok(source.includes('Experimental image-forensic triage signal'));
-  assert.ok(source.includes('not a standalone authenticity verdict'));
+  assert.ok(source.includes('never a verdict on whether the image is genuine'));
 });
 
 test('PDF marker copy identifies the bounded raw-byte inspection limit', async () => {

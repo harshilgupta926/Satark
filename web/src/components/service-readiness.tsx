@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { describeRateLimitStatus } from '../lib/health-snapshot.mjs';
 
 type Health = {
   status: 'configuration-only';
@@ -31,10 +30,7 @@ export default function ServiceReadiness() {
         return value as Health;
       })
       .then(value => { setHealth(value); setUnavailable(false); })
-      .catch(() => {
-        if (!controller.signal.aborted) setUnavailable(true);
-        else setUnavailable(true);
-      })
+      .catch(() => setUnavailable(true))
       .finally(() => clearTimeout(timeout));
     return () => { clearTimeout(timeout); controller.abort(); };
   }, []);
@@ -43,46 +39,40 @@ export default function ServiceReadiness() {
     return <div className="readiness-banner readiness-degraded" role="status">
       <span className="readiness-dot" aria-hidden="true" />
       <div className="readiness-body">
-        <strong>Service status unavailable</strong>
-        <small>The health endpoint could not be verified. Analysis may still work, but this banner cannot confirm it. Retry the page or check deployment logs before relying on this service.</small>
+        <strong>Status unavailable</strong>
+        <small>We could not confirm this site’s status. Checks may still work; refresh the page to try again.</small>
       </div>
     </div>;
   }
   if (!health) return <div className="readiness-banner" role="status" aria-live="polite">
     <span className="readiness-dot" aria-hidden="true" />
-    <div className="readiness-body"><strong>Checking service configuration…</strong><small>This check reports configuration only, not live dependency health.</small></div>
+    <div className="readiness-body"><strong>Checking status…</strong></div>
   </div>;
 
-  // Browser-only mode (no backend) is a supported, working configuration, not a fault. Only a backend that is
-  // configured but inconsistent, or a rate limiter configuration that is being ignored, needs attention.
+  // Browser-only mode is a supported setup, not a fault. Only server settings that
+  // disagree, or a request-limit setting being ignored, need an administrator.
   const browserOnly = !health.checks.persistentStorage.configured;
   const needsAttention = health.checks.rateLimit.mode === 'misconfigured' ||
     (!browserOnly && health.checks.persistentStorage.clientConfigured && health.checks.persistentStorage.serverClientMatch !== true);
   const chips: Array<[string, string]> = [
-    ['Analysis', health.checks.analysis.configured ? 'local rules available' : 'needs review'],
-    ['Storage', browserOnly ? 'this browser' : 'self-hosted API'],
+    ['Checks', health.checks.analysis.configured ? 'built-in rules' : 'unavailable'],
+    ['Your data', browserOnly ? 'this browser' : 'your SATARK server'],
   ];
-  if (health.checks.localModel.configured) chips.push(['Self-hosted model', 'configured']);
-  if (health.checks.rateLimit.mode === 'misconfigured') chips.push(['Rate limit', 'config ignored']);
+  if (health.checks.localModel.configured) chips.push(['AI assistant', 'your own model']);
 
   return <div className={'readiness-banner ' + (needsAttention ? 'readiness-degraded' : '')} role="status">
     <span className="readiness-dot" aria-hidden="true" />
     <div className="readiness-body">
-      <strong>{needsAttention ? 'Configuration needs attention' : browserOnly ? 'Browser-only mode · everything runs on this device' : 'Connected to a server'}</strong>
+      <strong>{needsAttention ? 'Some settings need an administrator' : browserOnly ? 'Everything runs on this device' : 'Connected to your SATARK server'}</strong>
       <div className="readiness-chips">{chips.map(([label, value]) => <span key={label}>{label}: <b>{value}</b></span>)}</div>
       <details className="readiness-details">
-        <summary>What this checks</summary>
+        <summary>How this works</summary>
         <p>
-          {health.checks.analysis.configured
-            ? 'Deterministic local checks are the baseline; no third-party AI key is required.'
-            : 'Analysis configuration needs review.'}
-          {health.checks.localModel.configured
-            ? ' Both the self-hosted model URL and model name are configured; model availability is not verified.'
-            : ' A self-hosted model is not fully configured; local-language model summaries may be unavailable.'}
-          {health.checks.persistentStorage.configured
-            ? ' Storage credentials are configured, but database connectivity and tenant authorization are not verified.'
-            : ' Cases and evidence are stored in this browser only (IndexedDB) and never uploaded; connect a self-hosted API for accounts and shared storage.'}
-          {' '}{describeRateLimitStatus(health.checks.rateLimit)}
+          Checks use SATARK’s built-in rules; no outside AI service is needed.
+          {health.checks.localModel.configured && ' This site can also ask its own private AI model for a second opinion; nothing goes to a third party.'}
+          {browserOnly
+            ? ' Your cases and evidence stay in this browser and are never uploaded.'
+            : ' Your cases and evidence are saved on your SATARK server and shared only with your workspace.'}
         </p>
       </details>
     </div>

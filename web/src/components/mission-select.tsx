@@ -22,10 +22,10 @@ const WORLDS: Array<{ id: string; name: string; blurb: string; items: Cartridge[
     id: 'check', name: 'WORLD 1 · CHECK', blurb: 'Quick checks that run in your browser.',
     items: [
       { level: '01', title: 'Message or link triage', text: 'Paste suspicious text or a URL and see the signals behind the score.', href: '/investigate', tag: 'In-browser', Icon: ScanSearch },
-      { level: '02', title: 'URL inspector', text: 'Break a link into scheme, host and path. It is never opened for you.', href: '/url', tag: 'In-browser', Icon: Radar },
+      { level: '02', title: 'URL inspector', text: 'Take a link apart to see where it really goes. It is never opened.', href: '/url', tag: 'In-browser', Icon: Radar },
       { level: '03', title: 'QR decoder', text: 'Read a QR code as text before your phone acts on it.', href: '/qr', tag: 'In-browser', Icon: ScanLine },
-      { level: '04', title: 'Document review', text: 'Extract PDF or text locally, including scanned pages, and flag pressure cues.', href: '/pdf-review', tag: 'In-browser', Icon: FileText },
-      { level: '05', title: 'Image inspector', text: 'Read metadata markers and fingerprint a picture with SHA-256.', href: '/image-review', tag: 'In-browser', Icon: ImageIcon },
+      { level: '04', title: 'Document review', text: 'Read a PDF, including scanned pages, and flag pressure and payment cues.', href: '/pdf-review', tag: 'In-browser', Icon: FileText },
+      { level: '05', title: 'Image inspector', text: 'Read a picture’s metadata and take its fingerprint.', href: '/image-review', tag: 'In-browser', Icon: ImageIcon },
       { level: '06', title: 'Video frame sampler', text: 'Pull up to six frames from a clip. No deepfake verdicts.', href: '/media-review', tag: 'In-browser', Icon: Film },
     ],
   },
@@ -33,10 +33,10 @@ const WORLDS: Array<{ id: string; name: string; blurb: string; items: Cartridge[
     id: 'command', name: 'WORLD 2 · COMMAND', blurb: 'Run a real investigation with sealed evidence.',
     items: [
       { level: '07', title: 'FIRSTLIGHT', text: 'Import evidence, reconstruct the timeline and verify findings. You approve every move.', href: '/firstlight', tag: 'Workspace', Icon: ShieldCheck },
-      { level: '08', title: 'Cases', text: 'Keep cases, notes and evidence in a hash-chained audit trail.', href: '/cases', tag: 'Workspace', Icon: FolderKanban },
-      { level: '09', title: 'Reports', text: 'Seal report snapshots and export them with a verifiable digest.', href: '/reports', tag: 'Workspace', Icon: Fingerprint },
+      { level: '08', title: 'Cases', text: 'Keep cases, notes and evidence together, with a history no one can quietly edit.', href: '/cases', tag: 'Workspace', Icon: FolderKanban },
+      { level: '09', title: 'Reports', text: 'Save a report and export it with a fingerprint anyone can check.', href: '/reports', tag: 'Workspace', Icon: Fingerprint },
       { level: '10', title: 'Endpoint sensor', text: `Paste Linux auth logs. ${RULES.length} built-in rules flag brute force, root logins and persistence.`, href: '/native-sensor', tag: 'In-browser', Icon: Terminal },
-      { level: '11', title: 'Capability map', text: 'See what each tool can prove, what it cannot, and which models back it.', href: '/tools', tag: 'Status', Icon: Activity },
+      { level: '11', title: 'Capability map', text: 'See what each tool can tell you, and what it cannot.', href: '/tools', tag: 'Status', Icon: Activity },
     ],
   },
   {
@@ -50,8 +50,8 @@ const WORLDS: Array<{ id: string; name: string; blurb: string; items: Cartridge[
   {
     id: 'mobile', name: 'WORLD 4 · FILE GUARD', blurb: 'Check any file before opening it, on desktop or phone.',
     items: [
-      { level: '15', title: 'File Guard', text: 'Hash a file, expose a fake extension and flag auto-run tricks. Nothing is uploaded or opened.', href: '/file-guard', tag: 'In-browser', Icon: ShieldCheck },
-      { level: '16', title: 'File Guard for Android', text: 'Download the APK to scan shared files and watched folders on your phone.', href: 'https://github.com/kaustubhdua/Satark/releases', tag: 'Android APK', Icon: Download, external: true },
+      { level: '15', title: 'File Guard', text: 'Catch fake file extensions and auto-run tricks before you open a file. Nothing is uploaded or opened.', href: '/file-guard', tag: 'In-browser', Icon: ShieldCheck },
+      { level: '16', title: 'File Guard for Android', text: 'Scan files shared to your phone and keep an eye on chosen folders.', href: 'https://github.com/kaustubhdua/Satark/releases', tag: 'Android APK', Icon: Download, external: true },
     ],
   },
 ];

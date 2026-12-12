@@ -57,19 +57,3 @@ export function buildHealthSnapshot(env = {}) {
     note: 'Configuration snapshot only. This endpoint does not probe model, database, Redis, or FIRSTLIGHT API connectivity, prove tenant isolation, or validate rate-limit behavior. It reports whether the self-hosted database URL is configured without exposing connection details. Analysis works without any external service; without a shared limiter it is limited per server instance, which is weaker than a shared limit. Deterministic analysis requires no third-party AI API key.',
   };
 }
-
-/** Describe the rate-limit configuration without implying that a missing shared limiter is active locally. */
-export function describeRateLimitStatus(rateLimit) {
-  switch (rateLimit?.mode) {
-    case 'shared-upstash':
-      return 'Shared rate limiting is configured; live Redis connectivity is not verified by this configuration snapshot.';
-    case 'local-fallback':
-      return 'No shared rate limiter is configured; analysis stays available and is limited per server instance (best effort, not shared across instances).';
-    case 'misconfigured':
-      return 'Shared rate limiting configuration is incomplete or unsafe and is being ignored; analysis stays available with a per-instance limit until it is corrected.';
-    case 'in-process':
-      return 'Rate limiting is process-local, not shared across instances; configure shared limiting before public exposure.';
-    default:
-      return 'Rate-limit status is unknown; verify shared limiting before relying on this service.';
-  }
-}
