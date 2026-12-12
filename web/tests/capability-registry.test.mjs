@@ -30,6 +30,35 @@ test('configured integrations remain unverified until real probes exist', () => 
   assert.doesNotMatch(JSON.stringify(registry), /private-token|satark\.internal/i);
 });
 
+test('Compose presence flags report API-side sensor and response settings without the keys', () => {
+  const base = { SATARK_API_INTERNAL_URL: 'http://firstlight-api:8788' };
+  assert.equal(byId(buildCapabilityRegistry(base), 'telemetry.native').status, 'disabled');
+  // Compose renders an unset ${VAR:+1} as an empty string.
+  const unset = buildCapabilityRegistry({ ...base, FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: '', FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED: '' });
+  assert.equal(byId(unset, 'telemetry.native').status, 'disabled');
+  const sensor = buildCapabilityRegistry({ ...base, FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: '11' });
+  assert.equal(byId(sensor, 'telemetry.native').status, 'configured');
+  assert.equal(byId(sensor, 'response.live').status, 'disabled');
+  const response = buildCapabilityRegistry({ ...base, FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: '1',
+    FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED: '1', SATARK_ENABLE_LIVE_RESPONSE: 'true' });
+  assert.equal(byId(response, 'response.live').status, 'configured');
+  const flagOff = buildCapabilityRegistry({ ...base, FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: '1',
+    FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED: '1', SATARK_ENABLE_LIVE_RESPONSE: 'false' });
+  assert.equal(byId(flagOff, 'response.live').status, 'disabled');
+});
+
+test('Compose never hands the web tier the API service token or sensor keys', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const name of ['docker-compose.local.yml', 'docker-compose.production.yml']) {
+    const compose = (await readFile(new URL('../../' + name, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+    const web = compose.split(/\n  (?=[a-z][a-z0-9-]*:\n)/).find(block => block.startsWith('web:'));
+    assert.ok(web, name + ' has a web service');
+    assert.doesNotMatch(web, /^\s+(FIRSTLIGHT_API_TOKEN|FIRSTLIGHT_API_URL|FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS?|FIRSTLIGHT_NATIVE_PROTECTED_NETWORKS):/m, name);
+    assert.doesNotMatch(web, /\$\{FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS?(:-|\})/, name + ' must pass only a presence flag');
+    assert.match(web, /SATARK_API_INTERNAL_URL: http:\/\/firstlight-api:8788/, name);
+  }
+});
+
 test('unsafe self-hosted API URLs are disabled', () => {
   const registry = buildCapabilityRegistry({ SATARK_API_INTERNAL_URL: 'http://untrusted.example' });
   assert.equal(byId(registry, 'storage.self_hosted').status, 'disabled');

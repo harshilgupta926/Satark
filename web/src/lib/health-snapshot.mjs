@@ -20,8 +20,10 @@ function isFirstlightBackendUrl(value, allowLocalHttp = true) {
 /** @param {Record<string, string | undefined>} [env={}] */
 export function buildHealthSnapshot(env = {}) {
   const localModelConfigured = hasValue(env.SATARK_OLLAMA_BASE_URL) && hasValue(env.SATARK_OLLAMA_MODEL);
-  const firstlightApiUrlValid = isFirstlightBackendUrl(env.FIRSTLIGHT_API_URL, env.VERCEL !== '1');
-  const firstlightApiTokenConfigured = hasValue(env.FIRSTLIGHT_API_TOKEN) && env.FIRSTLIGHT_API_TOKEN.trim().length >= 32;
+  // The FIRSTLIGHT investigation and native-sensor routes are proxied to the
+  // self-hosted API through SATARK_API_INTERNAL_URL with the user's session, so
+  // that URL is the only setting the web tier needs for them. The API's own
+  // service token and sensor encryption keys stay on the API.
   const persistentStorageConfigured = isFirstlightBackendUrl(env.SATARK_API_INTERNAL_URL, env.VERCEL !== '1');
   const redisUrlPresent = hasValue(env.UPSTASH_REDIS_REST_URL);
   const redisTokenPresent = hasValue(env.UPSTASH_REDIS_REST_TOKEN);
@@ -36,8 +38,8 @@ export function buildHealthSnapshot(env = {}) {
       analysis: { mode: 'deterministic-local', configured: true },
       localModel: { configured: localModelConfigured },
       firstlight: {
-        investigationProxyConfigured: firstlightApiUrlValid && firstlightApiTokenConfigured,
-        nativeSensorProxyConfigured: firstlightApiUrlValid,
+        investigationProxyConfigured: persistentStorageConfigured,
+        nativeSensorProxyConfigured: persistentStorageConfigured,
       },
       rateLimit: {
         mode: sharedLimiterConfigured ? 'shared-upstash' : limiterMisconfigured ? 'misconfigured' : sharedLimiterRequired ? 'local-fallback' : 'in-process',
