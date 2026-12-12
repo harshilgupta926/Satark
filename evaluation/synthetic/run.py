@@ -39,7 +39,7 @@ def main(argv=None) -> int:
     report = evaluate()
     text = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.write:
-        open(args.write, "w", encoding="utf-8").write(text)
+        open(args.write, "w", encoding="utf-8", newline="\n").write(text)
     for cell in report["cells"]:
         print(f"{cell['kind']:8} {cell['label']:16} {cell['category']:16} n={cell['n']:3} elevated+={cell['rate_elevated_or_high']:.2f} high={cell['rate_high']:.2f}")
     return 0

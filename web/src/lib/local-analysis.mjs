@@ -3,11 +3,17 @@ import { isPublicIpAddress } from './public-ip.mjs';
 import { lookupLocalIocs } from './local-ioc-cache.mjs';
 import { scoreHost, scoreMessage, modelSummary } from './learned-models.mjs';
 import { parseEml } from './eml-parser.mjs';
+import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']{1,2048}/gi;
-const URGENCY = /\b(urgent|act now|immediately|last chance|account suspended|verify your account|unusual sign-in|limited time)\b/ig;
-const CREDENTIALS = /\b(password|passcode|otp|one[- ]time code|verification code|login credentials|recovery phrase|private key|verify your account|account verification)\b/ig;
-const PAYMENT = /\b(prize|processing fee|gift card|payment required|wire transfer|crypto payment|refund pending|invoice overdue)\b/ig;
+const URGENCY = /\b(urgent|act now|immediately|last chance|account suspended|verify your account|unusual sign-in|limited time|within 24 hours|today itself)\b/ig;
+const CREDENTIALS = /\b(password|passcode|otp|one[- ]time code|verification code|login credentials|recovery phrase|private key|verify your account|account verification|upi pin|atm pin|mpin|cvv|card number)\b/ig;
+const PAYMENT = /\b(prize|processing fee|registration fee|gift card|payment required|wire transfer|crypto payment|refund pending|invoice overdue|cashback|lottery|kbc|customs (?:duty|fee)|collect request|pay (?:now|immediately))\b|\bpay(?:ing)?\s+(?:₹|rs\.?\s?|inr\s?)\d/ig;
+// Threats to cut off a bank account, SIM, KYC status or utility: the opening move of most Indian banking scams.
+const ACCOUNT_THREAT = /\b(?:kyc|pan card|aadhaa?r)\b[^.!?\n]{0,60}\b(?:update|expir\w*|block\w*|suspend\w*|verif\w*|link\w*)|\b(?:account|sim|card|connection|electricity)\b[^.!?\n]{0,25}\b(?:will be|has been|is being)\s+(?:blocked|suspended|closed|frozen|deactivated|disconnected)\b/ig;
+// Police, court and agency threats, including "digital arrest" scams.
+const LEGAL_THREAT = /\b(legal action|arrest warrant|digital arrest|will be arrested|under arrest|fir (?:has been |is )?(?:registered|filed|lodged)|court notice|cyber ?crime (?:cell|department|police)|money laundering|narcotics bureau|enforcement directorate)\b/ig;
+const REMOTE_ACCESS = /\b(anydesk|teamviewer|quick ?support|rustdesk|airdroid|screen ?sharing app|remote access app)\b/ig;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
 
 function excerpt(value, max = 220) {
@@ -49,6 +55,9 @@ function safeUrl(raw) {
       port,
       isIpHost: isIP(hostname.replace(/^\[|\]$/g, '')) > 0,
       riskyDownload: /\.(?:exe|msi|scr|bat|cmd|ps1|vbs|js|jar|apk|dmg|iso)(?:$|\.)/i.test(url.pathname),
+      brand: borrowedBrand(hostname),
+      abusedTld: hasAbusedTld(hostname),
+      redirectParams: embeddedAddressParams(url),
       evidence: (url.protocol + '//' + hostname + (url.pathname && url.pathname !== '/' ? '/…' : '')).slice(0, 300),
     };
   } catch {
@@ -56,7 +65,8 @@ function safeUrl(raw) {
   }
 }
 
-function addMatches(input, regex, category, label, severity, signals) {
+function addMatches(input, regex, category, label, severity, signals,
+  explanation = 'A common sign of scams. On its own it is not proof; check it in context.') {
   regex.lastIndex = 0;
   for (const match of input.matchAll(regex)) {
     if (signals.length >= 30) break;
@@ -65,7 +75,7 @@ function addMatches(input, regex, category, label, severity, signals) {
       label,
       severity,
       evidence: excerpt(match[0]),
-      explanation: 'A common sign of scams. On its own it is not proof; check it in context.',
+      explanation,
     });
   }
 }
@@ -91,6 +101,18 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
       category: 'learned-model', label: learnedHost.band === 'high' ? 'Learned URL model: host strongly resembles known phishing hosts' : 'Learned URL model: host partly resembles known phishing hosts',
       severity: learnedHost.band === 'high' ? 'medium' : 'low', evidence: parsed.evidence,
       explanation: 'A small model trained on public phishing-host lists scored the hostname text. It sees only the host name, not the page, and can be wrong in both directions; verify the destination independently.',
+    });
+    if (parsed.brand) signals.push({
+      category: 'impersonation', label: 'Link pretends to belong to ' + parsed.brand.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
+      explanation: brandExplanation(parsed.brand) + ' Open the brand’s app or type its address yourself instead.',
+    });
+    if (parsed.redirectParams.length) signals.push({
+      category: 'url', label: 'Link carries another web address', severity: 'low', evidence: parsed.evidence,
+      explanation: 'The parameter ' + parsed.redirectParams.join(', ') + ' holds a second address. Scammers use this to bounce you from a familiar site to theirs.',
+    });
+    if (parsed.abusedTld && !parsed.brand) signals.push({
+      category: 'url', label: 'Domain ending often used by throwaway sites', severity: 'low', evidence: parsed.evidence,
+      explanation: 'This ending is cheap to register and common on short-lived scam sites. Many honest sites use it too.',
     });
     if (parsed.hasCredentials) signals.push({
       category: 'url', label: 'URL embeds username or password', severity: 'high', evidence: parsed.evidence,
@@ -170,6 +192,12 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   addMatches(input, URGENCY, 'language', 'Urgency or pressure language', 'low', signals);
   addMatches(input, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
   addMatches(input, PAYMENT, 'language', 'Payment, prize, or transfer language', 'low', signals);
+  addMatches(input, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
+    'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
+  addMatches(input, LEGAL_THREAT, 'language', 'Police, court or legal threat', 'high', signals,
+    'Police and courts do not demand payment or arrest anyone over a call or message. A “digital arrest” is always a scam.');
+  addMatches(input, REMOTE_ACCESS, 'language', 'Asks you to install a remote-access app', 'high', signals,
+    'Remote-access apps let a stranger control your phone or computer, banking apps included. Never install one because someone asked you to.');
 
   const ipCandidates = input.match(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}/g) || [];
   for (const candidate of ipCandidates) {
@@ -204,7 +232,9 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   const score = Math.min(90, unique.reduce((sum, item) => sum + ({ high: 25, medium: 14, low: 7, info: 2 }[item.severity] || 0), 0));
   const credentialPressure = unique.some(item => item.label === 'Credential or secret-related language');
   const paymentPressure = unique.some(item => item.label === 'Payment, prize, or transfer language');
-  const category = credentialPressure ? 'Phishing' : paymentPressure ? 'Scam' : unique.length ? 'Suspicious' : 'Needs review';
+  const impersonation = unique.some(item => item.category === 'impersonation');
+  const coercion = unique.some(item => item.label === 'Police, court or legal threat' || item.label === 'Asks you to install a remote-access app');
+  const category = credentialPressure || impersonation ? 'Phishing' : paymentPressure || coercion ? 'Scam' : unique.length ? 'Suspicious' : 'Needs review';
   const summary = unique.length
     ? 'Found ' + unique.length + ' warning sign(s). Warning signs are not proof of a scam; check the sender and any link another way before acting.'
     : 'No warning signs found. That is not proof the content is safe: there is insufficient evidence, not a safety verdict.';

@@ -256,9 +256,13 @@ async function inspectViewport(viewport, label) {
         `${label}: FIRSTLIGHT must show service status in plain words`);
       const readiness = page.locator('.fl-readiness');
       await readiness.waitFor({ state: 'visible' });
-      const readinessState = await readiness.locator('.fl-readiness-state').innerText();
-      assert.match(readinessState, /STATUS UNAVAILABLE|CHECKING…|HEALTH CHECKED|FROM SETTINGS/,
-        `${label}: readiness badge must not imply an unverified provider is healthy`);
+      // The badge is shown only while loading or when status cannot be read.
+      const badge = readiness.locator('.fl-readiness-state');
+      if (await badge.count()) {
+        assert.match(await badge.innerText(), /STATUS UNAVAILABLE|CHECKING…/, `${label}: unexpected readiness badge`);
+      }
+      assert.doesNotMatch(await readiness.innerText(), /healthy/i,
+        `${label}: service status must not imply an unprobed service is healthy`);
       // Do not let the route-scoped fixture affect the later sign-in smoke test.
       await page.evaluate(() => localStorage.removeItem('satark:auth-session:v1'));
     }
@@ -270,9 +274,9 @@ async function inspectViewport(viewport, label) {
       await disclosure.evaluate(element => { element.open = true; });
       const qrLink = disclosure.getByRole('link', { name: /open qr decoder/i });
       assert.equal(await qrLink.getAttribute('href'), '/qr', 'home QR capability must open the implemented local decoder');
-      const qrCard = disclosure.locator('.tool-card').filter({ hasText: 'QR-code investigation' });
-      assert.match((await qrCard.textContent()) || '', /bundled fallback decoder|cross-browser decoding/i,
-        'home QR copy must disclose remaining capability limits');
+      const qrCard = disclosure.locator('.tool-card').filter({ hasText: 'QR code decoder' });
+      assert.match((await qrCard.textContent()) || '', /never visits the link/i,
+        'home QR copy must say the destination is never opened');
     }
     if (!['/', '/login', '/reset-password', '/accept-invitation', '/verify-email'].includes(route.path)) {
       assert.equal(await page.locator('.nav-links a[aria-current="page"]').count(), 1,
@@ -793,8 +797,10 @@ async function inspectViewport(viewport, label) {
 
 try {
   await inspectViewport({ width: 1440, height: 900 }, 'desktop');
+  await inspectViewport({ width: 1024, height: 768 }, 'small-desktop');
   await inspectViewport({ width: 768, height: 1024 }, 'tablet');
   await inspectViewport({ width: 390, height: 844 }, 'mobile');
+  await inspectViewport({ width: 360, height: 780 }, 'compact-mobile');
   await inspectViewport({ width: 320, height: 720 }, 'small-mobile');
 
   // URL inspection must remain local and must never fetch submitted destinations.

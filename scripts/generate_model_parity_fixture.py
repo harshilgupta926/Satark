@@ -24,7 +24,7 @@ def band(model, s):
 
 
 def build():
-    url_path = ROOT / "ml/models/url-host-v3.json"
+    url_path = ROOT / "ml/models/url-host-v4.json"
     message_path = ROOT / "ml/models/message-v2.json"
     um = json.loads(url_path.read_text()) if url_path.exists() else None
     mm = json.loads(message_path.read_text()) if message_path.exists() else None
@@ -70,5 +70,5 @@ def build():
 
 if __name__ == "__main__":
     out = ROOT / "web/tests/fixtures/model-parity.json"
-    out.write_text(json.dumps(build(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(build(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print("wrote", out.relative_to(ROOT))
