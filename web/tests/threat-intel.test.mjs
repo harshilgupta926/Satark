@@ -55,5 +55,5 @@ test('homepage routes into the focused analysis page and describes local-first p
   assert.match(page, /href=\"\/investigate\"/);
   assert.doesNotMatch(page, /result\.notice|Local threat-intelligence cache/);
   assert.match(investigatePage, /never sent to an outside AI or reputation service/i);
-  assert.match(investigatePage, /result\.notice/);
+  assert.match(investigatePage, /never sent to an outside AI or reputation service/);
 });

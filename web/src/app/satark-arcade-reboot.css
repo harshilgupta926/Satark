@@ -157,6 +157,17 @@ html body .hint, html body .muted, html body .field-note { color: var(--ax-ink-3
 html body .error-message { background: #2a0814 !important; color: #ffb3bc !important; border: 2px solid var(--ax-red) !important; box-shadow: var(--ax-shadow-sm); padding: var(--ax-s2) var(--ax-s3); }
 html body .success-message { background: #04210f !important; color: #a8ffcb !important; border: 2px solid var(--ax-green) !important; box-shadow: var(--ax-shadow-sm); padding: var(--ax-s2) var(--ax-s3); }
 
+/* ---------- Result panels ---------- */
+html body .result-list { list-style: none; padding: 0; margin: var(--ax-s2) 0 var(--ax-s4); display: grid; gap: var(--ax-s3); }
+html body .result-list li { border-left: 3px solid var(--ax-pink); padding-left: var(--ax-s3); }
+html body .result-list li p { margin: var(--ax-s1) 0 0; }
+html body .result-details { margin-top: var(--ax-s4); }
+html body .result-details summary { cursor: pointer; font-weight: 700; color: var(--ax-ink-2); }
+html body .result-details ul { color: var(--ax-ink-3); margin-top: var(--ax-s2); }
+html body .result-save { margin-top: var(--ax-s5); padding-top: var(--ax-s4); border-top: 2px solid var(--ax-line); }
+html body .result-save .actions { margin-top: var(--ax-s2); }
+html body .result-save select { min-width: 14rem; padding: var(--ax-s2) var(--ax-s3); }
+
 /* ---------- Tables, code, chips ---------- */
 html body .table-wrap { border: var(--ax-frame) solid var(--ax-line) !important; box-shadow: var(--ax-shadow); background: #05040f; }
 html body table th { background: var(--ax-violet) !important; color: #000 !important; font-family: var(--ax-body) !important; font-weight: 700; font-size: 13px !important; text-transform: uppercase; letter-spacing: .04em; }
