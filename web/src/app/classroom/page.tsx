@@ -66,18 +66,6 @@ export default function ClassroomPage() {
                   </li>))}</ul>}
           </section>
 
-          <section className="form-panel" aria-labelledby="flow-title">
-            <h2 id="flow-title">Teaching flow</h2>
-            <ol className="class-flow">
-              <li>Present the suspicious content.</li>
-              <li>Ask learners to name the evidence they notice.</li>
-              <li>Run it through SATARK.</li>
-              <li>Compare the learners&apos; reasoning with the signals found.</li>
-              <li>Practice the pattern in Scam Challenge.</li>
-            </ol>
-            <p className="hint">Priority scores are triage signals, not verdicts. A low score never proves a message is safe.</p>
-          </section>
-
           <div className="button-row">
             <button type="button" className="btn btn-primary" onClick={exportSummary} disabled={summary.total === 0}>Export session summary</button>
             <button type="button" className="btn btn-secondary" onClick={clearSession} disabled={summary.total === 0}>Clear session</button>

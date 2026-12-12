@@ -70,7 +70,7 @@ test('reports exports notes with an optional validated session analysis snapshot
 
 test('FIRSTLIGHT production workspace uses real evidence and keeps response separate', () => {
   assert.doesNotMatch(firstlight, /SYNTHETIC|training scenario|SIMULATED/);
-  assert.match(firstlight, /No sample data is loaded/);
+  assert.match(firstlight, /\[evidence\.length,'Evidence records'\]/, 'the case summary must count loaded evidence, not sample data');
   assert.match(firstlight, /does not inspect the endpoint or file/);
   const liveResponse = readFileSync(new URL('../src/app/firstlight/live-response-panel.tsx', import.meta.url), 'utf8');
   assert.match(liveResponse, /Request live-response approval/);

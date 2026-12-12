@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import SiteHeader from '../site-header';
 import { inspectUrl } from '../../lib/url-inspection.mjs';
 
@@ -67,14 +66,6 @@ export default function UrlReviewPage() {
               <p className="muted">{result.notice}</p>
             </section>
           )}
-        </section>
-        <section className="panel">
-          <h2>Next steps</h2>
-          <ul>
-            <li>Check the registered domain, spelling and destination through a trusted independent channel.</li>
-            <li>Never enter passwords, payment details or one-time codes because a message creates urgency.</li>
-            <li>For broader message analysis, use <Link href="/investigate">text and message triage</Link>.</li>
-          </ul>
         </section>
       </div>
     </main>

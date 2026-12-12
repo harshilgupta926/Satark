@@ -352,7 +352,7 @@ export default function ImageReviewPage() {
         </div>
         <section className="form-panel" aria-labelledby="image-upload-title">
           <h2 id="image-upload-title">Choose an image</h2>
-          <p className="field-note">Supported: JPEG, PNG, WebP, and GIF · Maximum file size 10 MiB · Maximum decoded dimensions 40 megapixels.</p>
+          <p className="field-note">JPEG, PNG, WebP or GIF, up to 10 MB.</p>
           <label htmlFor="image-file">Image file</label>
           <input id="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void inspectFile(file); }}
