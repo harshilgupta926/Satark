@@ -30,9 +30,16 @@ function capability(id, name, configured, details, configuredStatus = 'configure
 export function buildCapabilityRegistry(env = {}) {
   const storageConfigured = isSelfHostedApiUrl(env.SATARK_API_INTERNAL_URL, env.VERCEL !== '1');
   const firstlightConfigured = storageConfigured;
-  const nativeSensorConfigured = firstlightConfigured && (hasValue(env.FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS) || hasValue(env.FIRSTLIGHT_SENSOR_ENCRYPTION_KEY));
+  // In Compose the web tier receives only presence flags for these API-side
+  // settings, never the sensor keys themselves; a single-process setup may set
+  // the real variables instead.
+  const sensorKeysPresent = hasValue(env.FIRSTLIGHT_SENSOR_KEYS_CONFIGURED) ||
+    hasValue(env.FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS) || hasValue(env.FIRSTLIGHT_SENSOR_ENCRYPTION_KEY);
+  const protectedNetworksPresent = hasValue(env.FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED) ||
+    hasValue(env.FIRSTLIGHT_NATIVE_PROTECTED_NETWORKS);
+  const nativeSensorConfigured = firstlightConfigured && sensorKeysPresent;
   const nativeResponseConfigured = env.SATARK_ENABLE_LIVE_RESPONSE === 'true' &&
-    nativeSensorConfigured && hasValue(env.FIRSTLIGHT_NATIVE_PROTECTED_NETWORKS);
+    nativeSensorConfigured && protectedNetworksPresent;
   const redisConfigured = isAcceptableRedisRestUrl(env.UPSTASH_REDIS_REST_URL) && hasValue(env.UPSTASH_REDIS_REST_TOKEN);
   const modelConfigured = hasValue(env.SATARK_OLLAMA_BASE_URL) && hasValue(env.SATARK_OLLAMA_MODEL);
   const capabilities = [

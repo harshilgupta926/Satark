@@ -36,20 +36,21 @@ test('optional local model requires both URL and model', () => {
   assert.equal(buildHealthSnapshot({ SATARK_OLLAMA_BASE_URL: 'http://localhost:11434', SATARK_OLLAMA_MODEL: 'local-model' }).checks.localModel.configured, true);
 });
 
-test('FIRSTLIGHT integrations require safe URLs and strong server-side tokens', () => {
+test('FIRSTLIGHT proxies follow the self-hosted API URL the web tier actually proxies through', () => {
   const missing = buildHealthSnapshot({});
   assert.deepEqual(missing.checks.firstlight, { investigationProxyConfigured: false, nativeSensorProxyConfigured: false });
-  const configured = buildHealthSnapshot({
-    FIRSTLIGHT_API_URL: 'https://firstlight.internal.example',
-    FIRSTLIGHT_API_TOKEN: 'a'.repeat(32),
-    FIRSTLIGHT_SENSOR_ENCRYPTION_KEY: 'b'.repeat(32),
-  });
+  const configured = buildHealthSnapshot({ SATARK_API_INTERNAL_URL: 'https://firstlight.internal.example' });
   assert.deepEqual(configured.checks.firstlight, { investigationProxyConfigured: true, nativeSensorProxyConfigured: true });
   for (const url of ['http://firstlight.example.com', 'https://user:pass@firstlight.example.com', 'https://firstlight.example.com?token=leak']) {
-    const unsafe = buildHealthSnapshot({ FIRSTLIGHT_API_URL: url, FIRSTLIGHT_API_TOKEN: 'a'.repeat(32), FIRSTLIGHT_SENSOR_ENCRYPTION_KEY: 'b'.repeat(32) });
+    const unsafe = buildHealthSnapshot({ SATARK_API_INTERNAL_URL: url });
     assert.equal(unsafe.checks.firstlight.investigationProxyConfigured, false);
     assert.equal(unsafe.checks.firstlight.nativeSensorProxyConfigured, false);
   }
+});
+
+test('the unused service token alone never reports a FIRSTLIGHT proxy as configured', () => {
+  const snapshot = buildHealthSnapshot({ FIRSTLIGHT_API_URL: 'https://firstlight.internal.example', FIRSTLIGHT_API_TOKEN: 'a'.repeat(32) });
+  assert.deepEqual(snapshot.checks.firstlight, { investigationProxyConfigured: false, nativeSensorProxyConfigured: false });
 });
 
 test('production health reports the per-instance fallback honestly', () => {

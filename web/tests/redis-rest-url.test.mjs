@@ -22,7 +22,9 @@ test('the production compose file wires the web service to the API, workers and 
   const { readFile } = await import('node:fs/promises');
   const compose = await readFile(new URL('../../docker-compose.production.yml', import.meta.url), 'utf8');
   const web = compose.slice(compose.indexOf('\n  web:'), compose.indexOf('\n  redis:'));
-  for (const key of ['FIRSTLIGHT_API_URL', 'FIRSTLIGHT_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) {
+  // The web tier reaches the API through SATARK_API_INTERNAL_URL with the user's
+  // session; the API's service token deliberately stays off the web service.
+  for (const key of ['SATARK_API_INTERNAL_URL', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) {
     assert.ok(web.includes(key + ':'), `${key} missing from the production web service`);
   }
 });

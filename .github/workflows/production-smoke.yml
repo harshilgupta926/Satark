@@ -189,6 +189,14 @@ jobs:
             echo "::error::Production self-hosted SATARK API is not configured; set SATARK_API_INTERNAL_URL to the private FastAPI service."
             exit 1
           fi
+          # Checked here, while $body still holds the /api/health response.
+          if [[ "$backend_mode" == "hosted" ]]; then
+            if ! jq -e '.checks.firstlight.investigationProxyConfigured == true and .checks.firstlight.nativeSensorProxyConfigured == true' "$body" >/dev/null; then
+              echo "::error::Production FIRSTLIGHT proxies are not configured; set SATARK_API_INTERNAL_URL to a safe private API URL."
+              exit 1
+            fi
+            echo "PASS /api/health: FIRSTLIGHT investigation and native sensor proxy configuration is present."
+          fi
           rate_mode="$(jq -r '.checks.rateLimit.mode // empty' "$body")"
           shared_limiter_ok="$(jq -r '.checks.rateLimit.sharedAcrossInstances // false' "$body")"
           echo "Production health: rate limiter mode=$rate_mode sharedAcrossInstances=$shared_limiter_ok."
@@ -204,14 +212,6 @@ jobs:
             exit 1
           fi
           echo "PASS /api/version: production serves current main commit $expected_sha."
-
-          if [[ "$backend_mode" == "hosted" ]]; then
-            if ! jq -e '.checks.firstlight.investigationProxyConfigured == true and .checks.firstlight.nativeSensorProxyConfigured == true' "$body" >/dev/null; then
-              echo "::error::Production FIRSTLIGHT proxies are not configured with a safe backend URL and strong server-side tokens."
-              exit 1
-            fi
-            echo "PASS /api/health: FIRSTLIGHT investigation and native sensor proxy configuration is present."
-          fi
 
           # Exercise a harmless synthetic input. Analysis is deterministic and local, so it must
           # return 200 in every limiter mode (shared, per-instance fallback, or degraded).

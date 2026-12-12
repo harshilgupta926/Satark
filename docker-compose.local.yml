@@ -10,8 +10,11 @@ services:
       SATARK_OLLAMA_MODEL: ${SATARK_OLLAMA_MODEL:-qwen2.5:3b}
       SATARK_API_INTERNAL_URL: http://firstlight-api:8788
       SATARK_PUBLIC_ORIGIN: ${SATARK_PUBLIC_ORIGIN:-}
-      FIRSTLIGHT_API_URL: http://firstlight-api:8788
-      FIRSTLIGHT_API_TOKEN: ${FIRSTLIGHT_API_TOKEN:-}
+      # The web tier proxies with the user's session and never needs the API's
+      # service token or sensor keys. These report only whether the API has them.
+      FIRSTLIGHT_SENSOR_KEYS_CONFIGURED: "${FIRSTLIGHT_SENSOR_ENCRYPTION_KEYS:+1}${FIRSTLIGHT_SENSOR_ENCRYPTION_KEY:+1}"
+      FIRSTLIGHT_PROTECTED_NETWORKS_CONFIGURED: "${FIRSTLIGHT_NATIVE_PROTECTED_NETWORKS:+1}"
+      SATARK_ENABLE_LIVE_RESPONSE: ${SATARK_ENABLE_LIVE_RESPONSE:-false}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
