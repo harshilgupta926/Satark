@@ -41,6 +41,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--email-csv", default=None, help="Optional Phishing_Email.csv to include short modern phishing/safe messages (<400 chars)")
+    ap.add_argument("--smishing-csv", default=None,
+                    help="Optional Mishra & Soni (2022) Dataset_5971.csv; rows already in the SMS corpus are dropped")
+    ap.add_argument("--external-holdout", default="ml/candidates/message-external-holdout.jsonl",
+                    help="Where to write the half of the new rows that no model trains on")
     ap.add_argument("--out", default="ml/candidates/message-candidate.json")
     a = ap.parse_args()
     rows, seen = [], set()
@@ -67,6 +71,31 @@ def main():
                 rows.append((txt, 1 if etype == "Phishing Email" else 0))
         sources.append("Phishing_Email.csv (<400 chars; sahith002/phishing-email-dataset)")
         hashes["email_csv"] = hashlib.sha256(open(a.email_csv, "rb").read()).hexdigest()
+    if a.smishing_csv:
+        import csv
+        fresh = []
+        seen = {re.sub(r"\s+", " ", key) for key in seen}
+        with open(a.smishing_csv, encoding="utf-8", errors="replace", newline="") as f:
+            for r in csv.DictReader(f):
+                txt = (r.get("TEXT") or "").strip()
+                lab = (r.get("LABEL") or "").strip().lower()
+                key = re.sub(r"\s+", " ", txt.lower())
+                if lab not in ("ham", "spam", "smishing") or len(key) < 10 or key in seen:
+                    continue
+                seen.add(key)
+                fresh.append((txt, 0 if lab == "ham" else 1, lab))
+        # Half of the new rows never reach training, so production and candidate
+        # can be compared on messages neither has seen.
+        random.Random(SEED + 1).shuffle(fresh)
+        holdout, kept = fresh[: len(fresh) // 2], fresh[len(fresh) // 2:]
+        rows.extend((txt, label) for txt, label, _ in kept)
+        os.makedirs(os.path.dirname(a.external_holdout) or ".", exist_ok=True)
+        with open(a.external_holdout, "w", encoding="utf-8", newline="\n") as out:
+            for txt, label, original in holdout:
+                out.write(json.dumps({"text": txt, "label": label, "original_label": original}, ensure_ascii=False) + "\n")
+        sources.append("SMS Phishing Dataset (Mishra & Soni, 2022, Mendeley Data, DOI 10.17632/f45bkkt8pr.1; CC BY 4.0); "
+                       "rows already in the SMS corpus dropped, half held out for external evaluation")
+        hashes["smishing_csv"] = hashlib.sha256(open(a.smishing_csv, "rb").read()).hexdigest()
     rng = random.Random(SEED); rng.shuffle(rows)
     n = len(rows); tr, va = int(.8 * n), int(.9 * n)
     parts = {"train": rows[:tr], "val": rows[tr:va], "test": rows[va:]}

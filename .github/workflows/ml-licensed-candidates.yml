@@ -32,14 +32,23 @@ jobs:
           python -m pip install -r requirements.txt ucimlrepo scikit-learn
       - name: Prepare the CC BY 4.0 PhiUSIIL hostname lists
         run: python ml/datasets/prepare_uci.py --out-dir ml/.datasets/uci
-      - name: Train URL candidate from PhiUSIIL only
+      - name: Download the CC BY 3.0 Majestic Million
+        # Majestic publishes a new list daily, so this reproduces the method, not
+        # byte-identical weights; the list's SHA-256 is recorded in the artifact.
+        run: |
+          mkdir -p ml/.datasets/majestic
+          curl -fsSL --retry 3 -o ml/.datasets/majestic/majestic_million.csv https://downloads.majestic.com/majestic_million.csv
+      - name: Train URL candidate (PhiUSIIL + Majestic, balanced by host depth)
         run: |
           mkdir -p artifacts
           python ml/train_url_model.py \
+            --name satark-url-host-v4 \
             --phish ml/.datasets/uci/phiusiil_phishing_hosts.txt \
             --benign ml/.datasets/uci/phiusiil_benign_hosts.txt \
-            --per-class 80000 \
-            --out artifacts/url-host-v3-raw.json \
+            --extra-benign ml/.datasets/majestic/majestic_million.csv \
+            --balance-structure \
+            --per-class 120000 \
+            --out artifacts/url-host-v4-raw.json \
             --phish-source "UCI PhiUSIIL ID 967, CC BY 4.0; raw URL reduced locally to hostname; label 0 = phishing" \
             --benign-source "UCI PhiUSIIL ID 967, CC BY 4.0; raw URL reduced locally to hostname; label 1 = legitimate"
       - name: Train SMS candidate from the CC BY 4.0 UCI derivative only
@@ -56,17 +65,17 @@ jobs:
 
           specs = [
               {
-                  "source": "artifacts/url-host-v3-raw.json",
-                  "destination": "artifacts/url-host-v3.json",
-                  "name": "satark-url-host-v3",
+                  "source": "artifacts/url-host-v4-raw.json",
+                  "destination": "artifacts/url-host-v4.json",
+                  "name": "satark-url-host-v4",
                   "min_auc": 0.80,
                   "max_fpr": 0.06,
                   "task": "url-hostname-lexical",
-                  "version": "3.0.0",
+                  "version": "4.0.0",
                   "architecture": "L2 binary logistic regression (20,000 char 3-5-gram + structural host tokens)",
-                  "previous_version": "satark-url-host-v2",
-                  "training_dataset": "UCI PhiUSIIL ID 967 (CC BY 4.0; hostname-only; 80,000 per class; registered-domain-disjoint 80/10/10)",
-                  "limitations": "Scores hostname text only; cannot inspect URL paths, query strings or page content. No popularity-list benchmark is claimed.",
+                  "previous_version": "satark-url-host-v3",
+                  "training_dataset": "UCI PhiUSIIL ID 967 (CC BY 4.0) + Majestic Million (CC BY 3.0); hostname-only; balanced within each host label count; registered-domain-disjoint 80/10/10",
+                  "limitations": "Scores hostname text only; cannot inspect URL paths, query strings or page content. Leans on hyphens now that host depth is balanced.",
               },
               {
                   "source": "artifacts/message-v2-raw.json",
@@ -88,7 +97,7 @@ jobs:
               model["name"] = spec["name"]
               model["training"].pop("candidate_only", None)
               model["training"]["license_policy"] = (
-                  "UCI PhiUSIIL CC BY 4.0 only" if spec["task"].startswith("url-")
+                  "UCI PhiUSIIL CC BY 4.0 + Majestic Million CC BY 3.0" if spec["task"].startswith("url-")
                   else "UCI SMS Spam Collection CC BY 4.0 only"
               )
               if spec["task"] == "short-message-phishing":
@@ -122,7 +131,7 @@ jobs:
       - name: Generate candidate cross-platform parity corpus
         run: |
           mkdir -p ml/candidates
-          cp artifacts/url-host-v3.json ml/models/url-host-v3.json
+          cp artifacts/url-host-v4.json ml/models/url-host-v4.json
           cp artifacts/message-v2.json ml/models/message-v2.json
           python scripts/generate_model_parity_fixture.py
           cp web/tests/fixtures/model-parity.json ml/candidates/model-parity.json
@@ -133,7 +142,7 @@ jobs:
           branch="ml-candidates/${GITHUB_RUN_ID}"
           git switch -c "$branch"
           mkdir -p ml/candidates
-          cp artifacts/url-host-v3.json artifacts/message-v2.json ml/candidates/
+          cp artifacts/url-host-v4.json artifacts/message-v2.json ml/candidates/
           cp artifacts/model-registry-preview.json ml/candidates/
           cp ml/.datasets/uci/provenance.json ml/candidates/uci-provenance.json
           git add ml/candidates web/tests/fixtures/model-parity.json
@@ -144,7 +153,7 @@ jobs:
         with:
           name: satark-licensed-ml-candidates
           path: |
-            artifacts/url-host-v3.json
+            artifacts/url-host-v4.json
             artifacts/message-v2.json
             artifacts/model-registry-preview.json
             ml/.datasets/uci/provenance.json

@@ -113,7 +113,7 @@ def main(argv=None) -> int:
     report = evaluate()
     text = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.write:
-        open(args.write, "w", encoding="utf-8").write(text)
+        open(args.write, "w", encoding="utf-8", newline="\n").write(text)
     print(json.dumps({k: report[k] for k in ("overall", "dev", "holdout", "median_detection_delay_seconds")}, indent=2))
     for row in report["scenarios"]:
         flag = "ok " if set(row["expected"]) == set(row["fired"]) else "DIFF"
