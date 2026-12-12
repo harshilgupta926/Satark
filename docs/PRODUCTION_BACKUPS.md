@@ -13,7 +13,7 @@ AWS_SECRET_ACCESS_KEY=...
 AWS_DEFAULT_REGION=us-east-1
 ```
 
-The S3 evidence store is configured separately with `SATARK_EVIDENCE_BACKEND=s3`, `SATARK_S3_BUCKET`, `SATARK_S3_PREFIX`, and `SATARK_S3_REGION` in the private root `.env`. Use separate optional files: `aws-api.env` (API read/write), `aws-evidence-read.env` (investigation GetObject only), `aws-evidence-write.env` (Wazuh read/write), and `aws-backup.env` (evidence read plus Restic repository access).
+The S3 evidence store is configured separately with `SATARK_EVIDENCE_BACKEND=s3`, `SATARK_S3_BUCKET`, `SATARK_S3_PREFIX`, and `SATARK_S3_REGION` in the private root `.env`. Use separate optional files: `aws-api.env` (API read/write), `aws-evidence-read.env` (investigation GetObject only), `aws-evidence-write.env` (if a separate evidence writer is configured), and `aws-backup.env` (evidence read plus Restic repository access).
 
 Create `secrets/backup/restic-password` with a long, unique Restic repository password and protect it:
 
@@ -26,9 +26,9 @@ sudo chmod 0750 secrets/backup
 sudo chmod 0440 secrets/backup/restic-password
 ```
 
-The backup container runs as UID/GID 10001 and mounts only `secrets/backup`; no API or Wazuh credentials are exposed to it. The directory is group-traversable (0750) and the password file is group-readable (0440), neither world-readable. The API and Wazuh worker mount only `secrets/wazuh` for CA certificates; the backup container mounts only `secrets/backup` and cannot read Wazuh credentials.
+The backup container runs as UID/GID 10001 and mounts only `secrets/backup`; no API or sensor credentials are exposed to it. The directory is group-traversable (0750) and the password file is group-readable (0440), neither world-readable. The backup container mounts only `secrets/backup` and cannot read application or sensor credentials.
 
-The password is not recoverable from the repository. Store a separate copy in an approved password manager or offline recovery vault. Do not commit it.
+The password is not recoverable from the repository. Store a separate copy in an approved password manager or offline recovery vault. Do not commit it. Preserve FIRSTLIGHT_SENSOR_ENCRYPTION_KEY separately in a secret manager; database backups contain encrypted sensor credentials but never the decryption key.
 
 Initialize the remote repository once, after reviewing the exact repository URL and credentials:
 
@@ -55,7 +55,7 @@ Do not restore over the live database or evidence volume. On an isolated recover
 2. Restore the snapshot to a temporary directory: `restic restore <snapshot-id> --target /recovery/restore`.
 3. Run `python scripts/satark_backup.py verify /recovery/restore/backups/satark-....tar.gz`.
 4. Restore into an empty isolated PostgreSQL database and evidence directory using `python scripts/satark_backup.py restore <archive> --database-url <isolated-target-url> --evidence-dir /recovery/evidence --response-ledger /recovery/firstlight-response.sqlite3`.
-5. Start the API on the isolated host with the dedicated migration/admin URL plus independent investigation-worker and Wazuh-ingestion passwords configured. Its startup hardener must transfer the restored tenant-access SECURITY DEFINER function to the NOLOGIN, non-bypass owner, recreate/restrict runtime, investigation-worker and ingestion roles, reapply exact grants and complete migrations before the API starts.
+5. Start the API on the isolated host with the dedicated migration/admin URL plus independent investigation-worker password configured. Its startup hardener must transfer the restored tenant-access SECURITY DEFINER function to the NOLOGIN, non-bypass owner, recreate/restrict runtime, investigation-worker and ingestion roles, reapply exact grants and complete migrations before the API starts.
 6. Wait for `/api/health/storage` to return HTTP 200, then verify evidence hashes, FIRSTLIGHT response ledger integrity, login/MFA recovery and cross-tenant isolation before considering failover. Do not expose the restored application while readiness is failing.
 
 The repository destination, access keys, password vault and recovery host must be independent of the production host. CI's local PostgreSQL round-trip test is not a substitute for a real off-host recovery exercise. The backup service fails closed if Restic is not configured or the remote repository is unavailable.
