@@ -38,7 +38,6 @@ export default function PersistentCasePanel({
   const [caseQuery, setCaseQuery] = useState('');
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [uploadedId, setUploadedId] = useState('');
   const [auditVerification, setAuditVerification] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -381,7 +380,7 @@ export default function PersistentCasePanel({
       if (!evidenceResponse.ok) throw new Error('Saved evidence could not be loaded.');
       const evidencePayload = await evidenceResponse.json() as { evidence?: {id:string;observed_at:string;source_label:string;event_kind:string;summary:string;source_sha256:string;metadata:Record<string,unknown>}[] };
       const rows = evidencePayload.evidence || [];
-      const mapped = rows.map((row, i) => ({
+      const mapped = rows.map(row => ({
         id: typeof row.metadata?.local_evidence_id === 'string' ? row.metadata.local_evidence_id : row.id,
         time: typeof row.metadata?.browser_event_timestamp === "string" ? row.metadata.browser_event_timestamp : row.observed_at, source: row.source_label, kind: row.event_kind, summary: row.summary, details: row.metadata?.source_details && typeof row.metadata.source_details === "object" && !Array.isArray(row.metadata.source_details) ? row.metadata.source_details as Record<string, unknown> : {}, metadata: row.metadata,
         // record_sha256 seals the server-side database envelope, not the browser
@@ -519,7 +518,6 @@ export default function PersistentCasePanel({
       const response = await fetch('/api/evidence', { method:'POST', body:form, cache:'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'Private evidence upload failed.');
-      setUploadedId(result.evidence.id);
       setMessage(localMode.active
         ? 'Original evidence saved in this browser only. SHA-256: ' + result.evidence.source_sha256
         : 'Private file uploaded. Server SHA-256: ' + result.evidence.source_sha256);

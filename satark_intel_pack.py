@@ -14,7 +14,6 @@ in this repository; ``generate_keypair`` writes them only where the publisher ch
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import os

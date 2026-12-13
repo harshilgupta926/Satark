@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const css = readFileSync(new URL('../src/app/satark-redesign.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/app/theme.css', import.meta.url), 'utf8');
 
 test('SATARK uses the pink-purple arcade palette and semantic status colors', () => {
   assert.match(css, /color-scheme:\s*dark/);
@@ -24,5 +24,5 @@ test('browser chrome follows the dark SATARK workspace theme', () => {
   const layout = readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
   assert.match(layout, /themeColor:\s*'#090714'/);
   assert.match(layout, /colorScheme:\s*'dark'/);
-  assert.match(layout, /satark-redesign\.css/);
+  assert.match(layout, /import '\.\/theme\.css'/);
 });

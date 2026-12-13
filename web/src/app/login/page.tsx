@@ -77,10 +77,15 @@ export default function LoginPage() {
           setNotice('Account created. Choose a workspace or create one to continue.');
         } else {
           setNotice('Check your email for the confirmation link, then return here to sign in.');
+          setVerificationPending(true);
           setMode('signin');
         }
       }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Authentication failed.'); }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Authentication failed.';
+      if (/verify your email/i.test(message)) setVerificationPending(true);
+      setError(message);
+    }
     finally { setBusy(false); }
   }
 
