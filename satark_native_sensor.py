@@ -729,7 +729,7 @@ def process_events(previous: dict[str, Any], current: dict[str, Any],
             "pid": item["pid"], "ppid": item["ppid"], "process": item["process_name"],
             "parent": item["parent_name"], "executable": item["executable"], "uid": item["uid"],
             "euid": item.get("euid", item["uid"]), "cmdline": item.get("cmdline", ""),
-            "lineage": item.get("lineage", []),
+            "lineage": item.get("lineage", []), "start_ticks": item.get("start_ticks"),
         }
         executable = item["executable"].lower()
         event["severity"] = "medium" if executable.startswith(("/tmp/", "/var/tmp/", "/dev/shm/")) else "low"
