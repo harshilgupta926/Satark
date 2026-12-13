@@ -250,7 +250,6 @@ class SatarkBackupTests(unittest.TestCase):
 
     def test_s3_evidence_is_exported_and_restored_without_original_bucket(self):
         import hashlib
-        from evidence_store import get_object
 
         tenant = "11111111-1111-4111-8111-111111111111"
         case = "22222222-2222-4222-8222-222222222222"

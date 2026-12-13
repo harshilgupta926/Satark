@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, MultiFernet
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
