@@ -2,20 +2,16 @@ from __future__ import annotations
 
 import os
 import uuid
-import hashlib
-import json
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text, event
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import DBAPIError
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.engine import make_url
 
 from scripts.satark_backup import create_backup, restore_backup, verify_backup

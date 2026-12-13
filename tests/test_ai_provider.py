@@ -2,8 +2,6 @@
 
 import json
 import unittest
-from io import BytesIO
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from ai_provider import (

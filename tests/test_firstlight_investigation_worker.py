@@ -12,7 +12,6 @@ from sqlalchemy.pool import StaticPool
 
 import satark_backend as backend
 from firstlight_investigation_worker import InvestigationJobWorker
-from firstlight_engine import investigate_case
 
 
 @pytest.fixture()

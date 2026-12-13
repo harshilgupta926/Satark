@@ -57,10 +57,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --only-binary=:all: -r requirements.txt
           python -m pip install -r firstlight-api-requirements.txt
-          python -m pip install pytest
+          python -m pip install pytest ruff==0.17.7
 
       - name: Check dependency consistency
         run: python -m pip check
+
+      - name: Lint Python (unused or undefined names, syntax errors)
+        run: python -m ruff check .
 
       - name: Validate release gate references current FIRSTLIGHT CI evidence
         shell: bash
