@@ -1,0 +1,40 @@
+[Unit]
+Description=FIRSTLIGHT endpoint-actions daemon (kill process, quarantine file, stop service)
+After=local-fs.target
+Documentation=https://github.com/kaustubhdua/Satark/blob/main/docs/NATIVE_ENDPOINT_SENSOR.md
+
+[Service]
+Type=simple
+User=root
+Group=satark-sensor
+# Refuses every request until actions are enabled in /etc/satark-firstlight/endpoint-actions.conf.
+ExecStartPre=/usr/bin/python3 /usr/local/libexec/satark-firstlight-actions/daemon.py --check-config
+ExecStart=/usr/bin/python3 /usr/local/libexec/satark-firstlight-actions/daemon.py --serve --socket /run/satark-firstlight-actions/control.sock
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=satark-firstlight-actions
+RuntimeDirectoryMode=0750
+StateDirectory=satark-firstlight-actions
+StateDirectoryMode=0700
+# Signal processes, move files the owner may not share, restore ownership on --restore.
+AmbientCapabilities=CAP_KILL CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_CHOWN
+CapabilityBoundingSet=CAP_KILL CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_CHOWN
+NoNewPrivileges=true
+# /usr, /boot and /etc stay read-only. /tmp and /home must stay the real ones so files
+# under configured quarantine roots can be moved.
+ProtectSystem=full
+ProtectHome=false
+PrivateTmp=false
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX
+ReadOnlyPaths=/etc/satark-firstlight/endpoint-actions.conf
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

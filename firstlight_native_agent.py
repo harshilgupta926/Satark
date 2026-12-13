@@ -25,6 +25,8 @@ import ssl
 from firstlight_native_protocol import MAX_BATCH_EVENTS, MAX_BODY_BYTES, PROTOCOL_VERSION, canonical_json, create_signed_batch, sign_request, verify_request
 from satark_native_sensor import _open_regular_nofollow, compact_journal, load_json, read_journal_state, write_json_atomic
 
+import firstlight_endpoint_policy as endpoint_policy
+
 COMPACT_THRESHOLD_BYTES = 4 * 1024 * 1024  # acknowledged records are dropped once the journal exceeds this
 
 class NoRedirect(HTTPRedirectHandler):
@@ -199,6 +201,8 @@ def _execute_native_command(command: dict, agent_id: str) -> dict:
         return {"status": "failed", "detail": "Command schema is invalid; no action was executed."}
     if command.get("sensor_id") != agent_id or command.get("target") != agent_id:
         return {"status": "failed", "detail": "Command target does not match this enrolled sensor."}
+    if command.get("action") in endpoint_policy.ENDPOINT_ACTIONS:
+        return _execute_endpoint_action(command, agent_id)
     if command.get("action") != "native.block_ip":
         return {"status": "failed", "detail": "Command action is not supported by this native agent."}
     payload = command.get("payload")
@@ -241,6 +245,69 @@ def _execute_native_command(command: dict, agent_id: str) -> dict:
             or result.get("ttl_seconds") != 300):
         return {"status": "unknown", "detail": "Privileged response result did not match the approved target; inspect firewall state."}
     return {"status": "applied", "detail": f"Temporary nftables block independently verified for {address} (300 seconds)."}
+
+
+ENDPOINT_ACTIONS_SOCKET = "/run/satark-firstlight-actions/control.sock"
+
+
+def _command_preamble(command: dict, agent_id: str) -> str | None:
+    """Shared expiry and ID checks; returns a failure detail or None."""
+    try:
+        expiry = __import__("datetime").datetime.fromisoformat(command["expires_at"].replace("Z", "+00:00"))
+        if expiry.tzinfo is None or expiry.timestamp() <= time.time():
+            return "Command expired before execution; no action was executed."
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return "Command expiry is invalid; no action was executed."
+    command_id = command.get("command_id")
+    if not isinstance(command_id, str) or not re.fullmatch(r"[0-9a-f-]{36}", command_id, re.I):
+        return "Command ID is invalid; no action was executed."
+    return None
+
+
+def _execute_endpoint_action(command: dict, agent_id: str, socket_path: str = ENDPOINT_ACTIONS_SOCKET) -> dict:
+    """Send one approved kill/quarantine/stop command to the root endpoint-actions daemon."""
+    action = command["action"]
+    try:
+        payload = endpoint_policy.validate_endpoint_payload(action, command.get("payload"))
+    except endpoint_policy.EndpointPolicyError as exc:
+        return {"status": "failed", "detail": f"Command payload is invalid; no action was executed. {exc}"}
+    if payload["sensor_id"] != agent_id:
+        return {"status": "failed", "detail": "Command payload is bound to a different sensor."}
+    problem = _command_preamble(command, agent_id)
+    if problem:
+        return {"status": "failed", "detail": problem}
+    command_id = command["command_id"]
+    request = canonical_json(endpoint_policy.daemon_request(action, payload, command_id)) + b"\n"
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(120)
+            try:
+                client.connect(socket_path)
+            except (FileNotFoundError, ConnectionRefusedError, PermissionError):
+                return {"status": "failed", "detail": "The endpoint-actions daemon is not running or not reachable on this host; nothing was executed."}
+            client.sendall(request)
+            raw = b""
+            while not raw.endswith(b"\n") and len(raw) <= 16 * 1024:
+                chunk = client.recv(4096)
+                if not chunk:
+                    break
+                raw += chunk
+        if len(raw) > 16 * 1024 or not raw.endswith(b"\n"):
+            raise ValueError("endpoint-actions daemon returned an oversized or incomplete result")
+        result = json.loads(raw[:-1].decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return {"status": "unknown", "detail": f"Endpoint-actions daemon could not be confirmed ({type(exc).__name__}); inspect the host before retrying."}
+    if not isinstance(result, dict) or result.get("status") not in ("applied", "failed", "unknown"):
+        return {"status": "unknown", "detail": "Endpoint-actions daemon returned an unrecognised result; inspect the host."}
+    detail = str(result.get("detail", ""))[:500]
+    if result["status"] != "applied":
+        return {"status": result["status"], "detail": detail or "The endpoint refused the action."}
+    checked = {endpoint_policy.KILL_PROCESS: ("pid", "start_ticks"), endpoint_policy.QUARANTINE_FILE: ("path", "sha256"),
+               endpoint_policy.STOP_SERVICE: ("unit",)}[action]
+    if (result.get("command_id") != command_id or result.get("action") != action
+            or any(result.get(key) != payload[key] for key in checked)):
+        return {"status": "unknown", "detail": "Endpoint result did not match the approved target; inspect the host."}
+    return {"status": "applied", "detail": detail}
 
 
 def respond_once(url: str, agent_id: str, key: bytes, receipt_file: Path) -> dict:
