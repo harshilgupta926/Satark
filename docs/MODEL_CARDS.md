@@ -53,6 +53,22 @@ training is separate from production inference; no workflow promotes a candidate
 - **Split:** five-fold stratified group evaluation with disjoint sender-domain/source groups.
 - **Test metrics:** 1,256 held-out records; ROC-AUC 0.9715; high-threshold recall 0.8275; high-threshold FPR 0.0206.
 - **Thresholds:** elevated -0.136931; high 2.611675.
+- **External test (mail it never trained on):** "Phishing Email Curated Datasets" (Champa, Rabbi & Zibran; Zenodo
+  10.5281/zenodo.8339691, CC BY 4.0). The SpamAssassin part is left out because v2 trained on it. Results come from
+  `python ml/evaluate_email_external.py` and are in `evaluation/email-external-zenodo.json`:
+
+  | Source | Emails | Elevated or high | High |
+  |---|---|---|---|
+  | Nazario phishing | 1,359 | 69.8% | 30.4% |
+  | Nigerian advance-fee fraud | 3,278 | 85.7% | 54.1% |
+  | Enron legitimate (false alarms) | 12,048 | 10.7% | 1.6% |
+  | CEAS 2008 legitimate (false alarms) | 16,655 | 8.4% | 2.2% |
+
+  ROC-AUC, phishing against legitimate mail: 0.938. False alarms match the internal test, but recall on unseen
+  phishing is far below the internal 0.83. Treat a low email score as no signal, not as safe.
+- **Retraining attempt (not promoted):** two candidates added CEAS 2008 and Nigerian fraud mail and were compared
+  with v2 on Nazario and Enron, which none of them trained on (`evaluation/email-candidates-zenodo.json`). Both did
+  worse: ROC-AUC 0.809 and 0.793 against v2's 0.884, with lower phishing recall at the high band. v2 stays live.
 - **Limitations:** English wording signal only; does not validate sender identity, MIME structure, SPF, DKIM or DMARC.
   It is not a probability or verdict. Pair it with header and URL inspection.
 
@@ -68,6 +84,10 @@ training is separate from production inference; no workflow promotes a candidate
 - **Test metrics:** ROC-AUC 0.9965; PR-AUC 0.9960; Brier 0.0222; high-threshold recall 0.8874; high-threshold FPR
   0.0033.
 - **Thresholds:** elevated -0.009901; high 2.025290.
+- **Second dataset:** not yet tested on independently collected PDFs. EMBER2024's PDF split (Apache-2.0) was
+  checked and cannot be used: its records hold byte histograms and generic string counts, not the object and action
+  markers (`/JS`, `/OpenAction`, `/AA`, `/Launch`, `/ObjStm`, `/AcroForm`, `/XFA`, page and xref structure) this
+  model reads. Fetching live malicious PDFs to extract features is out of scope for this repository.
 - **Limitations:** static structural cues only; does not detonate files, execute JavaScript or inspect embedded payloads.
   It does not replace sandboxed analysis.
 
@@ -111,3 +131,18 @@ model-card approval and browser/Python parity.
 
 - `satark-message-v2` flagged every synthetic parcel-fee, KYC and prize scam text at the elevated band or above (high band for 30%-100% of the categories) and flagged none of the ordinary chat texts.
 - `satark-url-host-v4` flags all synthetic typosquat and hyphen-stuffing hosts and 75% of subdomain-chain hosts at the high band. On benign-style hosts it flags 27.5% of `docs.<word>.<tld>` (v3: 52.5%), 47.5% of `shop.<word>-<word>.<tld>` (v3: 20%) and 2.5% of `www.<word>.<tld>` (v3: 0%) at the high band. Balancing host depth removed the subdomain shortcut but shifted weight onto hyphens. On real popular domains held out of training, false alarms fell in every rank band (see the v4 card). Treat a URL-model flag as weak evidence and rely on the other URL checks as well.
+
+### Indian scam SMS (synthetic, audited)
+
+`Ridham115/indian-scam-sms-synthetic-audited` (Hugging Face, revision 45e92c38, CC BY 4.0) has 1,580 short messages: 797 scams and 783 genuine look-alike bank, courier, bill and job messages, in Indian English, Hindi, Hinglish and Bengali/Marathi/Tamil/Telugu-English mixes. A language model wrote every message; the authors then audited the labels. No real licensed Indian SMS dataset was found, so this set is used only to measure the full in-browser analysis (rules plus models). It never trains or tunes anything. Reproduce with `node web/scripts/evaluate-indian-sms-stress.mjs <csv>`; results are in `evaluation/indian-sms-synthetic-stress.json`.
+
+| | Scams with any warning | Scams scoring 40+ | Genuine with any warning | Genuine scoring 40+ |
+|---|---|---|---|---|
+| Before | 97.2% | 11.9% | 90.2% | 0.9% |
+| After | 88.0% | 18.2% | 50.2% | 0.5% |
+
+Two changes made the difference, and neither was fitted to this set:
+- **Weaker wording model on its own:** the SMS and email wording models were trained on non-Indian messages, so alone they now count as a low sign, and their partial band shows only when a rule also fired.
+- **New rules from public Indian advisories (CERT-In, RBI, cybercrime.gov.in):** task and job scams, electricity disconnection, parcel holds, Hinglish and Hindi account threats, prize wording, and requests for an OTP. Genuine "never share your OTP" advice is excluded.
+
+Scams scoring 40+ remain low (18%), so a missing warning on an Indian SMS is not reassurance.

@@ -73,3 +73,11 @@ PDF OCR uses Tesseract.js and its WebAssembly core (Apache-2.0) with English tra
 `tesseract-ocr/tessdata_fast` (Apache-2.0). OCR is an optional, browser-local aid; the recognition can be wrong and
 must be checked against the source PDF. The pinned runtime and model assets are copied from package dependencies to
 same-origin static paths at build time; neither the source PDF nor page images are sent to an OCR provider.
+
+## Phishing Email Curated Datasets (evaluation only)
+
+The email model's external evaluation uses parts of "Phishing Email Curated Datasets" by Arifa Islam Champa, Md Fazle Rabbi and Minhaz F. Zibran (Zenodo, doi:10.5281/zenodo.8339691), licensed under CC BY 4.0. The data is downloaded at evaluation time and is not redistributed in this repository.
+
+## Indian Scam SMS (synthetic, audited) (evaluation only)
+
+The stress test of Indian-language scam messages uses "Indian Scam SMS (synthetic, audited)" (Hugging Face Ridham115/indian-scam-sms-synthetic-audited, revision 45e92c38), licensed under CC BY 4.0. It is downloaded at evaluation time and is not redistributed here.
