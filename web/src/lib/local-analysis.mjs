@@ -14,6 +14,16 @@ const ACCOUNT_THREAT = /\b(?:kyc|pan card|aadhaa?r)\b[^.!?\n]{0,60}\b(?:update|e
 // Police, court and agency threats, including "digital arrest" scams.
 const LEGAL_THREAT = /\b(legal action|arrest warrant|digital arrest|will be arrested|under arrest|fir (?:has been |is )?(?:registered|filed|lodged)|court notice|cyber ?crime (?:cell|department|police)|money laundering|narcotics bureau|enforcement directorate)\b/ig;
 const REMOTE_ACCESS = /\b(anydesk|teamviewer|quick ?support|rustdesk|airdroid|screen ?sharing app|remote access app)\b/ig;
+// Scripts from public Indian advisories (CERT-In, RBI, cybercrime.gov.in), in English, Hinglish and Hindi.
+const ACCOUNT_THREAT_HI = /\b(?:account|khata|kyc|sim|card|upi)\b[^.!?\n]{0,40}\b(?:block|band|bandh|suspend|deactivate)\s*(?:ho\s*(?:jayega|jaega|jayegi|jaayega)|kar\s*diya\s*jayega|hoga)|\b(?:account|sim|card|connection)\b[^.!?\n]{0,25}\bblock(?:ed)?\s+(?:today|tonight|within)\b|(?:खाता|खाते|अकाउंट|केवाईसी|सिम|कार्ड)[^।!?\n]{0,40}(?:बंद|ब्लॉक)/ig;
+const JOB_TASK = /\b(?:work from home|part[- ]?time (?:job|work|income)|earn (?:₹|rs\.?|inr)?\s?\d[\d,]*\s*(?:\+\s*)?(?:daily|per day|a day|\/day|per task|weekly)|daily (?:income|earning|payout)|like (?:youtube )?videos? (?:and|&) earn|rate (?:hotels|products|restaurants) (?:and|&) earn|prepaid tasks?|telegram (?:task|group|job)|ghar baithe|kamaye|kamao|kamaiye)\b|(?:घर बैठे|रोज़? ?\S{0,6} ?कमा|पार्ट ?टाइम)/ig;
+const UTILITY_CUTOFF = /\b(?:electricity|bijli|power|light|gas) (?:connection|supply|bill)\b[^.!?\n]{0,60}\b(?:disconnect\w*|cut|kat(?:\s?ja(?:ye|e)?ga)?|band (?:ho|kar)\w*)\b|\b(?:electricity|bijli) (?:officer|department) (?:se )?(?:contact|call|sampark)|बिजली[^।!?\n]{0,40}(?:कट|काट|बंद)/ig;
+const PARCEL_HOLD = /\b(?:parcel|package|courier|shipment|consignment)\b[^.!?\n]{0,60}\b(?:held|on hold|customs|undelivered|address (?:is )?(?:incomplete|incorrect|invalid)|clearance|redeliver\w*|re-?schedule)\b|(?:पार्सल|कूरियर)[^।!?\n]{0,40}(?:रोका|कस्टम|शुल्क|अधूरा)/ig;
+const PRIZE_HI = /\b(?:jeet(?:a|e|i)|jeeta hai|inaam|lucky draw|lucky winner|you have won|aapne jeet\w*)\b|(?:लॉटरी|इनाम|जीता|जीते|लकी ड्रा)/ig;
+const OTP_REQUEST = /\b(?:share|send|tell|forward|bata(?:o|iye|ein|yein|en|de)?|bhej(?:o|iye|ein|en|de)?)\b[^.!?\n]{0,20}\b(?:otp|code|pin)\b|\b(?:otp|code|pin)\b[^.!?\n]{0,25}\b(?:share kar\w*|bata\w*|bhej\w*|send (?:it|me|us))\b|(?:ओटीपी|OTP)[^।!?\n]{0,25}(?:बताएं|बताइए|बताओ|भेजें|भेजो|शेयर कर)/ig;
+// Genuine bank alerts say "never share your OTP"; a sentence with a negation is advice, not a request.
+const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
+const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
 
 function excerpt(value, max = 220) {
@@ -145,13 +155,6 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   }
 
   const learnedMessage = includeLearnedModels ? scoreMessage(input.replace(URL_PATTERN, ' ')) : null;
-  if (learnedMessage && learnedMessage.band !== 'low') signals.push({
-    category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),
-    severity: learnedMessage.band === 'high' ? 'medium' : 'low', evidence: excerpt(input, 120),
-    explanation: learnedMessage.model === 'email'
-      ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
-      : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
-  });
 
   // Parse MIME evidence locally when the input is an .eml message. Only bounded
   // header metadata and attachment names are emitted; message bodies and attachment
@@ -190,7 +193,13 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   }
 
   addMatches(input, URGENCY, 'language', 'Urgency or pressure language', 'low', signals);
-  addMatches(input, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
+  // Genuine OTP and bank alerts carry advice such as "never share your OTP"; that is not a request for it.
+  // The stricter OTP_REQUEST rule below still checks every sentence of such a message.
+  if (!SHARING_ADVICE.test(input)) {
+    for (const sentence of input.split(/[.!?।\n]+/)) {
+      if (!NEGATION.test(sentence)) addMatches(sentence, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
+    }
+  }
   addMatches(input, PAYMENT, 'language', 'Payment, prize, or transfer language', 'low', signals);
   addMatches(input, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
     'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
@@ -198,6 +207,31 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
     'Police and courts do not demand payment or arrest anyone over a call or message. A “digital arrest” is always a scam.');
   addMatches(input, REMOTE_ACCESS, 'language', 'Asks you to install a remote-access app', 'high', signals,
     'Remote-access apps let a stranger control your phone or computer, banking apps included. Never install one because someone asked you to.');
+  addMatches(input, ACCOUNT_THREAT_HI, 'language', 'Threat to block an account, card or service', 'medium', signals,
+    'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
+  addMatches(input, JOB_TASK, 'language', 'Easy-money job or task offer', 'medium', signals,
+    'Paid "tasks" such as liking videos or rating hotels are a common scam: small early payouts are followed by demands to deposit money.');
+  addMatches(input, UTILITY_CUTOFF, 'language', 'Threat to cut electricity or gas', 'medium', signals,
+    'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
+  addMatches(input, PARCEL_HOLD, 'language', 'Parcel held or address problem', 'low', signals,
+    'Fake delivery messages ask for a small fee or your details. Track parcels only in the courier\'s official app or site.');
+  addMatches(input, PRIZE_HI, 'language', 'Payment, prize, or transfer language', 'low', signals);
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!NEGATION.test(sentence)) addMatches(sentence, OTP_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
+      'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');
+  }
+
+  // The wording models were trained on non-Indian messages and also score many genuine bank and
+  // delivery alerts. Alone they are weak evidence: shown as a low sign, and the partial band only
+  // alongside another warning sign.
+  const ruleFired = signals.some(item => item.category !== 'learned-model');
+  if (learnedMessage && (learnedMessage.band === 'high' || (learnedMessage.band === 'elevated' && ruleFired))) signals.push({
+    category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),
+    severity: learnedMessage.band === 'high' && ruleFired ? 'medium' : 'low', evidence: excerpt(input, 120),
+    explanation: learnedMessage.model === 'email'
+      ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
+      : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
+  });
 
   const ipCandidates = input.match(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}/g) || [];
   for (const candidate of ipCandidates) {

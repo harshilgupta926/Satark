@@ -1,0 +1,38 @@
+{
+  "model": "satark-email-v2",
+  "data": "Phishing Email Curated Datasets, Zenodo 10.5281/zenodo.8339691 (CC BY 4.0); SpamAssassin excluded",
+  "skipped_shorter_than_email_threshold": 17260,
+  "roc_auc_phishing_vs_legitimate": 0.9383,
+  "by_source": {
+    "legitimate:CEAS_08": {
+      "count": 16655,
+      "elevated_or_high": 0.0844,
+      "high": 0.0221
+    },
+    "legitimate:Enron": {
+      "count": 12048,
+      "elevated_or_high": 0.1068,
+      "high": 0.0163
+    },
+    "phishing:Nazario": {
+      "count": 1359,
+      "elevated_or_high": 0.6983,
+      "high": 0.3039
+    },
+    "phishing:Nigerian_Fraud": {
+      "count": 3278,
+      "elevated_or_high": 0.8569,
+      "high": 0.5409
+    },
+    "spam:CEAS_08": {
+      "count": 11167,
+      "elevated_or_high": 0.569,
+      "high": 0.2058
+    },
+    "spam:Enron": {
+      "count": 11462,
+      "elevated_or_high": 0.6602,
+      "high": 0.2938
+    }
+  }
+}
