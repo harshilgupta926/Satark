@@ -1,0 +1,33 @@
+{
+    "test":  "Nazario phishing vs Enron mail (Zenodo 10.5281/zenodo.8339691, CC BY 4.0); no model trained on either",
+    "decision":  "v2 stays live: both candidates rank and recall worse on unseen sources",
+    "results":  [
+                    {
+                        "model":  "satark-email-v2 (live)",
+                        "training":  "SpamAssassin, darkknight25, LLMGen",
+                        "roc_auc":  0.8841,
+                        "nazario_elevated":  0.6983,
+                        "nazario_high":  0.3039,
+                        "enron_legit_false_alarm_elevated":  0.1068,
+                        "enron_legit_false_alarm_high":  0.0163
+                    },
+                    {
+                        "model":  "email-v3 candidate",
+                        "training":  "v2 sources + CEAS_08 legitimate and spam (8,000 each) + Nigerian_Fraud",
+                        "roc_auc":  0.8085,
+                        "nazario_elevated":  0.376,
+                        "nazario_high":  0.2465,
+                        "enron_legit_false_alarm_elevated":  0.0474,
+                        "enron_legit_false_alarm_high":  0.0204
+                    },
+                    {
+                        "model":  "email-v3b candidate",
+                        "training":  "v2 sources + CEAS_08 legitimate (8,000) + Nigerian_Fraud",
+                        "roc_auc":  0.7933,
+                        "nazario_elevated":  0.4069,
+                        "nazario_high":  0.2767,
+                        "enron_legit_false_alarm_elevated":  0.0628,
+                        "enron_legit_false_alarm_high":  0.0255
+                    }
+                ]
+}
