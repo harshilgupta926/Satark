@@ -201,7 +201,6 @@ def test_invalid_backend_name_is_rejected(monkeypatch):
 
 class DatabaseUrlNormalisationTests(unittest.TestCase):
     def _url(self, value):
-        import importlib
         import satark_backend
         old = os.environ.get("SATARK_DATABASE_URL")
         os.environ["SATARK_DATABASE_URL"] = value

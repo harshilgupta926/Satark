@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const css = fs.readFileSync(new URL('../src/app/satark-redesign.css', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../src/app/theme.css', import.meta.url), 'utf8');
 const layout = fs.readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
 const navigation = fs.readFileSync(new URL('../src/app/site-header.tsx', import.meta.url), 'utf8');
-const theme = fs.readFileSync(new URL('../src/app/satark-arcade-reboot.css', import.meta.url), 'utf8');
+// The product layer is the last section of theme.css; earlier sections hold the arcade background.
+const fullTheme = fs.readFileSync(new URL('../src/app/theme.css', import.meta.url), 'utf8');
+const theme = fullTheme.slice(fullTheme.indexOf('/* ---- satark-arcade-reboot ---- */'));
 
 test('SATARK uses the pink-purple synthwave palette and local arcade typography', () => {
   assert.match(css, /--bg:\s*#090714/);

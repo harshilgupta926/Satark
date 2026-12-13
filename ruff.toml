@@ -1,0 +1,10 @@
+# Lint gate for the Python services, ML tooling and tests (run: ruff check .).
+# Syntax errors and pyflakes only: unused or undefined names, redefinitions, unused variables.
+extend-exclude = ["web", "android", "ml/.datasets", ".claude"]
+
+[lint]
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+# pytest fixtures are imported by name and then requested as parameters.
+"tests/*" = ["F811"]

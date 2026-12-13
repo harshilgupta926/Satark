@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import ipaddress
 import os
-import re
 from typing import Any
 
 from cryptography.fernet import Fernet

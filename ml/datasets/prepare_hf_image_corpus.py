@@ -72,8 +72,6 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20261206)
     args = ap.parse_args()
 
-    # Probe total row count
-    splits = fetch_json(f"https://datasets-server.huggingface.co/splits?dataset={DATASET_ID}")
     # Sample spread offsets across the full 12.3M corpus to capture diverse source_datasets
     rng = random.Random(args.seed)
     offsets = sorted(rng.sample(range(0, 12_000_000, 10_000), 40))
