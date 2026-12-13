@@ -21,11 +21,13 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 
+import firstlight_endpoint_policy as endpoint_policy
+
 class ResponseExecutionError(RuntimeError):
     """Safe error for a rejected or unsafe response operation."""
 
 
-_ALLOWED_ACTIONS = {"native.block_ip"}
+_ALLOWED_ACTIONS = {"native.block_ip", *endpoint_policy.ENDPOINT_ACTIONS}
 # Blast-radius limits: a mistaken or abused approval flow can block at most this many addresses.
 MAX_BLOCK_REQUESTS_PER_HOUR = 30
 MAX_OPEN_BLOCKS_PER_SENSOR = 20
@@ -277,6 +279,11 @@ class ResponseLedger:
             if not address.is_global:
                 raise ResponseExecutionError("Native IP block only supports globally routable addresses.")
             value["ip_address"] = str(address)
+        elif action in endpoint_policy.ENDPOINT_ACTIONS:
+            try:
+                value = endpoint_policy.validate_endpoint_payload(action, value)
+            except endpoint_policy.EndpointPolicyError as exc:
+                raise ResponseExecutionError(str(exc)) from None
         else:
             raise ResponseExecutionError("Action is not allowlisted for live execution.")
         try:
@@ -311,7 +318,7 @@ class ResponseLedger:
         with self._lock:
             try:
                 self._db.execute("BEGIN IMMEDIATE")
-                self._enforce_block_limits(tenant_id, target, normalized_payload, now, idempotency_key)
+                self._enforce_block_limits(tenant_id, target, action, normalized_payload, now, idempotency_key)
                 self._db.execute(
                     "INSERT INTO response_approvals(approval_id,tenant_id,case_id,action,target,reason,payload_json,requested_by,status,created_at,expires_at,idempotency_key,updated_at) VALUES(?,?,?,?,?,?,?,?,'pending',?,?,?,?)",
                     (approval_id, tenant_id, case_id, action, target, reason, _canonical(normalized_payload), requested_by,
@@ -329,30 +336,38 @@ class ResponseLedger:
                 raise
         return self.get_approval(approval_id, tenant_id=tenant_id, case_id=case_id)
 
-    def _enforce_block_limits(self, tenant_id: str, sensor_id: str, payload: Mapping[str, Any], now: datetime,
-                              idempotency_key: str) -> None:
-        """Refuse request floods, duplicate in-flight blocks and unbounded open blocks (caller holds the lock)."""
+    def _enforce_block_limits(self, tenant_id: str, sensor_id: str, action: str, payload: Mapping[str, Any],
+                              now: datetime, idempotency_key: str) -> None:
+        """Refuse request floods, duplicate in-flight actions and unbounded open actions (caller holds the lock).
+
+        Limits are counted across every native action, so switching action types cannot be
+        used to get around them. A duplicate is the same action on the same target: one IP,
+        one PID with its start time, one file path or one service unit."""
         if self._db.execute("SELECT 1 FROM response_approvals WHERE idempotency_key=?", (idempotency_key,)).fetchone():
             return  # the insert reports the idempotency collision; a replay is not a new request
         recent = self._db.execute(
-            "SELECT COUNT(*) n FROM response_approvals WHERE tenant_id=? AND action='native.block_ip' AND created_at>=?",
+            "SELECT COUNT(*) n FROM response_approvals WHERE tenant_id=? AND action LIKE 'native.%' AND created_at>=?",
             (tenant_id, (now - timedelta(hours=1)).isoformat()),
         ).fetchone()["n"]
         if recent >= MAX_BLOCK_REQUESTS_PER_HOUR:
             self._db.rollback()
-            raise ResponseExecutionError("Too many IP block requests in the last hour; wait or review recent approvals.")
+            raise ResponseExecutionError("Too many response requests in the last hour; wait or review recent approvals.")
         placeholders = ",".join("?" for _ in _OPEN_STATUSES)
         open_rows = self._db.execute(
-            f"SELECT payload_json, expires_at FROM response_approvals WHERE tenant_id=? AND target=? AND action='native.block_ip' AND status IN ({placeholders})",
+            f"SELECT action, payload_json, expires_at FROM response_approvals WHERE tenant_id=? AND target=? AND action LIKE 'native.%' AND status IN ({placeholders})",
             (tenant_id, sensor_id, *_OPEN_STATUSES),
         ).fetchall()
         live = [row for row in open_rows if row["expires_at"] > now.isoformat()]
-        if any(json.loads(row["payload_json"]).get("ip_address") == payload.get("ip_address") for row in live):
+        wanted = endpoint_policy.identity_key(action, dict(payload))
+        if any(row["action"] == action and endpoint_policy.identity_key(action, json.loads(row["payload_json"])) == wanted
+               for row in live):
             self._db.rollback()
-            raise ResponseExecutionError("An unfinished block for this address already exists on this sensor.")
+            if action == "native.block_ip":
+                raise ResponseExecutionError("An unfinished block for this address already exists on this sensor.")
+            raise ResponseExecutionError("An unfinished request for this same action and target already exists on this sensor.")
         if len(live) >= MAX_OPEN_BLOCKS_PER_SENSOR:
             self._db.rollback()
-            raise ResponseExecutionError("This sensor already has the maximum number of unfinished block requests.")
+            raise ResponseExecutionError("This sensor already has the maximum number of unfinished response requests.")
 
     def get_approval(self, approval_id: str, *, tenant_id: str, case_id: str) -> ResponseApproval:
         with self._lock:
@@ -513,7 +528,7 @@ class ResponseLedger:
         """Queue one already-approved command for one enrolled native sensor."""
         sensor_id = _text(sensor_id, "sensor_id", 36)
         executor_id = _text(executor_id, "executor_id", 128)
-        if approval.action != "native.block_ip" or approval.payload.get("sensor_id") != sensor_id:
+        if approval.action not in _ALLOWED_ACTIONS or approval.payload.get("sensor_id") != sensor_id:
             raise ResponseExecutionError("Native command is not bound to the approved sensor and action.")
         command_id = str(uuid.uuid4())
         now = self._now()

@@ -1,8 +1,10 @@
 """First-party guarded response policy for enrolled Linux FIRSTLIGHT sensors.
 
-Only a narrowly scoped, temporary public-IP block is currently supported.
-Commands are queued for a specific enrolled sensor; this module never executes
-shell commands on the server and does not infer targets from detections.
+Supported actions: a temporary public-IP block, and (each only when listed in
+SATARK_LIVE_RESPONSE_ACTIONS) killing one process, quarantining one file and stopping
+one service. Commands are queued for a specific enrolled sensor; this module never
+executes anything on the server and never infers targets from detections. The
+endpoint must also enable each action in its own root-owned config.
 """
 from __future__ import annotations
 
@@ -13,6 +15,11 @@ from typing import Any
 
 from cryptography.fernet import Fernet
 from satark_backend import NativeSensor
+
+import firstlight_endpoint_policy as endpoint_policy
+
+BLOCK_IP = "native.block_ip"
+SUPPORTED_ACTIONS = (BLOCK_IP, *endpoint_policy.ENDPOINT_ACTIONS)
 
 
 class NativeResponseError(RuntimeError):
@@ -60,19 +67,38 @@ def available_response_actions() -> list[str]:
         Fernet(active_key.encode("ascii"))
     except (NativeResponseError, ValueError, UnicodeEncodeError):
         return []
-    return ["native.block_ip"]
+    return configured_actions()
+
+
+def configured_actions() -> list[str]:
+    """Actions the operator listed in SATARK_LIVE_RESPONSE_ACTIONS (default: the IP block only)."""
+    raw = os.getenv("SATARK_LIVE_RESPONSE_ACTIONS", BLOCK_IP)
+    wanted = {item.strip() for item in raw.split(",") if item.strip()}
+    return [action for action in SUPPORTED_ACTIONS if action in wanted]
 
 
 def preflight_live_response(action: str, sensor: NativeSensor, payload: dict[str, Any],
                             confirmation: str) -> str:
     if not live_response_enabled():
         raise NativeResponseError("Native live response is disabled. Enable it only after endpoint acceptance.")
-    if action != "native.block_ip" or sensor.status != "active" or sensor.revoked_at is not None:
-        raise NativeResponseError("Only active enrolled sensors and the native IP block action are supported.")
-    if payload.get("sensor_id") != sensor.id or set(payload) != {"sensor_id", "ip_address"}:
+    if action not in configured_actions():
+        raise NativeResponseError("This response action is not enabled on this server.")
+    if sensor.status != "active" or sensor.revoked_at is not None:
+        raise NativeResponseError("Only active enrolled sensors can receive response commands.")
+    if not isinstance(payload, dict) or payload.get("sensor_id") != sensor.id:
         raise NativeResponseError("Response payload must be bound to the exact enrolled sensor.")
-    address = validate_block_target(payload.get("ip_address"))
-    expected = f"CONFIRM BLOCK_IP {sensor.id} {address}"
+    if action == BLOCK_IP:
+        if set(payload) != {"sensor_id", "ip_address"}:
+            raise NativeResponseError("Response payload must be bound to the exact enrolled sensor.")
+        target = validate_block_target(payload.get("ip_address"))
+        expected = f"CONFIRM BLOCK_IP {sensor.id} {target}"
+    else:
+        try:
+            normalized = endpoint_policy.validate_endpoint_payload(action, payload)
+        except endpoint_policy.EndpointPolicyError as exc:
+            raise NativeResponseError(str(exc)) from None
+        target = endpoint_policy.identity_key(action, normalized)
+        expected = endpoint_policy.confirmation_phrase(action, sensor.id, normalized)
     if confirmation != expected:
         raise NativeResponseError(f"Explicit confirmation required: {expected}")
-    return address
+    return target

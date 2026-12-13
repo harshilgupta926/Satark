@@ -13,6 +13,7 @@ COPY firstlight_rules.py ./firstlight_rules.py
 COPY firstlight_attack_catalog.py ./firstlight_attack_catalog.py
 COPY data/firstlight/attack-techniques.json ./data/firstlight/attack-techniques.json
 COPY firstlight_agents.py ./firstlight_agents.py
+COPY firstlight_endpoint_policy.py ./firstlight_endpoint_policy.py
 COPY firstlight_response_executor.py ./firstlight_response_executor.py
 COPY firstlight_response_api.py ./firstlight_response_api.py
 COPY integrations ./integrations
