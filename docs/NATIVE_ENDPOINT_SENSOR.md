@@ -94,7 +94,41 @@ Findings cite the supporting event IDs and carry severity, confidence, rule vers
 
 ## Response scope and safety
 
-The only supported native response action is a five-minute nftables block for a globally routable IPv4/IPv6 address. Account disabling, process termination, host isolation and arbitrary command execution are not supported. After the agent reports an applied result, a separate operator must run `sudo bash scripts/verify_native_response_host.sh <public-ip>` from an independent shell and preserve the output as acceptance evidence. The helper's own verification and an agent acknowledgement do not replace this separate operator check.
+Four native response actions exist. Each is off by default and must be enabled on both the server and the endpoint.
+
+| Action | What it does | Target identified by | Undo |
+|---|---|---|---|
+| `native.block_ip` | Five-minute nftables block of one globally routable IPv4/IPv6 address | IP address | Expires by itself |
+| `native.kill_process` | `SIGTERM`, then `SIGKILL` after 5 seconds, for one process | PID **and** kernel start time, so a reused PID is never hit | Not reversible; restart the program |
+| `native.quarantine_file` | Moves one regular file into `/var/lib/satark-firstlight-actions/quarantine/<command-id>/` (root only, mode 0400) with a manifest | Path **and** SHA-256; nothing moves if the hash differs | `daemon.py --restore <command-id>` restores path, mode, owner and timestamps |
+| `native.stop_service` | `systemctl stop` for one `.service` unit; it is not disabled or masked | Unit name | `systemctl start <unit>` |
+
+Account disabling, host isolation and arbitrary command execution are not supported.
+
+Process kill, quarantine and service stop run in a separate root daemon (`satark-firstlight-actions.service`) with only `CAP_KILL`, `CAP_DAC_OVERRIDE`, `CAP_DAC_READ_SEARCH`, `CAP_FOWNER` and `CAP_CHOWN`. The firewall daemon keeps only `CAP_NET_ADMIN`. The actions daemon accepts connections only from the `satark-sensor` account, accepts only fixed-schema JSON, runs each command at most once and checks the result on the host before reporting it as applied:
+
+- **Kill:** the process is pinned with a pidfd after its name and start time are checked, and it is reported applied only once it is gone.
+- **Quarantine:** the stored copy is re-hashed, and the original path is confirmed gone.
+- **Stop:** `systemctl is-active` must report `inactive` or `failed`.
+
+A refusal before anything changed is reported as `failed`. If the host may have changed but the result could not be confirmed, the result is `unknown` and the command is never retried automatically.
+
+Targets that are always refused:
+
+- PIDs 1 and 2, kernel threads, the daemon itself, and core processes such as `systemd`, `sshd`, `dbus`, `journald`, `NetworkManager`, `auditd`, `dockerd` and `kubelet`.
+- Any executable under `/opt/satark-firstlight/` or `/usr/local/libexec/satark-firstlight*`.
+- Services such as `ssh`, `sshd`, `dbus`, `systemd-*`, `satark-*`, `getty@*`, `user@*`, networking, `cron` and `rsyslog`.
+- Files under `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run` or FIRSTLIGHT's own directories, symbolic links, non-regular files, files over 512 MiB, and anything outside the host's configured `quarantine_root` directories.
+
+To enable them:
+
+1. **Server:** set `SATARK_LIVE_RESPONSE_ACTIONS=native.block_ip,native.kill_process,native.quarantine_file,native.stop_service`. List only the actions you want; the default is `native.block_ip`.
+2. **Endpoint:** edit `/etc/satark-firstlight/endpoint-actions.conf` (root:root, mode 0600). Add `enable kill_process`, `enable quarantine_file` and/or `enable stop_service`; at least one `quarantine_root` directory for quarantine; and optional `protect_process` and `protect_service` lines for anything else that must never be touched.
+3. **Endpoint:** run `python3 /usr/local/libexec/satark-firstlight-actions/daemon.py --check-config`, then `systemctl enable --now satark-firstlight-actions.service`.
+
+The PID and start time for a kill come from the sensor's `process_start` events (`details.pid` and `details.start_ticks`). The SHA-256 for a quarantine comes from file-integrity events or an independent hash.
+
+For every action, after the agent reports an applied result, a separate operator must confirm the endpoint state from an independent shell (for the IP block, `sudo bash scripts/verify_native_response_host.sh <public-ip>`) and preserve the output as acceptance evidence. The helper's own verification and an agent acknowledgement do not replace this separate operator check.
 
 Response is disabled by default at two independent boundaries. To make the action available, an administrator must explicitly set `SATARK_ENABLE_LIVE_RESPONSE=true`, configure `FIRSTLIGHT_NATIVE_PROTECTED_NETWORKS` on the API, provision the root-owned endpoint exclusions file, and change the local `/etc/satark-firstlight/response-enabled` switch from `disabled` to `enabled` only after endpoint acceptance. The API and privileged endpoint helper independently reject protected or non-global targets. The action also requires a different requester, approver and executor, exact confirmation, signed delivery and a separate human verifier.
 
@@ -113,6 +147,7 @@ Before a production trial, use a disposable Linux endpoint and non-production te
 3. Signed upload, duplicate delivery, nonce replay rejection, interrupted uploads and checkpoint recovery.
 4. Cross-tenant rejection and case membership changes.
 5. Endpoint-side protected-network file ownership/mode checks, protected IPv4/IPv6 rejection, nftables rule installation, automatic five-minute expiry and manual recovery.
-6. Lost-command-acknowledgement behavior, at-most-once execution and independent endpoint verification.
+6. With the actions daemon enabled on a disposable host: a kill of a test process (and refusal after the PID is reused), quarantine and `--restore` of a test file, a hash-mismatch refusal, a stop of a test service, and refusal of protected processes, services and paths.
+7. Lost-command-acknowledgement behavior, at-most-once execution and independent endpoint verification.
 
 Record the exact commit SHA, OS/kernel, sensor ID (never the key), timestamps, event/evidence IDs, command receipt and reviewer sign-off. Keep File Guard acceptance separate: FIRSTLIGHT tests do not certify Android scanning, and Android tests do not certify FIRSTLIGHT.

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { authenticatedFetch } from '../../lib/satark-auth';
 import { useLocalMode } from '../local-workspace-panel';
+import { RESPONSE_ACTIONS, actionLabel, buildPayload, confirmationFor, describeTarget } from '../../lib/response-actions.mjs';
 
 type LiveApproval = {
   approval_id: string;
@@ -41,7 +42,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
   const [action, setAction] = useState('native.block_ip');
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
-  const [responseValue, setResponseValue] = useState('');
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [confirmation, setConfirmation] = useState('');
   const [verifyReference, setVerifyReference] = useState('');
   const [verifyDetail, setVerifyDetail] = useState('');
@@ -67,6 +68,10 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
     setAuditEvents(Array.isArray(audit.events) ? audit.events : []);
     setChainValid(audit.chain_valid === true);
   }
+
+  useEffect(() => {
+    if (availableActions.length && !availableActions.includes(action)) setAction(availableActions[0]);
+  }, [availableActions, action]);
 
   useEffect(() => {
     let active = true;
@@ -104,19 +109,21 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
 
   async function requestApproval() {
     if (!availableActions.includes(action)) throw new Error('This native response action is not configured for an eligible enrolled sensor.');
-    if (!target.trim() || !responseValue.trim() || reason.trim().length < 8) throw new Error('Enter an enrolled sensor ID, a public IP address and a reason of at least 8 characters.');
+    if (!target.trim() || reason.trim().length < 8) throw new Error('Enter an enrolled sensor ID and a reason of at least 8 characters.');
+    const built = buildPayload(action, target, fieldValues);
+    if (built.error !== undefined) throw new Error(built.error);
     const idempotency = globalThis.crypto?.randomUUID?.();
     if (!idempotency) throw new Error('A secure browser UUID generator is required for an idempotent request.');
     const response = await authenticatedFetch('/api/firstlight/live-response/approvals', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         tenant_id: tenantId, case_id: caseId, action, target: target.trim(), reason: reason.trim(),
-        payload: { sensor_id: target.trim(), ip_address: responseValue.trim() },
+        payload: built.payload,
         idempotency_key: idempotency,
       }),
     });
     await readJson(response);
-    setTarget(''); setResponseValue(''); setReason('');
+    setTarget(''); setFieldValues({}); setReason('');
     setNotice('Response request recorded. A different owner/responder must approve it. No provider action has run.');
   }
 
@@ -130,7 +137,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
   }
 
   async function execute(approval: LiveApproval) {
-    const expected = 'CONFIRM BLOCK_IP ' + approval.target + ' ' + String(approval.payload.ip_address || '');
+    const expected = confirmationFor(approval.action, approval.target, approval.payload);
     if (confirmation !== expected) throw new Error('Type the exact confirmation string shown for this target.');
     const response = await authenticatedFetch('/api/firstlight/live-response/execute', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -142,7 +149,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
   }
 
   async function verify(approval: LiveApproval) {
-    if (verifyReference.trim().length < 3 || verifyDetail.trim().length < 8) throw new Error('Enter the native command ID and describe the independent endpoint firewall check.');
+    if (verifyReference.trim().length < 3 || verifyDetail.trim().length < 8) throw new Error('Enter the native command ID and describe how you checked the endpoint.');
     const response = await authenticatedFetch('/api/firstlight/live-response/verify', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -169,26 +176,29 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
         {busy ? 'Refreshing…' : 'Refresh response status'}
       </button>
     </div>
-    <p className="hint">FIRSTLIGHT can queue one fixed, five-minute nftables IP block to an enrolled Linux sensor. It is disabled by default, never triggered by AI, and requires a case-bound approval, a separate executor, exact target confirmation and independent endpoint verification.</p>
+    <p className="hint">Block an IP, kill a process, quarantine a file or stop a service on an enrolled Linux sensor. Each action needs a second person to approve, a third to run it, and the exact confirmation text.</p>
     <p className={enabled && configured ? 'success-message' : 'hint'} role="status">
       {enabled && configured ? 'Feature flag enabled · credentials configured; Manager reachability is checked during action preflight' : 'Live response disabled or not configured · no endpoint action has run'}
     </p>
     {canRequest && <>
       <label className="field-label" htmlFor="live-response-action">Response action</label>
       <select id="live-response-action" value={action} disabled={busy || availableActions.length === 0} onChange={e=>setAction(e.target.value)}>
-        {availableActions.includes('native.block_ip') && <option value="native.block_ip">FIRSTLIGHT · temporary endpoint IP block (5 minutes)</option>}
-        {}
+        {availableActions.filter(item => RESPONSE_ACTIONS[item]).map(item => <option key={item} value={item}>{actionLabel(item)}</option>)}
       </select>
       <label className="field-label" htmlFor="live-response-target">Exact enrolled Linux sensor ID</label>
       <input id="live-response-target" maxLength={256} value={target} onChange={e=>setTarget(e.target.value)} disabled={busy} placeholder="001" />
-      <label className="field-label" htmlFor="live-response-value">Public IP address to temporarily block</label>
-      <input id="live-response-value" maxLength={128} value={responseValue} onChange={e=>setResponseValue(e.target.value)} disabled={busy} placeholder="8.8.8.8" />
+      {(RESPONSE_ACTIONS[action]?.fields ?? []).map(field => <div key={action + field.key}>
+        <label className="field-label" htmlFor={'live-response-' + field.key}>{field.label}</label>
+        <input id={'live-response-' + field.key} maxLength={4096} inputMode={field.numeric ? 'numeric' : undefined}
+          value={fieldValues[field.key] ?? ''} onChange={e=>setFieldValues(values => ({ ...values, [field.key]: e.target.value }))}
+          disabled={busy} placeholder={field.placeholder} />
+      </div>)}
       <label className="field-label" htmlFor="live-response-reason">Case-specific rationale</label>
       <textarea id="live-response-reason" rows={2} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} disabled={busy} placeholder="Explain the evidence and why this exact response is necessary." />
-      <button className="btn btn-secondary" type="button" disabled={busy || !target.trim() || !responseValue.trim() || reason.trim().length < 8} onClick={()=>void run(requestApproval)}>Request live-response approval</button>
+      <button className="btn btn-secondary" type="button" disabled={busy || !target.trim() || reason.trim().length < 8} onClick={()=>void run(requestApproval)}>Request live-response approval</button>
     </>}
     {rows.length === 0 ? <p className="empty-state">No live-response approvals for this case.</p> : <div className="case-notes-list">{rows.map(row=><article className="case-note" key={row.approval_id}>
-      <p><strong>{row.action}</strong> · {row.status}</p>
+      <p><strong>{actionLabel(row.action)}</strong> · {describeTarget(row.action, row.payload)} · {row.status}</p>
       <small>Sensor: {row.target} · requester {row.requested_by.slice(0,8)} · expires {new Date(row.expires_at).toLocaleString()}</small>
       <p>{row.reason}</p>
       {row.status === 'pending' && row.requested_by !== userId && canDecide && <div className="actions">
@@ -196,7 +206,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
         <button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>void run(()=>decide(row.approval_id,'denied'))}>Deny</button>
       </div>}
       {row.status === 'approved' && enabled && configured && row.requested_by !== userId && row.approved_by !== userId && canDecide && <>
-        <p className="hint">Type exactly: <code>{'CONFIRM BLOCK_IP ' + row.target + ' ' + String(row.payload.ip_address || '')}</code></p>
+        <p className="hint">Type exactly: <code>{confirmationFor(row.action, row.target, row.payload)}</code></p>
         <label className="field-label" htmlFor={'live-confirm-'+row.approval_id}>Target confirmation</label>
         <input id={'live-confirm-'+row.approval_id} value={confirmation} onChange={e=>setConfirmation(e.target.value)} disabled={busy} />
         <button className="btn btn-primary" type="button" disabled={busy} onClick={()=>void run(()=>execute(row))}>Execute approved action once</button>
@@ -209,7 +219,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
           <option value="verified">Verified</option><option value="failed">Failed</option><option value="unknown">Still unknown</option>
         </select>
         <label className="field-label" htmlFor={'live-verification-'+row.approval_id}>Independent verification note</label>
-        <textarea id={'live-verification-'+row.approval_id} rows={2} value={verifyDetail} onChange={e=>setVerifyDetail(e.target.value)} disabled={busy} placeholder="Describe the independent endpoint firewall-state verification." />
+        <textarea id={'live-verification-'+row.approval_id} rows={2} value={verifyDetail} onChange={e=>setVerifyDetail(e.target.value)} disabled={busy} placeholder="How you checked the endpoint, e.g. ps, systemctl status, ls or nft list." />
         <button className="btn btn-secondary" type="button" disabled={busy} onClick={()=>void run(()=>verify(row))}>Record independent verification</button>
       </>}
       {row.provider_reference && <p className="hint">Native command reference: <code>{row.provider_reference}</code></p>}
