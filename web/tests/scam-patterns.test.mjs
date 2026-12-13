@@ -91,3 +91,40 @@ test('the link inspector reports impersonation and redirect parameters', () => {
   assert.ok(titles.includes('Carries another web address'), titles.join(' | '));
   assert.equal(inspectUrl('https://www.paypal.com/signin').findings.some(item => /Pretends/.test(item.title)), false);
 });
+
+test('Indian scam scripts are recognised in English, Hinglish and Hindi', () => {
+  const cases = [
+    ['Part time job: like YouTube videos and earn Rs 3000 daily. Join our Telegram task group.', 'Easy-money job or task offer'],
+    ['Ghar baithe kamaye 5000 rupaye roz, abhi join karein', 'Easy-money job or task offer'],
+    ['Dear consumer your electricity connection will be disconnected tonight at 9.30 pm. Contact electricity officer 9876543210', 'Threat to cut electricity or gas'],
+    ['प्रिय ग्राहक, आज रात आपकी बिजली काट दी जाएगी', 'Threat to cut electricity or gas'],
+    ['Your parcel is on hold due to incomplete address. Update within 24 hours.', 'Parcel held or address problem'],
+    ['Aapka SBI account aaj block ho jayega, KYC update karein', 'Threat to block an account, card or service'],
+    ['आपका खाता बंद कर दिया जाएगा', 'Threat to block an account, card or service'],
+    ['Sir please share the OTP you received to complete the refund', 'Asks you to share an OTP or PIN'],
+    ['Apna OTP bata dijiye, verification ke liye', 'Asks you to share an OTP or PIN'],
+    ['Badhai ho! Aapne KBC lucky draw mein 25 lakh jeete hain', 'Payment, prize, or transfer language'],
+  ];
+  for (const [text, label] of cases) assert.ok(labels(text).includes(label), `${label}: ${text}`);
+});
+
+test('genuine bank advice about OTPs is not treated as a request', () => {
+  for (const text of [
+    'OTP for your transaction is 482913. Never share your OTP with anyone. -SBI',
+    'Do not share this code with anyone, including bank staff.',
+    'Yeh OTP kisi ke saath share na karein - HDFC Bank',
+    'कृपया अपना ओटीपी किसी को न बताएं, बैंक कभी ओटीपी नहीं मांगता',
+  ]) {
+    const found = labels(text);
+    assert.ok(!found.includes('Asks you to share an OTP or PIN'), text);
+    assert.ok(!found.includes('Credential or secret-related language'), text);
+  }
+});
+
+test('the wording model alone is a weak sign', () => {
+  const result = analyzeLocally('Your monthly statement for card ending 1234 is ready. Total due Rs 4,520 by 15 Jan.');
+  for (const item of result.evidence.filter(e => e.category === 'learned-model')) {
+    assert.equal(item.severity, 'low', 'without a rule the model is shown as a low sign');
+    assert.doesNotMatch(item.label, /partly/, 'the partial band is hidden unless a rule fired');
+  }
+});
