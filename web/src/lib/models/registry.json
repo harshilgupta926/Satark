@@ -121,7 +121,7 @@
     },
     {
       "architecture": "L2 binary logistic regression (6,000 word 1-2-gram + cue tokens; maximum 3,000 characters)",
-      "artifact": null,
+      "artifact": "ml/models/message-v2.json",
       "artifact_bytes": 124056,
       "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
       "evaluation": {
@@ -153,15 +153,14 @@
       "name": "satark-message-v2",
       "previous_version": "satark-message-v1",
       "sha256": "4af69d42050c1e73f3c13378ba28a5e9ea18d19ea316707afc74777f1da2d14b",
-      "status": "superseded",
+      "status": "production",
       "task": "short-message-phishing",
       "thresholds": {
         "elevated": -3.116363,
         "high": -0.692535
       },
       "training_dataset": "UCI SMS Spam Collection (CC BY 4.0; privacy-minimized derivative; random 80/10/10 after exact-duplicate removal)",
-      "version": "2.0.0",
-      "archived_artifact": "ml/models/archive/message-v2.json"
+      "version": "2.0.0"
     },
     {
       "name": "satark-pdf-v1",
@@ -541,31 +540,6 @@
         }
       },
       "previous_version": "satark-email-v2",
-      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
-    },
-    {
-      "name": "satark-message-v3",
-      "task": "short-message-phishing",
-      "version": "3.0.0",
-      "status": "production",
-      "artifact": "ml/models/message-v3.json",
-      "sha256": "d058a0821abd1ba9dd24ffabeddcac969954d5eef137aeab20c614ad02ac9537",
-      "artifact_bytes": 257744,
-      "architecture": "binary-token-logistic-regression",
-      "training_dataset": "UCI SMS Spam Collection (Almeida & Hidalgo, 2011; CC BY 4.0; privacy-minimized committed derivative) + SMS Phishing Dataset (Mishra & Soni, 2022, Mendeley Data, DOI 10.17632/f45bkkt8pr.1; CC BY 4.0), half + Ridham115/indian-scam-sms-synthetic-audited (CC BY 4.0; LLM-written, synthetic), dev half",
-      "thresholds": {
-        "elevated": -1.523087,
-        "high": 1.038852
-      },
-      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
-      "evaluation": {
-        "held_out": {
-          "roc_auc": 0.9772329049437483,
-          "recall_high": 0.6525096525096525,
-          "fpr_high": 0.004381161007667032
-        }
-      },
-      "previous_version": "satark-message-v2",
       "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
     },
     {

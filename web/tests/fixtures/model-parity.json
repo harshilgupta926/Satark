@@ -89,56 +89,56 @@
   {
    "text": "Hey, lunch at noon?",
    "model": "message",
-   "score": -5.173395,
+   "score": -6.124659,
    "band": "low"
   },
   {
    "text": "WINNER! You have won a £1000 prize. Call 09061701461 now to claim",
    "model": "message",
-   "score": 9.590524,
+   "score": 10.31148,
    "band": "high"
   },
   {
    "text": "Your account is suspended. Verify your password now",
    "model": "message",
-   "score": -0.5047710000000001,
-   "band": "elevated"
+   "score": -3.218935,
+   "band": "low"
   },
   {
    "text": "FREE entry in 2 a wkly comp to win FA Cup final tkts 21st May 2005. Text FA to 87121 to receive entry",
    "model": "message",
-   "score": 4.024711000000001,
+   "score": 5.906832,
    "band": "high"
   },
   {
    "text": "Ok lar... Joking wif u oni...",
    "model": "message",
-   "score": -5.525417,
+   "score": -5.762822,
    "band": "low"
   },
   {
    "text": "URGENT! Your mobile No. was awarded $2000 Bonus Caller Prize",
    "model": "message",
-   "score": 2.673172,
+   "score": 2.8275019999999995,
    "band": "high"
   },
   {
    "text": "名前 😀 Prize now £50 www.claim.example",
    "model": "message",
-   "score": 1.6299469999999998,
+   "score": 2.108602,
    "band": "high"
   },
   {
    "text": "İstanbul K‌elvin ŉ test 12345 free",
    "model": "message",
-   "score": -2.459747,
-   "band": "low"
+   "score": -0.8041830000000001,
+   "band": "elevated"
   },
   {
    "text": "SHOUTING TEXT IN CAPITALS ONLY",
    "model": "message",
-   "score": -2.6469329999999998,
-   "band": "low"
+   "score": -2.637606,
+   "band": "elevated"
   },
   {
    "text": ""
@@ -155,7 +155,7 @@
   {
    "text": "Call now http://x.example/win 50p per min",
    "model": "message",
-   "score": 3.4673750000000005,
+   "score": 3.8757110000000004,
    "band": "high"
   },
   {

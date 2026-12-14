@@ -133,7 +133,7 @@ class DatasetPreparationTests(unittest.TestCase):
             sys.path.insert(0, ml_dir)
         from evaluate_models import eval_sms
 
-        sms_metrics = eval_sms(ROOT / "ml" / "models" / "message-v3.json", ROOT / "ml" / "datasets" / "raw" / "uci_sms_spam_collection.tsv")
+        sms_metrics = eval_sms(ROOT / "ml" / "models" / "message-v2.json", ROOT / "ml" / "datasets" / "raw" / "uci_sms_spam_collection.tsv")
         for report in (sms_metrics,):
             for key in ("accuracy", "precision", "recall", "f1", "macro_f1", "roc_auc", "pr_auc", "false_positive_rate", "false_negative_rate", "brier_score", "median_latency_ms", "confusion_matrix"):
                 self.assertIn(key, report)
