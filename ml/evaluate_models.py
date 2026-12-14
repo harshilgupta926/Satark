@@ -147,7 +147,7 @@ def main() -> None:
     uci_phish = Path("ml/.datasets/uci/phiusiil_phishing_hosts.txt")
     uci_benign = Path("ml/.datasets/uci/phiusiil_benign_hosts.txt")
 
-    for mp in (Path("ml/models/message-v3.json"), Path("ml/candidates/message-candidate.json")):
+    for mp in (Path("ml/models/message-v2.json"), Path("ml/candidates/message-candidate.json")):
         if mp.is_file() and sms_data.is_file():
             results.append({"task": "sms", **eval_sms(mp, sms_data)})
 

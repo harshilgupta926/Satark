@@ -108,42 +108,21 @@ training is separate from production inference; no workflow promotes a candidate
   - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
 - **Limitations:** lexical signal only; it does not visit the page or check reputation, and a phishing page on a popular site is not scored by the model. It is a review signal, not a verdict.
 
-## satark-message-v3 — short-message model (live; replaces v2, which is archived)
+## satark-message-v3 — withdrawn before release; message v4 not shipped
 
-- **Promotion:** passed `ml/promote.py` with the `--allow-regression` override, granted by the owner and recorded
-  in `ml/models/promotions.jsonl` with the reason below.
-
-- **Trainer:** `python ml/train_message_v3.py --with-synthetic`.
-- **Training data (all CC BY 4.0):** UCI SMS Spam Collection (random 90%); half of Mishra & Soni's SMS Phishing
-  Dataset (rows not already in UCI); the dev half (row_id 0-7) of Ridham115/indian-scam-sms-synthetic-audited,
-  which is LLM-written. Training on synthetic text is disclosed here, and every claim below rests on real messages.
-- **Held-out real test:** the other half of Mishra & Soni (real smishing and spam), and all 523 messages of
-  Ahmed & Islam's 2025 Bangladesh financial scams dataset (Mendeley 10.17632/znsk27yk3h.2, CC BY 4.0). These are
-  real English and Bangla messages, collected with consent, and no model trained on them.
-- **Same real messages, both models** (UCI left out because v2 trained on it; `evaluation/message-v3-matched-fpr.json`):
-
-  | | v2 (live) | v3 |
-  |---|---|---|
-  | ROC-AUC | 0.907 | 0.963 |
-  | Scams caught at 1% genuine false alarms | 51.7% | 63.8% |
-  | Scams caught at 5% genuine false alarms | 62.7% | 76.8% |
-  | Genuine messages at the model's own high band | 9.5% | 0.9% |
-  | Bangladesh set alone: ROC-AUC | 0.613 | 0.857 |
-  | Bangladesh set alone: genuine at high band | 19.6% | 1.0% |
-
-  On the synthetic Indian holdout half, ROC-AUC rises from 0.675 to 0.963, and genuine messages at the high band
-  fall from 47.5% to 9.1%. Per-source detail is in `evaluation/message-v3-same-test.json`.
-- **Why the gate blocks it:** the gate compares the candidate's recall at its own high threshold on its own test
-  (65.3%, a test that now includes the hard Bangladesh set) with v2's recall on v2's own easy UCI test (93.6%).
-  On the same messages v3 is better at every matched false-alarm rate, as shown above. Promotion needs the
-  `--allow-regression` override with that reason.
-- **In the product** (when live): its high band counts as a medium sign alone and a serious sign with a rule.
-  On the Indian synthetic holdout through `analyzeLocally`, scams at 40+ go from 45.1% to 53.8% while genuine
-  stays at 1.0%. Genuine messages with any warning fall from 48.3% to 21.4%. On the Bangladesh set, scams at 25+
-  go from about 13% to 19.4%, and genuine stays at 0.5%.
-- **Limitations:** the real South-Asian test is small (310 scam, 213 genuine) and from Bangladesh, not India. Its
-  messages are short, so rules rarely add to the model. No real labelled Indian SMS corpus with an open licence
-  was found.
+- **What happened:** v3 was trained partly on the dev half of an LLM-written Indian SMS set, and promoted with an
+  owner-granted override. That breaks this project's rule that synthetic text is never used for training
+  (`tests/test_synthetic_stress.py`). It was withdrawn before it reached `main`: its registry entry was removed,
+  v2 was restored, and a withdrawal record was added to `ml/models/promotions.jsonl`. The trainer
+  (`ml/train_message_v3.py`) no longer has a synthetic option.
+- **What it showed:** on real messages neither model trained on (the Mishra & Soni half and the Bangladesh 2025
+  set), v3 had ROC-AUC 0.963 against v2's 0.907, and flagged 0.9% of genuine messages at its high band against
+  v2's 9.5%. Most of the gain came from the LLM-written training text. That points to the real gap: labelled,
+  openly licensed Indian SMS.
+- **Message v4 (real data only, not shipped):** UCI plus half of Mishra & Soni. On the same real messages it had
+  ROC-AUC 0.926 against v2's 0.907, and caught 55.1% against 51.7% at 1% false alarms. But its high band flagged
+  11.0% of genuine messages (Bangladesh: 22.5%), and through the whole product it raised Indian genuine messages
+  with any warning from 48% to 65%. It was not promoted. Report: `evaluation/message-v4-same-test.json`.
 
 ## satark-message-v2 — short-message advisory (superseded by v3, archived)
 
@@ -237,7 +216,7 @@ training is separate from production inference; no workflow promotes a candidate
     score lower.
   - English only.
 
-## Indian SMS rules round 4, and the SMS model's weight
+## Indian SMS rules round 4
 
 New rules, each from the dev half of the synthetic Indian set only:
 - **OTP to stop a payment (high):** asks you to enter or use an OTP to cancel or stop a payment, or to enter an
@@ -247,48 +226,31 @@ New rules, each from the dev half of the synthetic Indian set only:
 - **Prize claim moved to WhatsApp or Telegram (medium).**
 - **Fee demands written in Hindi** ("₹1,199 का फ़ी भर दो").
 
-The `satark-message-v3` high band now counts as a serious sign. On real held-out messages it flags about 1% of
-genuine texts.
-
-Whole product (`analyzeLocally`), score 40+ / 25+:
-
-| Messages | Before | After |
-|---|---|---|
-| Indian synthetic holdout, scams | 53.8% / – | 56.5% / – |
-| Indian synthetic holdout, genuine | 1.0% / – | 1.0% / – |
-| Bangladesh 2025 scams (real, never trained) | 5.8% / 19.4% | 6.1% / 27.7% |
-| Bangladesh 2025 genuine (real, never trained) | 0% / 0.47% | 0% / 0.94% |
-| UCI spam (real; v3 trained on 90% of UCI) | 0% / 17.0% | 0% / 97.5% |
-| UCI genuine | 0% / 0.31% | 0% / 0.31% |
-| Mishra & Soni scams (real; v3 trained on half) | 2.8% / 30.1% | 2.8% / 95.7% |
-| Mishra & Soni genuine | 0% / 0.27% | 0% / 0.31% |
-
-A clear alarm (40+) still needs a second, different warning, so short Western spam rarely reaches it. 25+ marks a
-message to be careful with.
+No new false alarms at 40+ on 9,884 real genuine texts (UCI, Mishra & Soni, Bangladesh). Combined results with
+round 5 are below.
 
 ## Indian SMS rules round 5, and model-plus-rule agreement
 
 - **OTP typed on a link (high):** a message with a link that asks you to enter or confirm an OTP.
 - **Broader OTP-to-stop-a-payment wording:** "type", "darj karein", "re-enter", "locked unless you verify your
   OTP", and the order "cancel karne ke liye OTP ... type karein".
-- **Agreement (low):** added when a validated wording model (email v3 or SMS v3) is at its high band and a
-  separate medium or high rule also fired. Generic urgency and "do not share your OTP" advice do not count as
-  that rule, because genuine bank messages contain them.
+- **Agreement (low):** added when a validated wording model is at its high band and a separate medium or high rule
+  also fired. Generic urgency and "do not share your OTP" advice do not count as that rule. Only email v3 is
+  validated for this. The live SMS model (v2) is not, so it does not apply to SMS.
 - **Completed-action wording:** "safaltapoorvak", "poorn zale" and "ho gaya hai" no longer count as an account
   threat.
 
-Whole product, score 40+:
+Whole product with the live models, score 40+:
 
-| Messages | Round 4 | Round 5 |
+| Messages | Before rounds 4-5 | After rounds 4-5 |
 |---|---|---|
-| Indian synthetic holdout, scams | 56.5% | 66.2% |
-| Indian synthetic holdout, genuine | 1.0% | 1.3% (one more message of 383) |
+| Indian synthetic holdout, scams | 45.1% | 46.7% |
+| Indian synthetic holdout, genuine | 1.0% | 1.0% |
 | UCI, Mishra & Soni, Bangladesh genuine (real, 9,884 texts) | 0% | 0% |
-| Mishra & Soni scams (real) | 2.8% | 9.9% |
-| Bangladesh scams (real, never trained) | 6.1% | 6.8% |
+| Bangladesh scams (real) | 4.5% | 4.8% |
 | Enron genuine email | 0.07% | 0.09% |
-| CEAS genuine email | 2.57% | 2.58% |
-| Nazario 2019-2022 phishing (links stripped in this corpus) | 9.7% | 11.7% |
+| CEAS genuine email | 2.56% | 2.58% |
+| Nazario 2019-2022 phishing email (links stripped in this corpus) | 9.7% | 11.7% |
 
 ## Scoring change: each kind of warning counts once
 

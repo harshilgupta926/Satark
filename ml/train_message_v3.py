@@ -4,8 +4,8 @@
 Training data (all CC BY 4.0):
 * UCI SMS Spam Collection (committed privacy-minimised derivative), random 90%.
 * Mishra & Soni (2022) SMS Phishing Dataset, Mendeley 10.17632/f45bkkt8pr.1: half of the rows not already in UCI.
-* Optional (--with-synthetic): the dev half (row_id first hex digit 0-7) of Ridham115/indian-scam-sms-synthetic-audited,
-  LLM-written Indian messages. Labelled as synthetic everywhere it is reported.
+Synthetic (LLM-written) messages are never used for training; the project forbids it
+(tests/test_synthetic_stress.py). The synthetic Indian set is only reported, separately, as a stress test.
 
 Held-out tests, never used for training or thresholds:
 * UCI: the other 10%.
@@ -106,7 +106,6 @@ def main() -> int:
     from sklearn.metrics import roc_auc_score
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--with-synthetic", action="store_true")
     ap.add_argument("--max-features", type=int, default=12000)
     ap.add_argument("--C", type=float, default=1.0)
     ap.add_argument("--name", default="satark-message-v3")
@@ -115,7 +114,7 @@ def main() -> int:
     a = ap.parse_args()
 
     rows = load()
-    train = rows["train"] + (rows["dev_indian"] if a.with_synthetic else [])
+    train = list(rows["train"])
     random.Random(SEED + 2).shuffle(train)
     cut = int(.88 * len(train))
     fit, val = train[:cut], train[cut:]
@@ -140,26 +139,24 @@ def main() -> int:
                 "precision": tp / max(tp + fp, 1), "tp": tp, "fp": fp, "fn": fn, "tn": tn}
 
     hasher = hashlib.sha256()
-    for path in (UCI, MISHRA, BD) + ((INDIAN,) if a.with_synthetic else ()):
+    for path in (UCI, MISHRA, BD):
         hasher.update(Path(path).read_bytes())
     sources = ["UCI SMS Spam Collection (Almeida & Hidalgo, 2011; CC BY 4.0; privacy-minimized committed derivative)",
                "SMS Phishing Dataset (Mishra & Soni, 2022, Mendeley Data, DOI 10.17632/f45bkkt8pr.1; CC BY 4.0), half"]
-    if a.with_synthetic:
-        sources.append("Ridham115/indian-scam-sms-synthetic-audited (CC BY 4.0; LLM-written, synthetic), dev half")
     model["training"] = {
         "source": " + ".join(sources), "dataset_sha256": hasher.hexdigest(), "seed": SEED,
         "examples": len(train), "license_policy": "CC BY 4.0 only",
         "split": ("held-out test, deduplicated against training: UCI random 10%, Mishra & Soni other half, "
                   "Ahmed & Islam 2025 Bangladesh financial scams (never trained; disjoint source)"
-                  + ("; Indian synthetic holdout half (row_id 8-f), disjoint from the trained dev half" if a.with_synthetic else "")),
+),
     }
     model["metrics"] = {"test_roc_auc": float(roc_auc_score(ty, ts)), "test_examples": int(len(ty)),
                         "test_spam": int(ty.sum()), "at_high_threshold": rate(high), "at_elevated_threshold": rate(elevated),
-                        "note": "real held-out messages only (UCI, Mishra & Soni, Bangladesh); synthetic results are in the report"}
+                        "note": "real held-out messages only (UCI, Mishra & Soni, Bangladesh)"}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(model, separators=(",", ":"), sort_keys=True), encoding="utf-8")
 
-    live = json.loads(Path("ml/models/archive/message-v2.json").read_text(encoding="utf-8"))
+    live = json.loads(Path("ml/models/message-v2.json").read_text(encoding="utf-8"))
     result = {"test": "same held-out messages for both models; see ml/train_message_v3.py docstring",
               "results": [report(live, rows, "satark-message-v2 (live)"), report(model, rows, a.name + " candidate")]}
     Path(a.report).parent.mkdir(parents=True, exist_ok=True)

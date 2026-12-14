@@ -74,9 +74,9 @@ const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|upda
 const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
 // Email models whose high band was validated on mail from unseen senders, years and companies.
 const STRONG_EMAIL_MODELS = new Set(['satark-email-v3']);
-// SMS models whose high band was validated on real messages from a source they never trained on.
-// Their high band counts as a serious sign: on real held-out messages it flags about 1% of genuine texts.
-const STRONG_SMS_MODELS = new Set(['satark-message-v3']);
+// SMS models whose high band was validated on real messages from a source they never trained on. None yet: the
+// live satark-message-v2 high band flags about 10-20% of real genuine South-Asian texts, so it stays a weak sign.
+const STRONG_SMS_MODELS = new Set([]);
 const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
 

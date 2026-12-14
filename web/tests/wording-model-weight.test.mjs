@@ -16,18 +16,13 @@ test('the validated email model (v3) high band counts as a serious sign', () => 
   assert.equal(severityOf(analyzeLocally(email), 'Email wording resembles scam messages'), 'high');
 });
 
-test('the validated SMS model (v3) high band counts as a serious sign', () => {
+test('the live SMS model (v2) high band stays a weak sign', () => {
   const alone = 'URGENT! You have won a 1 week FREE membership in our 100,000 Prize Jackpot! Txt the word CLAIM to 81010';
   const model = scoreMessage(alone);
-  assert.equal(model.version, 'satark-message-v3');
+  assert.equal(model.version, 'satark-message-v2');
   assert.equal(model.band, 'high');
-  const withRule = 'Congratulations! You won Rs 25,00,000 in KBC lucky draw. Call now to claim your prize money, pay processing fee first';
-  assert.equal(scoreMessage(withRule).band, 'high');
-  const severities = [alone, withRule].map(text => {
-    const result = analyzeLocally(text);
-    const others = result.evidence.filter(e => e.category !== 'learned-model').length;
-    return { others, severity: severityOf(result, 'Wording resembles scam messages') };
-  });
-  for (const { severity } of severities) assert.equal(severity, 'high');
-  assert.ok(severities.some(s => s.others > 0), 'the second example must trigger a rule');
+  const result = analyzeLocally(alone);
+  const others = result.evidence.filter(e => e.category !== 'learned-model').length;
+  assert.equal(severityOf(result, 'Wording resembles scam messages'), others ? 'medium' : 'low');
+  assert.ok(!result.deterministic_signals.includes('Wording model and a warning sign agree'));
 });
