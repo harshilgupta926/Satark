@@ -1,11 +1,12 @@
 // Inference for SATARK's trained models (see ml/; each model file carries its held-out metrics). Dependency-free and
 // bit-for-bit compatible with the Python reference (ml/train_*.py); parity is enforced by tests.
 import urlModel from './models/url-host-v4.json' with { type: 'json' };
+import urlFullModel from './models/url-full-v1.json' with { type: 'json' };
 import messageModel from './models/message-v2.json' with { type: 'json' };
 import emailModel from './models/email-v2.json' with { type: 'json' };
 import pdfModel from './models/pdf-v2.json' with { type: 'json' };
 
-export const MODELS = { url: urlModel, message: messageModel, email: emailModel, pdf: pdfModel };
+export const MODELS = { url: urlModel, url_full: urlFullModel, message: messageModel, email: emailModel, pdf: pdfModel };
 
 // Messages shorter than this are scored by the SMS model, longer ones by the email model.
 export const EMAIL_MIN_CHARS = 300;
@@ -67,6 +68,103 @@ export function scoreHost(rawHost) {
   if (!/^[a-z0-9._-]+$/.test(host) || host.length > 253 || host.split('.').some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))) return null;
   return { ...decide(MODELS.url, hostTokens(hostDoc(host))), model: 'url', version: MODELS.url.name };
 }
+// Full-URL model (ml/train_url_full_model.py). The URL is split the way Python's urllib.parse.urlsplit and
+// parse_qsl do, not with the browser's URL parser, which normalises paths and percent-encoding differently.
+function splitLikePython(raw) {
+  let rest = String(raw ?? '').trim().replace(/[\t\r\n]/g, '');
+  if (!rest) return null;
+  if (!rest.includes('://')) rest = 'http://' + rest;
+  const colon = rest.indexOf(':');
+  if (colon > 0 && /^[A-Za-z][A-Za-z0-9+.-]*$/.test(rest.slice(0, colon))) rest = rest.slice(colon + 1);
+  let netloc = '';
+  if (rest.startsWith('//')) {
+    const end = rest.slice(2).search(/[/?#]/);
+    netloc = end < 0 ? rest.slice(2) : rest.slice(2, 2 + end);
+    rest = end < 0 ? '' : rest.slice(2 + end);
+  }
+  const hash = rest.indexOf('#');
+  if (hash >= 0) rest = rest.slice(0, hash);
+  const question = rest.indexOf('?');
+  const query = question >= 0 ? rest.slice(question + 1) : '';
+  const pathPart = question >= 0 ? rest.slice(0, question) : rest;
+  if (netloc.includes('[') || netloc.includes(']')) return null;
+  const hostinfo = netloc.slice(netloc.lastIndexOf('@') + 1);
+  let host = hostinfo.split(':')[0].split('%')[0].toLowerCase().replace(/^\.+|\.+$/g, '');
+  if (!host || codePoints(host).length > 253 || !/^[a-z0-9._-]+$/.test(host)) return null;
+  if (host.startsWith('www.')) host = host.slice(4);
+  if (host.split('.').some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))) return null;
+  return { host, path: pathPart, query };
+}
+
+function unquoteLikePython(value) {
+  if (!value.includes('%')) return value;
+  let out = '';
+  for (const run of value.match(/[\x00-\x7f]+|[^\x00-\x7f]+/gu) || []) {
+    if (run.charCodeAt(0) > 0x7f) { out += run; continue; }
+    const bytes = [];
+    for (let i = 0; i < run.length; i += 1) {
+      if (run[i] === '%' && /^[0-9A-Fa-f]{2}$/.test(run.slice(i + 1, i + 3))) { bytes.push(parseInt(run.slice(i + 1, i + 3), 16)); i += 2; }
+      else bytes.push(run.charCodeAt(i));
+    }
+    out += new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+  }
+  return out;
+}
+
+const URL_EXTENSIONS = new Set(['php', 'html', 'htm', 'asp', 'aspx', 'jsp', 'cgi', 'js', 'exe', 'zip', 'apk', 'pdf', 'doc', 'docx', 'shtml']);
+
+export function urlPathTokens(rawPath, query) {
+  const out = new Set();
+  const path = rawPath.replace(/\/+$/, ''); // a trailing slash is cosmetic, as in the Python trainer
+  const lowered = path.toLowerCase();
+  const segments = lowered.split('/').filter(Boolean);
+  out.add('@pdepth' + Math.min(segments.length, 6));
+  out.add('@plen' + bucket(codePoints(path).length, [0, 10, 25, 50, 80, 120]));
+  const params = [];
+  for (const pair of query.split('&')) {
+    if (!pair) continue;
+    const eq = pair.indexOf('=');
+    const name = eq < 0 ? pair : pair.slice(0, eq);
+    const value = eq < 0 ? '' : pair.slice(eq + 1);
+    params.push([unquoteLikePython(name.replace(/\+/g, ' ')), unquoteLikePython(value.replace(/\+/g, ' '))]);
+  }
+  out.add('@qn' + Math.min(params.length, 4));
+  out.add('@qlen' + bucket(codePoints(query).length, [0, 20, 60, 150]));
+  if (segments.length) {
+    const last = segments[segments.length - 1];
+    if (last.includes('.')) {
+      const ext = last.slice(last.lastIndexOf('.') + 1);
+      out.add(URL_EXTENSIONS.has(ext) ? '@ext_' + ext : '@ext_other');
+    }
+  }
+  if (path.includes('%') || query.includes('%')) out.add('@pct');
+  if (path.includes('@') || query.includes('@')) out.add('@at');
+  if (path.includes('//')) out.add('@dslash');
+  if (/[a-z0-9.-]+\.(?:com|net|org|io|xyz|top|info)(?![0-9a-z_])/.test(lowered)) out.add('@domain_in_path');
+  for (const segment of segments) {
+    if (/[0-9a-f]{16,}/.test(segment)) out.add('@hexseg');
+    if (/[0-9]{6,}/.test(segment)) out.add('@numseg');
+    for (const word of segment.match(/[a-z]{3,20}/g) || []) out.add('w:' + word);
+  }
+  for (const [rawKey, value] of params) {
+    const key = codePoints(rawKey.toLowerCase()).slice(0, 24).join('');
+    if (/^[a-z_][a-z0-9_.-]*$/.test(key)) out.add('k:' + key);
+    if (value.includes('@')) out.add('@email_in_query');
+    const lowerValue = value.toLowerCase();
+    if (lowerValue.startsWith('http:') || lowerValue.startsWith('https:') || lowerValue.startsWith('//')) out.add('@url_in_query');
+  }
+  return out;
+}
+
+/** Score a whole URL (host, path and query). Returns null when the host is unusable. */
+export function scoreUrl(rawUrl) {
+  const parts = splitLikePython(rawUrl);
+  if (!parts) return null;
+  const tokens = hostTokens(hostDoc(parts.host));
+  for (const token of urlPathTokens(parts.path, parts.query)) tokens.add(token);
+  return { ...decide(MODELS.url_full, tokens), model: 'url_full', version: MODELS.url_full.name };
+}
+
 export function scoreMessage(text) {
   const trimmed = String(text || '').trim();
   const length = codePoints(trimmed).length;
@@ -223,7 +321,7 @@ export function scoreImage(_stats) {
 }
 
 export function modelSummary() {
-  return ['url', 'message', 'email', 'pdf'].map((k) => ({
+  return ['url', 'url_full', 'message', 'email', 'pdf'].map((k) => ({
     name: MODELS[k].name, trained_on: MODELS[k].training.phishing_source || MODELS[k].training.source,
     test_roc_auc: Number(MODELS[k].metrics.test_roc_auc.toFixed(3)),
     recall_at_high: Number(MODELS[k].metrics.at_high_threshold.recall.toFixed(3)),

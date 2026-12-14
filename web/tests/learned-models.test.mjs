@@ -79,5 +79,5 @@ test('analysis adds learned-model signals as advisory evidence and still works f
   assert.ok(bad.limitations.some((l) => /Built-in models .* not probabilities/i.test(l)));
   const good = analyzeLocally('Lunch at noon? Menu is at https://github.com/');
   assert.ok(!good.evidence.some((e) => e.category === 'learned-model'));
-  assert.equal(good.learned_models.length, 4);
+  assert.equal(good.learned_models.length, 5);
 });

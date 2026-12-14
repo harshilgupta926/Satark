@@ -12,12 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 NODE = shutil.which("node")
 
 JS = """
-import { scoreHost, scoreMessage, scorePdf, scoreImage } from %r;
+import { scoreHost, scoreMessage, scorePdf, scoreImage, scoreUrl } from %r;
 import { readFileSync } from 'node:fs';
 const c = JSON.parse(readFileSync(0, 'utf8'));
 const pick = (r) => (r ? { score: r.score, band: r.band, model: r.model ?? null, version: r.version ?? null } : null);
 console.log(JSON.stringify({
   hosts: c.hosts.map((h) => pick(scoreHost(h))),
+  urls: c.urls.map((u) => pick(scoreUrl(u))),
   messages: c.messages.map((m) => pick(scoreMessage(m))),
   pdfs: c.pdfs.map((s) => pick(scorePdf(s))),
   images: c.images.map((s) => pick(scoreImage(s))),
@@ -60,7 +61,24 @@ def corpus():
     images.append({"width": 10, "height": 10, "elaMean": 999, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
     images.append({"width": True, "height": 10, "elaMean": 1, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
     images.append({"width": 10, "height": 10, "elaMean": True, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
-    return {"hosts": hosts, "messages": messages, "pdfs": pdfs, "images": images}
+    urls = ["", "bad url", "example.com", "https://www.bbc.co.uk/news/world-123456", "HTTP://User:Pw@Host.Example:8080/A/B?x=1#frag",
+            "http://[::1]/x", "http://[bad/x", "https://example.com/%zz%41%e2%82%ac?q=%41%zz&k%65y=v+w&&=&a",
+            "https://exämple.com/x", "https://example.com/ünïcode/路径?名=値", "https://example.com//double//slash/",
+            "https://example.com/a.PHP", "https://example.com/file.tar.gz", "https://example.com/x?redirect=https%3A%2F%2Fevil.top",
+            "https://example.com/x?email=a%40b.com", "https://example.com/" + "a" * 300, "example.com/a://b", "ftp://files.example.org/pub/x.zip",
+            "https://example.com/?" + "&".join(f"p{i}=v{i}" for i in range(12)), "https://example.com/abcdef0123456789abcd/123456789",
+            "https://example.com/login.verify-account.com/index.html", "https://ex.com\t/tab\n/newline", "  https://padded.example/x  ",
+            "https://example.com/x?K%C3%A9y=1&KEY=2&_ok=3&9bad=4", "https://a..b.com/x", "https://-bad.com/x", "https://example.com:99999/x"]
+    segs = ["login", "verify", "account", "wp-content", "index.php", "news", "2024", "a1b2c3d4e5f6a7b8c9", "%7Euser", "update", "secure", "img.png"]
+    keys = ["id", "token", "redirect", "email", "q", "session", "u", "url"]
+    vals = ["1", "abc", "https://x.top/y", "a@b.com", "%2F%2Fx", "+plus+"]
+    for _ in range(400):
+        host = hosts[rnd.randrange(len(hosts))]
+        path = "/".join(rnd.choice(segs) for _ in range(rnd.randint(0, 5)))
+        query = "&".join(f"{rnd.choice(keys)}={rnd.choice(vals)}" for _ in range(rnd.randint(0, 4)))
+        scheme = rnd.choice(["https://", "http://", ""])
+        urls.append(scheme + host + ("/" + path if path or rnd.random() < 0.5 else "") + ("?" + query if query else ""))
+    return {"hosts": hosts, "urls": urls, "messages": messages, "pdfs": pdfs, "images": images}
 
 
 @unittest.skipUnless(NODE, "node is required for the cross-platform comparison")
@@ -72,6 +90,7 @@ class CrossPlatformInference(unittest.TestCase):
         js = json.loads(out.stdout)
         expect = {
             "hosts": [py.score_host(h) for h in data["hosts"]],
+            "urls": [py.score_url(u) for u in data["urls"]],
             "messages": [py.score_message(m) for m in data["messages"]],
             "pdfs": [py.score_pdf(s) for s in data["pdfs"]],
             "images": [py.score_image(s) for s in data["images"]],
@@ -95,6 +114,7 @@ class CrossPlatformInference(unittest.TestCase):
         # actually be compared on (nearly) the whole corpus rather than skipped.
         self.assertEqual(compared["images"], 0)
         self.assertGreater(compared["hosts"], 250)
+        self.assertGreater(compared["urls"], 350)
         self.assertGreater(compared["messages"], 290)
         self.assertEqual(compared["pdfs"], len(data["pdfs"]))
 

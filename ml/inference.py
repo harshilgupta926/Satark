@@ -15,11 +15,12 @@ from typing import Any
 
 from ml import train_message_model as _message
 from ml import train_url_model as _url
+from ml import train_url_full_model as _url_full
 from ml import train_pdf_v2 as _pdf
 
 MODEL_DIR = Path(__file__).resolve().parent / "models"
 EMAIL_MIN_CHARS = 300
-_FILES = {"url": "url-host-v4.json", "message": "message-v2.json", "email": "email-v2.json", "pdf": "pdf-v2.json"}
+_FILES = {"url": "url-host-v4.json", "url_full": "url-full-v1.json", "message": "message-v2.json", "email": "email-v2.json", "pdf": "pdf-v2.json"}
 
 
 @lru_cache(maxsize=None)
@@ -47,6 +48,17 @@ def score_host(raw_host: str | None) -> dict[str, Any] | None:
         return None
     return _decide(load_model("url"), _url.feature_tokens(_url.doc(host)), "url")
 
+
+
+def score_url(raw_url: str | None) -> dict[str, Any] | None:
+    """Score a whole URL (host, path and query) with the full-URL model."""
+    parts = _url_full.split_url(str(raw_url or ""))
+    if parts is None:
+        return None
+    labels = parts[0].split(".")
+    if any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-") for label in labels):
+        return None
+    return _decide(load_model("url_full"), _url_full.feature_tokens(parts), "url_full")
 
 def score_message(raw_text: str | None) -> dict[str, Any] | None:
     """Score short SMS-like text with UCI-only weights and longer text with the email model."""

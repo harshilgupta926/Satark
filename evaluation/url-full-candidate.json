@@ -1,0 +1,272 @@
+{
+  "candidate": "satark-url-full-v1",
+  "test_split": {
+    "rows": 9715,
+    "with_path": 952
+  },
+  "candidate_test": {
+    "roc_auc": 0.9542,
+    "high": {
+      "recall": 0.7159,
+      "false_positive_rate": 0.0084,
+      "precision_at_balanced_prior": 0.9913,
+      "tp": 3989,
+      "fp": 35,
+      "fn": 1583,
+      "tn": 4108
+    },
+    "elevated": {
+      "recall": 0.7918,
+      "false_positive_rate": 0.049,
+      "precision_at_balanced_prior": 0.956,
+      "tp": 4412,
+      "fp": 203,
+      "fn": 1160,
+      "tn": 3940
+    },
+    "high_on_urls_with_path": {
+      "recall": 0.5959,
+      "false_positive_rate": 0.0233,
+      "precision_at_balanced_prior": 0.956,
+      "tp": 261,
+      "fp": 12,
+      "fn": 177,
+      "tn": 502
+    }
+  },
+  "live_host_model_test": {
+    "roc_auc": 0.9595,
+    "high": {
+      "recall": 0.7326,
+      "false_positive_rate": 0.0188,
+      "precision_at_balanced_prior": 0.9812,
+      "tp": 4082,
+      "fp": 78,
+      "fn": 1490,
+      "tn": 4065
+    },
+    "elevated": {
+      "recall": 0.804,
+      "false_positive_rate": 0.0565,
+      "precision_at_balanced_prior": 0.9504,
+      "tp": 4480,
+      "fp": 234,
+      "fn": 1092,
+      "tn": 3909
+    },
+    "high_on_urls_with_path": {
+      "recall": 0.3037,
+      "false_positive_rate": 0.1051,
+      "precision_at_balanced_prior": 0.7112,
+      "tp": 133,
+      "fp": 54,
+      "fn": 305,
+      "tn": 460
+    }
+  },
+  "false_alarms_on_reserved_popular_deep_links": {
+    "count": 5149,
+    "candidate_high": 0.0421,
+    "candidate_elevated": 0.1012,
+    "live_high": 0.1457,
+    "live_elevated": 0.2657
+  },
+  "false_alarms_on_reserved_popular_homepages": {
+    "count": 20000,
+    "candidate_high": 0.0084,
+    "candidate_elevated": 0.0566,
+    "live_high": 0.0111,
+    "live_elevated": 0.0527
+  },
+  "false_alarms_on_reserved_popular_homepages_with_trailing_slash": {
+    "candidate_high": 0.0084,
+    "candidate_elevated": 0.0566
+  },
+  "known_sites_flagged": [
+    {
+      "url": "google.com/login",
+      "score": 1.552,
+      "band": "elevated"
+    },
+    {
+      "url": "github.com",
+      "score": 1.366,
+      "band": "elevated"
+    },
+    {
+      "url": "github.com/",
+      "score": 1.366,
+      "band": "elevated"
+    },
+    {
+      "url": "github.com/",
+      "score": 1.366,
+      "band": "elevated"
+    },
+    {
+      "url": "github.com/login",
+      "score": 4.224,
+      "band": "high"
+    },
+    {
+      "url": "github.com/search?q=test",
+      "score": 1.9,
+      "band": "elevated"
+    },
+    {
+      "url": "amazon.in",
+      "score": 1.963,
+      "band": "elevated"
+    },
+    {
+      "url": "amazon.in/",
+      "score": 1.963,
+      "band": "elevated"
+    },
+    {
+      "url": "amazon.in/",
+      "score": 1.963,
+      "band": "elevated"
+    },
+    {
+      "url": "amazon.in/login",
+      "score": 4.822,
+      "band": "high"
+    },
+    {
+      "url": "amazon.in/search?q=test",
+      "score": 2.497,
+      "band": "elevated"
+    },
+    {
+      "url": "microsoft.com",
+      "score": 2.388,
+      "band": "elevated"
+    },
+    {
+      "url": "microsoft.com/",
+      "score": 2.388,
+      "band": "elevated"
+    },
+    {
+      "url": "microsoft.com/",
+      "score": 2.388,
+      "band": "elevated"
+    },
+    {
+      "url": "microsoft.com/login",
+      "score": 5.247,
+      "band": "high"
+    },
+    {
+      "url": "microsoft.com/search?q=test",
+      "score": 2.922,
+      "band": "high"
+    },
+    {
+      "url": "apple.com/login",
+      "score": 3.414,
+      "band": "high"
+    },
+    {
+      "url": "onlinesbi.sbi",
+      "score": 1.4,
+      "band": "elevated"
+    },
+    {
+      "url": "onlinesbi.sbi/",
+      "score": 1.4,
+      "band": "elevated"
+    },
+    {
+      "url": "onlinesbi.sbi/",
+      "score": 1.4,
+      "band": "elevated"
+    },
+    {
+      "url": "onlinesbi.sbi/login",
+      "score": 4.259,
+      "band": "high"
+    },
+    {
+      "url": "onlinesbi.sbi/search?q=test",
+      "score": 1.934,
+      "band": "elevated"
+    },
+    {
+      "url": "sbi.co.in/login",
+      "score": 2.4,
+      "band": "elevated"
+    },
+    {
+      "url": "icicibank.com/login",
+      "score": 2.234,
+      "band": "elevated"
+    },
+    {
+      "url": "irctc.co.in/login",
+      "score": 2.299,
+      "band": "elevated"
+    },
+    {
+      "url": "flipkart.com/login",
+      "score": 2.009,
+      "band": "elevated"
+    },
+    {
+      "url": "paytm.com/login",
+      "score": 4.17,
+      "band": "high"
+    },
+    {
+      "url": "paytm.com/search?q=test",
+      "score": 1.846,
+      "band": "elevated"
+    },
+    {
+      "url": "phonepe.com/login",
+      "score": 3.786,
+      "band": "high"
+    },
+    {
+      "url": "phonepe.com/search?q=test",
+      "score": 1.461,
+      "band": "elevated"
+    },
+    {
+      "url": "youtube.com",
+      "score": 1.345,
+      "band": "elevated"
+    },
+    {
+      "url": "youtube.com/",
+      "score": 1.345,
+      "band": "elevated"
+    },
+    {
+      "url": "youtube.com/",
+      "score": 1.345,
+      "band": "elevated"
+    },
+    {
+      "url": "youtube.com/login",
+      "score": 4.203,
+      "band": "high"
+    },
+    {
+      "url": "youtube.com/search?q=test",
+      "score": 1.879,
+      "band": "elevated"
+    },
+    {
+      "url": "linkedin.com/login",
+      "score": 2.886,
+      "band": "high"
+    },
+    {
+      "url": "zomato.com/login",
+      "score": 2.841,
+      "band": "high"
+    }
+  ]
+}
