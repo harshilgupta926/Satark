@@ -58,6 +58,8 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements.txt
           python -m pip install -r firstlight-api-requirements.txt
           python -m pip install pytest ruff==0.17.7
+          # File Guard YARA tests skip without this; install it so they run here too.
+          python -m pip install --only-binary=:all: -r requirements-yara.txt
 
       - name: Check dependency consistency
         run: python -m pip check
