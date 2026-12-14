@@ -129,3 +129,8 @@ Indian set found with an open licence, "Spam SMS in Hindi Language" (NIT Silchar
 10.21227/5y8x-n678, CC BY 4.0, 3,894 messages), needs a free IEEE sign-in to download, so it has not been run.
 Its messages are mostly Devanagari, which the current SMS model does not read (it uses Latin letters and digits);
 rules that use Hindi words still apply.
+
+Two other openly licensed Indian sets were checked and not used, because each mixes written-up or generated
+examples with real ones without marking which is which, and the project never trains or measures on such rows:
+`anmolshrivastav/scam-ham-india` (Apache-2.0; "real-world" rows merged with "augmented synthetic examples") and
+`bolewara/hinglish-scam-text-dataset` (CC BY 4.0; UCI SMS plus 63 hand-written Hinglish messages).
