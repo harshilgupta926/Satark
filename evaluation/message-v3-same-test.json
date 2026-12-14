@@ -1,0 +1,83 @@
+{
+  "test": "same held-out messages for both models; see ml/train_message_v3.py docstring",
+  "results": [
+    {
+      "model": "satark-message-v2 (live)",
+      "test_uci": {
+        "n_scam": 67,
+        "n_genuine": 448,
+        "roc_auc": 1.0,
+        "scam_high": 1.0,
+        "scam_elevated_or_high": 1.0,
+        "genuine_high": 0.0,
+        "genuine_elevated_or_high": 0.0402
+      },
+      "test_mishra": {
+        "n_scam": 401,
+        "n_genuine": 256,
+        "roc_auc": 0.9971,
+        "scam_high": 0.9751,
+        "scam_elevated_or_high": 0.995,
+        "genuine_high": 0.0117,
+        "genuine_elevated_or_high": 0.0977
+      },
+      "test_bd": {
+        "n_scam": 309,
+        "n_genuine": 209,
+        "roc_auc": 0.6128,
+        "scam_high": 0.2621,
+        "scam_elevated_or_high": 0.7573,
+        "genuine_high": 0.1962,
+        "genuine_elevated_or_high": 0.5837
+      },
+      "test_indian": {
+        "n_scam": 379,
+        "n_genuine": 383,
+        "roc_auc": 0.675,
+        "scam_high": 0.7625,
+        "scam_elevated_or_high": 0.9868,
+        "genuine_high": 0.4752,
+        "genuine_elevated_or_high": 0.9138
+      }
+    },
+    {
+      "model": "satark-message-v3 candidate",
+      "test_uci": {
+        "n_scam": 67,
+        "n_genuine": 448,
+        "roc_auc": 0.9904,
+        "scam_high": 0.9104,
+        "scam_elevated_or_high": 0.9552,
+        "genuine_high": 0.0,
+        "genuine_elevated_or_high": 0.0179
+      },
+      "test_mishra": {
+        "n_scam": 401,
+        "n_genuine": 256,
+        "roc_auc": 0.9987,
+        "scam_high": 0.9451,
+        "scam_elevated_or_high": 0.9875,
+        "genuine_high": 0.0078,
+        "genuine_elevated_or_high": 0.0156
+      },
+      "test_bd": {
+        "n_scam": 309,
+        "n_genuine": 209,
+        "roc_auc": 0.8567,
+        "scam_high": 0.2168,
+        "scam_elevated_or_high": 0.6375,
+        "genuine_high": 0.0096,
+        "genuine_elevated_or_high": 0.1435
+      },
+      "test_indian": {
+        "n_scam": 379,
+        "n_genuine": 383,
+        "roc_auc": 0.9629,
+        "scam_high": 0.8945,
+        "scam_elevated_or_high": 0.9868,
+        "genuine_high": 0.0914,
+        "genuine_elevated_or_high": 0.4178
+      }
+    }
+  ]
+}
