@@ -93,3 +93,20 @@ test('an OTP or PIN request is labelled phishing and an advance fee a scam', () 
   const fee = analyzeLocally('Your loan of Rs 2,00,000 is approved. Pay Rs 1,499 processing fee today to release it.', { includeLearnedModels: false });
   assert.equal(fee.threat_category, 'Scam');
 });
+
+test('round 5: an OTP typed on a link, broader OTP wording, and model-plus-rule agreement', () => {
+  const labels = (text, opts = { includeLearnedModels: false }) => analyzeLocally(text, opts).deterministic_signals;
+  assert.ok(labels('Bank alert: suspicious login attempt. Verify your identity with OTP 745312 at https://auth.mybank.co/verify.')
+    .includes('Asks you to type an OTP on a link'));
+  assert.ok(labels('Namaste, aapka a/c me Rs.2,750 ka auto-debit hua hai. Cancel karne ke liye OTP 274819 type karein.')
+    .includes('Asks you to use an OTP to stop a payment'));
+  assert.ok(labels('Your SBI account will be locked unless you verify your OTP 824761 within 5 minutes.')
+    .includes('Asks you to use an OTP to stop a payment'));
+  assert.ok(!labels('Your OTP for login is 591027. Never share it. Download our app from https://www.hdfcbank.com/app')
+    .includes('Asks you to type an OTP on a link'));
+  // Agreement needs a rule other than generic urgency or "do not share" advice.
+  const advice = analyzeLocally('ICICI Bank: Netbanking password reset request received. OTP holo 948210. Ei OTP karo sathe share korben na.');
+  assert.ok(!advice.deterministic_signals.includes('Wording model and a warning sign agree'));
+  const done = labels('Namaskar, ICICI Bank: Aapla PAN card ani Aadhaar link kelele KYC update safaltapoorvak poorn zale ahe. Dhanyawad.');
+  assert.ok(!done.includes('Threat to block an account, card or service'));
+});
