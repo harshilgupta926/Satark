@@ -46,7 +46,10 @@ test('media review bounds browser-local sampling and makes no authenticity claim
   assert.ok(source.includes('No file upload'));
   assert.match(source, /id="media-file"[\s\S]*?disabled=\{busy\}/, 'file selection must not replace a video during sampling');
   assert.ok(source.includes('video.currentSrc !== objectUrl'), 'late metadata/error events from a previous video must be ignored');
-  assert.ok(source.includes("extractImageFeatureStats(orig, compressedContext.getImageData(0, 0, grid, grid).data, grid)"));
+  assert.ok(source.includes('frameContext.drawImage(video, box.x, box.y, box.width, box.height, 0, 0, box.width, box.height)'),
+    'frames are scored on a native-resolution crop, not a downscaled preview');
+  assert.ok(source.includes('combineFrameScores('));
+  assert.ok(source.includes('not a verdict'));
   assert.ok(!source.includes('elaMean: 3.0'), 'video model input must not use a hard-coded ELA value');
   assert.ok(!source.includes('elaHighRatio: 0.03'), 'video model input must use measured JPEG residuals');
 });
@@ -60,6 +63,8 @@ test('image review keeps unavailable forensic measurements distinct from zero', 
   assert.ok(source.includes("inspection.flatRatio === null ? 'Unavailable'"));
   assert.ok(source.includes('Experimental image-forensic triage signal'));
   assert.ok(source.includes('never a verdict on whether the image is genuine'));
+  assert.ok(source.includes('A signal from pixel patterns, not a verdict.'));
+  assert.ok(source.includes("colorSpaceConversion: 'none'"), 'the model must see unconverted decoded pixels');
 });
 
 test('PDF marker copy identifies the bounded raw-byte inspection limit', async () => {

@@ -411,6 +411,31 @@
       },
       "previous_version": null,
       "limitations": "Static byte, string and header statistics of Windows PE files only; no imports, sections, signatures or behaviour. Trained on 2024 EMBER2024 records; drifts with new malware and packers. Advisory signal, not a probability or verdict; a low score never means safe."
+    },
+    {
+      "name": "satark-image-v2",
+      "task": "image-ai-generated",
+      "version": "2.0.0",
+      "status": "production",
+      "artifact": "ml/models/image-v2.json",
+      "sha256": "b2cf2b91e4e1a0a6fd4c4eabcf459432fb922e42673b50a1f59b89aee6a4eca4",
+      "artifact_bytes": 56069,
+      "architecture": "Gradient-boosted trees (150 trees, depth 3) over 67 integer pixel-residual features of a native-resolution centre crop (max 512x512)",
+      "training_dataset": "CommonCatalog CC-BY Flickr photos (CC BY) vs Open Image Preferences SD3.5 Large (Apache-2.0) and DiffusionDB SD 1.x (CC0-1.0); test FLUX.1-dev (Apache-2.0); external PD12M (public domain/CC0) vs Rapidata (Apache-2.0)",
+      "thresholds": {
+        "elevated": 0.301775,
+        "high": 1.927345
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9845262096774193,
+          "recall_high": 0.614,
+          "fpr_high": 0.004032258064516129
+        }
+      },
+      "previous_version": null,
+      "limitations": "Advisory signal from low-level pixel statistics; trained on a few generators; weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
     }
   ]
 }

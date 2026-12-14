@@ -8,8 +8,7 @@ test('results report the version of the model that produced them', () => {
   const stats = Object.fromEntries(MODELS.pdf.feature_names.map((k) => [k, 1]));
   assert.equal(scorePdf(stats).version, MODELS.pdf.name);
   assert.equal(scoreHost('secure-example.xyz').version, MODELS.url.name);
-  const image = { width: 128, height: 128, elaMean: 3, elaStd: 4, elaHighRatio: 0.03,
-    lapMean: 10, lapStd: 12, flatRatio: 0.4, satMean: 0.5 };
-  assert.equal(scoreImage(image), null);
-  assert.equal(Object.hasOwn(MODELS, 'image'), false);
+  const image = MODELS.image.feature_names.map(() => 0.1);
+  assert.equal(scoreImage(image).version, MODELS.image.name);
+  assert.equal(scoreImage(image).model, 'image');
 });
