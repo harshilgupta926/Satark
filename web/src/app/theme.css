@@ -5881,3 +5881,225 @@ html body .subpage > .panel, html body .subpage > .form-panel, html body .subpag
 html body .panel, html body .form-panel, html body .info-panel, html body .ledger { box-shadow: 4px 4px 0 #000 !important; }
 html body .lead, html body .subpage > .lead { font-size: 17px; margin-bottom: var(--ax-s5); }
 }
+
+/* ---- satark-motion-polish ----
+   Motion tokens and finishing states. Every UI feedback transition stays at or under
+   --ax-dur-slow (240 ms). Nothing here loops; loaders keep their own component styles. */
+:root {
+  --ax-dur-instant: 60ms;
+  --ax-dur-fast: 120ms;
+  --ax-dur-base: 180ms;
+  --ax-dur-slow: 240ms;
+  --ax-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ax-ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ax-ease-pixel: steps(3, end);
+  --ax-stagger: 45ms;
+  --ax-press: 3px;
+  --ax-lift: 2px;
+  --ax-rise: 8px;
+  --ax-hit: 40px;
+}
+
+/* Buttons: hover lifts by two pixels, press drops into the shadow (pixel "press"). */
+html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost, .mobile-nav-toggle) {
+  transition:
+    transform var(--ax-dur-fast) var(--ax-ease-pixel),
+    box-shadow var(--ax-dur-fast) var(--ax-ease-pixel),
+    background-color var(--ax-dur-fast) linear,
+    color var(--ax-dur-fast) linear,
+    border-color var(--ax-dur-fast) linear,
+    filter var(--ax-dur-fast) linear !important;
+  top: 0 !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost):is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(calc(var(--ax-lift) * -1));
+  filter: brightness(1.08);
+}
+html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost):active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(var(--ax-press));
+  box-shadow: 0 1px 0 #000 !important;
+  filter: none;
+  transition-duration: var(--ax-dur-instant) !important;
+}
+html body .btn-ghost:hover:not(:disabled), html body .mini-btn:hover:not(:disabled), html body .text-button:hover:not(:disabled) {
+  border-color: var(--ax-cyan) !important; color: var(--ax-cyan) !important;
+}
+html body :is(.btn, .mini-btn, .text-button, .btn-ghost):is(:disabled, [aria-disabled="true"]) {
+  transform: none !important; filter: none !important; cursor: not-allowed;
+}
+html body :is(.mini-btn, .text-button, .btn-ghost):disabled { opacity: .55; }
+html body :is(.btn, .mini-btn, .sentinel-primary, .sentinel-secondary)[aria-busy="true"] { cursor: progress; }
+html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn) svg { flex: none; }
+
+/* Navigation: a pixel underline draws in on hover and focus; the current page keeps its yellow block. */
+html body .nav-links a { position: relative; transition: color var(--ax-dur-fast) linear, border-color var(--ax-dur-fast) linear, background-color var(--ax-dur-fast) linear !important; }
+html body .nav-links a:not(.nav-cta):not([aria-current="page"])::before {
+  content: ""; position: absolute; left: var(--ax-s3); right: var(--ax-s3); bottom: 3px; height: 3px;
+  background: var(--ax-cyan); transform: scaleX(0); transform-origin: left center;
+  transition: transform var(--ax-dur-base) steps(4, end);
+}
+html body .nav-links a:not(.nav-cta):not([aria-current="page"]):is(:hover, :focus-visible)::before { transform: scaleX(1); }
+html body .nav-links a:not(.nav-cta):not([aria-current="page"]):hover { border-color: transparent !important; }
+html body .nav-links a.nav-cta { transition: transform var(--ax-dur-fast) var(--ax-ease-pixel), background-color var(--ax-dur-fast) linear !important; }
+html body .nav-links a.nav-cta:hover { transform: translateY(calc(var(--ax-lift) * -1)); }
+html body .nav-links a.nav-cta:active { transform: translateY(var(--ax-press)); box-shadow: 0 1px 0 #000 !important; }
+html body .mobile-nav-toggle {
+  min-height: 44px; padding: 0 var(--ax-s3); gap: var(--ax-s2);
+  background: var(--ax-bg-2) !important; color: var(--ax-ink) !important;
+  border: 3px solid var(--ax-line) !important; box-shadow: 0 3px 0 #000 !important;
+  font-family: var(--ax-body) !important; font-weight: 700; font-size: 16px;
+}
+html body .mobile-nav-toggle:hover { border-color: var(--ax-cyan) !important; color: var(--ax-cyan) !important; }
+html body .mobile-nav-toggle[aria-expanded="true"] { border-color: var(--ax-yellow) !important; color: var(--ax-yellow) !important; transform: translateY(2px); box-shadow: 0 1px 0 #000 !important; }
+@media (max-width: 920px) {
+  html body .nav-links-open {
+    background: #0a0726 !important; border: 3px solid var(--ax-line) !important; box-shadow: var(--ax-shadow) !important;
+    padding: var(--ax-s2) !important; margin-top: var(--ax-s2); gap: var(--ax-s1) !important;
+  }
+  html body .nav-links a { min-height: 44px; display: flex !important; align-items: center; }
+  html body .nav-links a.nav-cta { justify-content: center; margin-top: var(--ax-s2); }
+  html body .nav-links a:not(.nav-cta):not([aria-current="page"])::before { right: auto; width: 32px; }
+}
+@media (max-width: 920px) and (prefers-reduced-motion: no-preference) {
+  html body .nav-links-open { animation: ax-drop var(--ax-dur-base) var(--ax-ease-out) both !important; }
+  html body .nav-links-open > a { animation: ax-reveal var(--ax-dur-base) var(--ax-ease-out) both; }
+  html body .nav-links-open > a:nth-child(2) { animation-delay: calc(var(--ax-stagger) * 1); }
+  html body .nav-links-open > a:nth-child(3) { animation-delay: calc(var(--ax-stagger) * 2); }
+  html body .nav-links-open > a:nth-child(4) { animation-delay: calc(var(--ax-stagger) * 3); }
+  html body .nav-links-open > a:nth-child(5) { animation-delay: calc(var(--ax-stagger) * 4); }
+}
+
+/* Brand mark: the tilt nudge uses the shared timing. */
+html body .brand { min-height: 44px; display: inline-flex; align-items: center; }
+html body .brand-mark { transition: transform var(--ax-dur-fast) var(--ax-ease-pixel); }
+html body .brand:hover .brand-mark { transform: translate(-1px, -1px); }
+
+/* Section tabs on the learning pages match the arcade navigation. */
+html body .learn-tabs { gap: var(--ax-s3); margin-bottom: var(--ax-s5); }
+html body .learn-tab {
+  position: relative; min-height: 44px; justify-content: center;
+  background: var(--ax-bg-2) !important; border: 3px solid var(--ax-line) !important; box-shadow: var(--ax-shadow-sm);
+  color: var(--ax-ink-2) !important;
+  transition: transform var(--ax-dur-fast) var(--ax-ease-pixel), border-color var(--ax-dur-fast) linear, background-color var(--ax-dur-fast) linear, box-shadow var(--ax-dur-fast) var(--ax-ease-pixel) !important;
+}
+html body .learn-tab-label { font-family: var(--ax-body); font-weight: 700; font-size: 16px; color: var(--ax-ink); }
+html body .learn-tab-hint { color: var(--ax-ink-3); font-size: 13px; }
+html body .learn-tab:hover { border-color: var(--ax-cyan) !important; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #000; }
+html body .learn-tab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+html body .learn-tab.is-current, html body .learn-tab[aria-current="page"] { background: var(--ax-yellow) !important; border-color: #000 !important; }
+html body .learn-tab.is-current :is(.learn-tab-label, .learn-tab-hint), html body .learn-tab[aria-current="page"] :is(.learn-tab-label, .learn-tab-hint) { color: #000; }
+
+/* Disclosure cards (lessons, details) open with a short reveal. */
+html body .lesson-card { background: linear-gradient(180deg, var(--ax-panel-2), var(--ax-panel)) !important; border: 3px solid var(--ax-line) !important; box-shadow: var(--ax-shadow-sm); transition: border-color var(--ax-dur-fast) linear; }
+html body .lesson-card:hover, html body .lesson-card[open] { border-color: var(--ax-cyan) !important; }
+html body .lesson-card summary { min-height: 44px; }
+html body .lesson-card summary::after { color: var(--ax-yellow); font-family: var(--ax-px); font-size: 12px; }
+html body :is(.lesson-card, .result-details, details)[open] > :not(summary) { animation: ax-reveal var(--ax-dur-base) var(--ax-ease-out) both; }
+html body summary { cursor: pointer; }
+
+/* Form controls: hover, focus and choice states. */
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select) {
+  transition: border-color var(--ax-dur-fast) linear, box-shadow var(--ax-dur-fast) linear;
+}
+html body :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):hover:not(:disabled):not(:focus) { border-color: #7ff3ff !important; }
+html body :is(input, textarea, select):disabled { opacity: .6; cursor: not-allowed; }
+html body :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--ax-red) !important; }
+html body input:is([type="checkbox"], [type="radio"]) { accent-color: var(--ax-yellow); width: 20px; height: 20px; flex: none; box-shadow: none !important; cursor: pointer; }
+html body label:has(> input:is([type="checkbox"], [type="radio"])) { cursor: pointer; transition: border-color var(--ax-dur-fast) linear, background-color var(--ax-dur-fast) linear; }
+html body label:has(> input[type="radio"]:checked) { border-color: var(--ax-yellow) !important; }
+
+/* File inputs act as drop zones. The motion bridge marks a drag in progress and the hovered target. */
+html body input[type="file"] {
+  min-height: 56px; padding: var(--ax-s2) !important; cursor: pointer; max-width: 100%;
+  transition: border-color var(--ax-dur-fast) linear, background-color var(--ax-dur-fast) linear, box-shadow var(--ax-dur-fast) linear, transform var(--ax-dur-fast) var(--ax-ease-pixel);
+}
+html body input[type="file"]:hover:not(:disabled) { border-color: var(--ax-yellow) !important; background-color: #0b0920 !important; }
+html body input[type="file"]::file-selector-button { transition: transform var(--ax-dur-fast) var(--ax-ease-pixel), box-shadow var(--ax-dur-fast) var(--ax-ease-pixel); }
+html body input[type="file"]:hover::file-selector-button { transform: translateY(-1px); }
+html body input[type="file"]:active::file-selector-button { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+html[data-ax-dragging] body input[type="file"]:not(:disabled) { border-color: var(--ax-pink) !important; background-color: rgba(255, 61, 154, .08) !important; }
+html body input[type="file"][data-ax-dragover] {
+  border-style: solid !important; border-color: var(--ax-yellow) !important;
+  background-color: rgba(255, 210, 63, .1) !important; box-shadow: inset 2px 2px 0 #000, 0 0 0 3px var(--ax-yellow) !important;
+  transform: scale(1.01);
+}
+
+/* Reveal: results, status and alerts fade and slide in; warning signs arrive in sequence. */
+@keyframes ax-reveal { from { opacity: 0; transform: translateY(var(--ax-rise)); } to { opacity: 1; transform: none; } }
+@keyframes ax-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes ax-flash { 0% { transform: scale(1); } 40% { transform: scale(1.04); filter: brightness(1.25); } 100% { transform: scale(1); } }
+@keyframes ax-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  html body :is(.analysis-result, .success-message, .result-save, .finding-card) { animation: ax-reveal var(--ax-dur-slow) var(--ax-ease-out) both; }
+  html body .error-message { animation: ax-reveal var(--ax-dur-base) var(--ax-ease-out) both, ax-shake var(--ax-dur-slow) steps(4, end) var(--ax-dur-base) 1; }
+  html body :is(.analysis-progress, .hint[role="status"]:not(:empty)) { animation: ax-reveal var(--ax-dur-base) var(--ax-ease-out) both; }
+  html body .result-list > li { animation: ax-reveal var(--ax-dur-base) var(--ax-ease-out) both; }
+  html body .result-list > li:nth-child(2) { animation-delay: calc(var(--ax-stagger) * 1); }
+  html body .result-list > li:nth-child(3) { animation-delay: calc(var(--ax-stagger) * 2); }
+  html body .result-list > li:nth-child(4) { animation-delay: calc(var(--ax-stagger) * 3); }
+  html body .result-list > li:nth-child(5) { animation-delay: calc(var(--ax-stagger) * 4); }
+  html body .result-list > li:nth-child(6) { animation-delay: calc(var(--ax-stagger) * 5); }
+  html body .result-list > li:nth-child(n+7) { animation-delay: calc(var(--ax-stagger) * 6); }
+  html body .subpage > .panel, html body .subpage > .form-panel, html body .subpage > section { animation-duration: var(--ax-dur-slow) !important; }
+  html body [data-ax-flash] { animation: ax-flash var(--ax-dur-slow) steps(4, end) 1; }
+}
+html body .analysis-progress {
+  background: #05040f !important; border: 2px dashed var(--ax-violet) !important; box-shadow: none;
+  color: var(--ax-ink-2); font-family: var(--ax-term); font-size: 18px;
+}
+html body .lattice-loader .lattice-cell { border-radius: 0 !important; }
+html body .result-list li { transition: border-color var(--ax-dur-fast) linear, background-color var(--ax-dur-fast) linear; }
+html body .result-list li:hover { border-left-color: var(--ax-yellow); background: rgba(255, 210, 63, .04); }
+
+/* Cards and panels that link somewhere share one hover vocabulary. */
+html body .cart { transition: transform var(--ax-dur-fast) var(--ax-ease-pixel), box-shadow var(--ax-dur-fast) var(--ax-ease-pixel), border-color var(--ax-dur-fast) linear !important; animation-duration: var(--ax-dur-slow) !important; }
+html body .cart:active { transform: translate(2px, 2px) !important; box-shadow: 2px 2px 0 #000 !important; transition-duration: var(--ax-dur-instant) !important; }
+html body a.workspace-card { transition: transform var(--ax-dur-fast) var(--ax-ease-pixel), border-color var(--ax-dur-fast) linear !important; }
+html body a.workspace-card:hover { transform: translate(-2px, -2px); border-color: var(--ax-yellow) !important; }
+
+/* Tables: readable rows with a hover row highlight. */
+html body table tbody tr { transition: background-color var(--ax-dur-fast) linear; }
+html body table tbody tr:hover { background: rgba(139, 92, 255, .1); }
+html body .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Footer: compact pixel headings and comfortable link targets. */
+html body .footer-col h2 {
+  font-family: var(--ax-px) !important; font-size: 10px !important; letter-spacing: .08em; line-height: 1.6;
+  color: var(--ax-yellow) !important; text-transform: uppercase; text-shadow: 2px 2px 0 #000; margin: 0 0 var(--ax-s3);
+}
+html body .footer-col ul { gap: 0 !important; }
+html body .footer-col a, html body .footer-brand { display: inline-flex; align-items: center; min-height: 36px; text-decoration: none; transition: color var(--ax-dur-fast) linear, transform var(--ax-dur-fast) var(--ax-ease-pixel); }
+html body .footer-col a { color: var(--ax-ink-2) !important; }
+html body .footer-col a:hover { color: var(--ax-cyan) !important; transform: translateX(3px); }
+html body .footer-brand { font-family: var(--ax-px) !important; font-size: 12px; color: var(--ax-yellow) !important; gap: var(--ax-s2); }
+html body .footer-brand-mark {
+  display: inline-grid; place-items: center; width: 26px; height: 26px;
+  background: var(--ax-pink) !important; color: #000 !important; border: 2px solid #000 !important; box-shadow: 2px 2px 0 #000 !important; font-family: var(--ax-px); font-size: 11px;
+}
+html body .footer-blurb, html body .footer-legal { color: var(--ax-ink-3) !important; }
+
+/* Skip link slides into view on focus. */
+html body .skip-link { transition: transform var(--ax-dur-fast) var(--ax-ease-out); }
+
+/* Touch: hit targets of at least 40 px; drop hover lifts that would stick after a tap. */
+@media (max-width: 720px) {
+  html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost) { min-height: var(--ax-hit); }
+  html body :is(.mini-btn, .text-button) { display: inline-flex; align-items: center; justify-content: center; }
+  html body .footer-col a, html body .footer-brand { min-height: 44px; }
+  html body :is(select, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; }
+  html body .learn-tab { flex: 1 1 100%; }
+}
+@media (hover: none) {
+  html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost, .cart, .learn-tab, a.workspace-card):hover:not(:active) { transform: none !important; }
+}
+
+/* Reduced motion: no decorative motion in the product layer, and feedback is instant. */
+@media (prefers-reduced-motion: reduce) {
+  html body *, html body *::before, html body *::after {
+    animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+  }
+  html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .cart, .learn-tab, a.workspace-card, .footer-col a):hover { transform: none !important; }
+  html body > .cab-back .cab-floor, html body > .cab-front .cab-scan { animation: none !important; }
+}

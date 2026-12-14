@@ -7,6 +7,7 @@ import '@fontsource/pixelify-sans/700.css';
 import './theme.css';
 import ArcadeAtmosphere from '../components/arcade-atmosphere';
 import { ArcadeCabinetBack, ArcadeCabinetFront } from '../components/arcade-cabinet';
+import MotionBridge from '../components/motion-bridge';
 import SiteFooter from './site-footer';
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export const viewport: Viewport = { themeColor: '#090714', colorScheme: 'dark' }
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><ArcadeCabinetBack /><ArcadeAtmosphere />{children}<SiteFooter /><ArcadeCabinetFront /></body>
+      <body><ArcadeCabinetBack /><ArcadeAtmosphere />{children}<SiteFooter /><MotionBridge /><ArcadeCabinetFront /></body>
     </html>
   );
 }
