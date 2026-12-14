@@ -2,6 +2,7 @@
 // bit-for-bit compatible with the Python reference (ml/train_*.py); parity is enforced by tests.
 import urlModel from './models/url-host-v4.json' with { type: 'json' };
 import urlFullModel from './models/url-full-v1.json' with { type: 'json' };
+import popularDomains from './models/popular-domains.json' with { type: 'json' };
 import messageModel from './models/message-v2.json' with { type: 'json' };
 import emailModel from './models/email-v2.json' with { type: 'json' };
 import pdfModel from './models/pdf-v2.json' with { type: 'json' };
@@ -113,6 +114,17 @@ function unquoteLikePython(value) {
 
 const URL_EXTENSIONS = new Set(['php', 'html', 'htm', 'asp', 'aspx', 'jsp', 'cgi', 'js', 'exe', 'zip', 'apk', 'pdf', 'doc', 'docx', 'shtml']);
 
+const POPULAR = new Set(popularDomains.domains);
+
+// Same rule as registered_domain in ml/train_url_model.py.
+function registeredDomain(host) {
+  const parts = host.split('.');
+  if (parts.length >= 3 && parts[parts.length - 1].length === 2 && ['co', 'com', 'org', 'net', 'gov', 'ac', 'edu'].includes(parts[parts.length - 2])) {
+    return parts.slice(-3).join('.');
+  }
+  return parts.slice(-2).join('.');
+}
+
 export function urlPathTokens(rawPath, query) {
   const out = new Set();
   const path = rawPath.replace(/\/+$/, ''); // a trailing slash is cosmetic, as in the Python trainer
@@ -160,6 +172,9 @@ export function urlPathTokens(rawPath, query) {
 export function scoreUrl(rawUrl) {
   const parts = splitLikePython(rawUrl);
   if (!parts) return null;
+  // Most popular sites and brands' own domains get no learned link score (see ml/build_popular_domains.py);
+  // lookalikes of them are caught by the impersonation check instead.
+  if (POPULAR.has(registeredDomain(parts.host))) return { score: 0, band: 'low', model: 'popular_domain', version: MODELS.url_full.name };
   const tokens = hostTokens(hostDoc(parts.host));
   for (const token of urlPathTokens(parts.path, parts.query)) tokens.add(token);
   return { ...decide(MODELS.url_full, tokens), model: 'url_full', version: MODELS.url_full.name };

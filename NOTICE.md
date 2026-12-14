@@ -81,3 +81,7 @@ The email model's external evaluation uses parts of "Phishing Email Curated Data
 ## Indian Scam SMS (synthetic, audited) (evaluation only)
 
 The stress test of Indian-language scam messages uses "Indian Scam SMS (synthetic, audited)" (Hugging Face Ridham115/indian-scam-sms-synthetic-audited, revision 45e92c38), licensed under CC BY 4.0. It is downloaded at evaluation time and is not redistributed here.
+
+## Common Crawl URL index
+
+Benign deep-link URLs used to train and evaluate the full-URL model were sampled from the Common Crawl URL index (https://commoncrawl.org, terms of use: https://commoncrawl.org/terms-of-use). Only URLs are used; no page content is stored or redistributed.

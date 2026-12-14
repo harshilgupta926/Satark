@@ -58,7 +58,16 @@ def score_url(raw_url: str | None) -> dict[str, Any] | None:
     labels = parts[0].split(".")
     if any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-") for label in labels):
         return None
+    if _url.registered_domain(parts[0]) in _popular_domains():
+        # Most popular sites and brands' own domains get no learned link score (see ml/build_popular_domains.py);
+        # lookalikes of them are caught by the impersonation check instead.
+        return {"score": 0.0, "band": "low", "model": "popular_domain", "version": load_model("url_full")["name"]}
     return _decide(load_model("url_full"), _url_full.feature_tokens(parts), "url_full")
+
+
+@lru_cache(maxsize=None)
+def _popular_domains() -> frozenset[str]:
+    return frozenset(json.loads((MODEL_DIR / "popular-domains.json").read_text(encoding="utf-8"))["domains"])
 
 def score_message(raw_text: str | None) -> dict[str, Any] | None:
     """Score short SMS-like text with UCI-only weights and longer text with the email model."""

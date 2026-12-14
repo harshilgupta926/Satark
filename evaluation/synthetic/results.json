@@ -138,7 +138,8 @@
     "email": "satark-email-v2",
     "message": "satark-message-v2",
     "pdf": "satark-pdf-v2",
-    "url": "satark-url-host-v4"
+    "url": "satark-url-host-v4",
+    "url_full": "satark-url-full-v1"
   },
   "seed": 20261212
 }
