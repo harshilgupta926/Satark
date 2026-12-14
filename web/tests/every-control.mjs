@@ -50,6 +50,8 @@ const HEADINGS = {
   '/reset-password': /Secure access/,
   '/verify-email': /Confirm your/,
   '/accept-invitation': /Work together/,
+  '/privacy': /Privacy policy/,
+  '/terms': /Terms of service/,
 };
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -196,7 +198,8 @@ async function runViewport(browser, viewport) {
     let result;
     // Report it links to official Indian reporting channels only; nothing is fetched from them here.
     const official = ['https://cybercrime.gov.in', 'https://sancharsaathi.gov.in'];
-    if (href === 'tel:1930' || official.includes(url.origin)) result = 'ok';
+    // The terms page links to the AGPL source code, as the licence requires.
+    if (href === 'tel:1930' || official.includes(url.origin) || href === 'https://github.com/kaustubhdua/Satark') result = 'ok';
     else if (url.origin !== origin) result = `external link ${href} is not expected on SATARK pages`;
     else {
       const expected = HEADINGS[url.pathname];
@@ -304,7 +307,7 @@ async function runViewport(browser, viewport) {
     '/tools': async () => {
       const cards = page.locator('article.workspace-card');
       assert.equal(await cards.count(), 10);
-      assert.match(await textOf(cards.filter({ hasText: 'Link inspector' })), /never visited/);
+      assert.match(await textOf(cards.filter({ hasText: 'Link inspector' })), /never opened/);
       // The brand link on another page takes you home after its tilt.
       await click(page.getByRole('link', { name: /SATARK\./ }).first());
       await page.waitForURL(url => url.pathname === '/');
@@ -405,10 +408,9 @@ async function runViewport(browser, viewport) {
       await choose(savedRow.locator('select'), 'contained');
       await status('Case status updated').waitFor();
       assert.match(await savedRow.innerText(), /contained/);
-      // The row button's label carries the new status; load the case through it again.
-      await click(savedRow.getByRole('button'));
-      await status('Persistent case loaded from workspace storage.').waitFor();
+      // The row button's label carries the new status; it is the same button that was pressed above.
       await snap();
+      await markTouched(savedRow.getByRole('button'));
       // CSV import replaces the in-memory evidence after a confirmation.
       const confirmations = dialogs.length;
       await upload(page.locator('label.upload-trigger input[type=file]'), { name: 'auth-events.csv', mimeType: 'text/csv', buffer: csvBytes });
@@ -535,9 +537,19 @@ async function runViewport(browser, viewport) {
       assert.match(await result.locator('.pill').innerText(), /Phishing|Scam/i);
       // Known scam text: category, score and the specific warning signs.
       await fill(page.locator('#content'), fx.SCAM_TEXT);
+      // A bank message from a plain mobile number is a scam sign on its own.
+      await fill(page.locator('#sender'), '+91 98765 43210');
       await click(button(/Analyze content/));
       await result.waitFor();
       assert.match(await result.locator('.pill').innerText(), /Phishing|Scam/i);
+      assert.match(await result.innerText(), /mobile number|phone number/i);
+      const reportIt = result.locator('.report-it');
+      await resetClipboard();
+      await click(reportIt.getByRole('button', { name: 'Copy report summary' }));
+      await reportIt.getByText(/Copied/).waitFor();
+      assert.match(await clipboard(), /sbi-kyc-update\.xyz/);
+      await click(reportIt.getByRole('button', { name: 'Show summary' }));
+      assert.match(await reportIt.locator('pre').innerText(), /1930/);
       const score = Number(await result.getByRole('meter').getAttribute('aria-valuenow'));
       assert.ok(score >= 70, 'known scam must score high, got ' + score);
       const signs = await result.locator('.result-list > li strong').allInnerTexts();
@@ -725,6 +737,7 @@ async function runViewport(browser, viewport) {
       await resetClipboard();
       await click(button('Copy fingerprint'));
       await button('Fingerprint copied').waitFor();
+      await markTouched(button('Fingerprint copied'));
       assert.equal(await clipboard(), sha256(jpeg));
       await click(button('Extract screenshot text (local OCR)'));
       await result.getByText('Local screenshot OCR').waitFor({ timeout: 60_000 });
@@ -1008,10 +1021,22 @@ async function runViewport(browser, viewport) {
       await page.locator('#invitation-title', { hasText: 'Invitation not accepted' }).waitFor();
       assert.match(await page.locator('.auth-card').innerText(), /hosted SATARK service/);
     },
+
+    '/privacy': async () => {
+      assert.match(await page.locator('h1').innerText(), /Privacy policy/);
+      assert.match(await page.locator('main').innerText(), /Digital Personal Data Protection Act, 2023/);
+      assert.match(await page.locator('main').innerText(), /not uploaded to SATARK/);
+    },
+
+    '/terms': async () => {
+      assert.match(await page.locator('h1').innerText(), /Terms of service/);
+      assert.match(await page.locator('main').innerText(), /Results are guidance/);
+      assert.equal(await page.locator('main a[href="/privacy"]').count(), 1);
+    },
   };
 
   const order = ['/', '/tools', '/firstlight', '/cases', '/investigate', '/classroom', '/reports', '/url', '/qr', '/image-review', '/pdf-review',
-    '/media-review', '/file-guard', '/native-sensor', '/learn', '/challenge', '/login', '/reset-password', '/verify-email', '/accept-invitation'];
+    '/media-review', '/file-guard', '/native-sensor', '/learn', '/challenge', '/login', '/reset-password', '/verify-email', '/accept-invitation', '/privacy', '/terms'];
   for (const path of order) {
     if (only.length && !only.includes(path)) continue;
     await visit(path, scenarios[path]);

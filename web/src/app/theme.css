@@ -6174,3 +6174,10 @@ html body .hero-example-signs li::before { content: ""; position: absolute; left
 html body .hero-example-link { font-family: var(--ax-body); font-weight: 700; color: var(--ax-cyan, #22d3ee); text-decoration: none; justify-self: start; }
 html body .hero-example-link:hover, html body .hero-example-link:focus-visible { text-decoration: underline; }
 
+/* ---- privacy and terms ---- */
+html body .legal-page section { max-width: 72ch; margin-top: var(--ax-s6, 24px); }
+html body .legal-page section h2 { font-size: 18px; margin: 0 0 var(--ax-s3, 12px); }
+html body .legal-page section p, html body .legal-page section li { line-height: 1.65; }
+html body .legal-page section ul { padding-left: 1.2em; display: grid; gap: 6px; }
+html body .legal-page a { color: var(--ax-cyan, #19e6ff); }
+

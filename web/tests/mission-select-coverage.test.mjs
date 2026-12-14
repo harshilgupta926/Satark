@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const appDir = fileURLToPath(new URL('../src/app/', import.meta.url));
 const select = fs.readFileSync(new URL('../src/components/mission-select.tsx', import.meta.url), 'utf8');
-// Account utility pages are reached from the sign-in and e-mail flows, not the mission list.
-const utility = new Set(['api', 'login', 'accept-invitation', 'reset-password', 'verify-email']);
+// Account utility pages are reached from the sign-in and e-mail flows, and the legal pages
+// from the site footer, not the mission list.
+const utility = new Set(['api', 'login', 'accept-invitation', 'reset-password', 'verify-email', 'privacy', 'terms']);
 
 test('every user-facing route is selectable on the home screen', () => {
   const routes = fs.readdirSync(appDir, { withFileTypes: true })
