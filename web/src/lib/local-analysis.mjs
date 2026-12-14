@@ -216,6 +216,9 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
         evidence: riskyAttachments.map(item => item.filename).slice(0, 8).join(', '),
         explanation: 'The filename extension can execute code or contain active content; extension checks are not malware scanning.',
       });
+      for (const item of eml.headerChecks?.findings || []) signals.push({
+        category: 'email-mime', label: item.label, severity: item.severity, evidence: item.evidence, explanation: item.note,
+      });
     }
   }
 
