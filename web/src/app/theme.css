@@ -6354,3 +6354,6 @@ html body :is(input[type="text"], input[type="email"], input[type="password"], i
 html body .site-footer { position: relative; box-shadow: 0 -3px 0 #000, 0 -7px 0 rgba(255, 61, 154, .35) !important; }
 
 @media (prefers-reduced-motion: reduce) { html body .analysis-result { animation: none !important; } }
+
+/* Keep a scrolled-to result clear of the sticky top bar. */
+html body .analysis-result { scroll-margin-top: 90px; }
