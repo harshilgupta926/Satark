@@ -86,3 +86,10 @@ test('round 4: an OTP to stop a payment, regional power-cut threats and prize cl
     }
   }
 });
+
+test('an OTP or PIN request is labelled phishing and an advance fee a scam', () => {
+  const otp = analyzeLocally('Rs 38,450 debit ho chuka hai. Turant OTP 714532 enter karke cancel karein, varna paisa wapas nahi aayega.', { includeLearnedModels: false });
+  assert.equal(otp.threat_category, 'Phishing');
+  const fee = analyzeLocally('Your loan of Rs 2,00,000 is approved. Pay Rs 1,499 processing fee today to release it.', { includeLearnedModels: false });
+  assert.equal(fee.threat_category, 'Scam');
+});

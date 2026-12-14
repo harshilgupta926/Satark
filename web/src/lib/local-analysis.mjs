@@ -431,8 +431,14 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   const strongest = new Map();
   for (const item of unique) strongest.set(item.label, Math.max(strongest.get(item.label) || 0, points[item.severity] || 0));
   const score = Math.min(90, [...strongest.values()].reduce((sum, value) => sum + value, 0));
-  const credentialPressure = unique.some(item => item.label === 'Credential or secret-related language');
-  const paymentPressure = unique.some(item => item.label === 'Payment, prize, or transfer language');
+  // Requests for a code, PIN or bank details make it phishing; advance fees and fake prizes or jobs make it a scam.
+  const CREDENTIAL_SIGNS = ['Credential or secret-related language', 'Asks you to share an OTP or PIN',
+    'Asks you to use an OTP to stop a payment', 'Asks for bank or identity details'];
+  const PAYMENT_SIGNS = ['Payment, prize, or transfer language', 'Asks for a fee before you receive money or a parcel',
+    'Moves a prize claim to WhatsApp or Telegram', 'Moves you to Telegram or WhatsApp to earn money',
+    'Promises a fixed daily income', 'Instant loan with no documents or checks'];
+  const credentialPressure = unique.some(item => CREDENTIAL_SIGNS.includes(item.label));
+  const paymentPressure = unique.some(item => PAYMENT_SIGNS.includes(item.label));
   const impersonation = unique.some(item => item.category === 'impersonation');
   const coercion = unique.some(item => item.label === 'Police, court or legal threat' || item.label === 'Asks you to install a remote-access app');
   const category = credentialPressure || impersonation ? 'Phishing' : paymentPressure || coercion ? 'Scam' : unique.length ? 'Suspicious' : 'Needs review';
