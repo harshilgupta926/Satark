@@ -88,6 +88,7 @@ class AndroidOfflineContractTests(unittest.TestCase):
         pairs = (
             ("file_guard/engine.py", "android/app/src/main/python/file_guard/engine.py"),
             ("file_guard/agents.py", "android/app/src/main/python/file_guard/agents.py"),
+            ("file_guard/pickle_scan.py", "android/app/src/main/python/file_guard/pickle_scan.py"),
             ("file_guard/intelligence.py", "android/app/src/main/python/file_guard/intelligence.py"),
             ("file_guard/history.py", "android/app/src/main/python/file_guard/history.py"),
             ("file_guard/report.py", "android/app/src/main/python/file_guard/report.py"),
