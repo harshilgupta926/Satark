@@ -266,6 +266,30 @@ Whole product (`analyzeLocally`), score 40+ / 25+:
 A clear alarm (40+) still needs a second, different warning, so short Western spam rarely reaches it. 25+ marks a
 message to be careful with.
 
+## Indian SMS rules round 5, and model-plus-rule agreement
+
+- **OTP typed on a link (high):** a message with a link that asks you to enter or confirm an OTP.
+- **Broader OTP-to-stop-a-payment wording:** "type", "darj karein", "re-enter", "locked unless you verify your
+  OTP", and the order "cancel karne ke liye OTP ... type karein".
+- **Agreement (low):** added when a validated wording model (email v3 or SMS v3) is at its high band and a
+  separate medium or high rule also fired. Generic urgency and "do not share your OTP" advice do not count as
+  that rule, because genuine bank messages contain them.
+- **Completed-action wording:** "safaltapoorvak", "poorn zale" and "ho gaya hai" no longer count as an account
+  threat.
+
+Whole product, score 40+:
+
+| Messages | Round 4 | Round 5 |
+|---|---|---|
+| Indian synthetic holdout, scams | 56.5% | 66.2% |
+| Indian synthetic holdout, genuine | 1.0% | 1.3% (one more message of 383) |
+| UCI, Mishra & Soni, Bangladesh genuine (real, 9,884 texts) | 0% | 0% |
+| Mishra & Soni scams (real) | 2.8% | 9.9% |
+| Bangladesh scams (real, never trained) | 6.1% | 6.8% |
+| Enron genuine email | 0.07% | 0.09% |
+| CEAS genuine email | 2.57% | 2.58% |
+| Nazario 2019-2022 phishing (links stripped in this corpus) | 9.7% | 11.7% |
+
 ## Scoring change: each kind of warning counts once
 
 On the CEAS genuine test mail the whole product (`analyzeLocally`) raised a clear alarm (score 40+) on 14.8% of

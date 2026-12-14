@@ -52,7 +52,9 @@ const POWER_CUT = /\b(?:power|bijli|current|light|line|meter|connection)\b[^.!?\
 // Disconnection threats in Marathi, Telugu and Hindi wording ("supply band", "connection todnyat").
 const POWER_CUT_REGIONAL = /\b(?:power|bijli|current|light|connection|supply)\b[^.!?\n]{0,30}\b(?:band\s+(?:ho|kar|keli|hoga|honar|ho\s?jayega)\w*|tod\w*|kapl\w*|cut\s+(?:chest\w*|honar|hoil|karu))\b|(?:बिजली|लाइट|कनेक्शन)[^।!?\n]{0,30}(?:कट|काट|बंद कर)/gi;
 // Using an OTP to "cancel" or "stop" a payment, or entering one under a threat. Banks never ask for either.
-const OTP_TO_CANCEL = /\b(?:enter|use|verify|submit|provide|confirm|daal\w*|dal(?:ein|o|iye)|de(?:in|ijiye))\b[^.!?\n]{0,25}\botp\b[^.!?\n]{0,40}\b(?:cancel\w*|stop|reverse\w*|rok\w*|radd|reject\w*)\b|\b(?:cancel\w*|stop|reverse|rokne)\b[^.!?\n]{0,40}\b(?:enter|use|verify|share)\b[^.!?\n]{0,15}\botp\b|\botp\b[^.!?\n]{0,30}\b(?:enter|daal|dal|submit)\w*\b[^.!?\n]{0,30}\b(?:varna|warna|nahi to|otherwise|or else)\b|(?:OTP|ओटीपी)[^।!?\n]{0,30}(?:दर्ज|डाल)[^।!?\n]{0,20}(?:रद्द|रोक)/gi;
+const OTP_TO_CANCEL = /\b(?:enter|re-enter|type|use|verify|submit|provide|confirm|darj|daal\w*|dal(?:ein|o|iye)|de(?:in|ijiye))\b[^.!?\n]{0,25}\botp\b[^.!?\n]{0,40}\b(?:cancel\w*|stop|reverse\w*|rok\w*|radd|reject\w*)\b|\b(?:cancel\w*|stop|reverse|rokne)\b[^.!?\n]{0,40}\b(?:enter|use|verify|share)\b[^.!?\n]{0,15}\botp\b|\b(?:cancel\w*|stop|reverse|rokne)\b[^.!?\n]{0,30}\botp\b[^.!?\n]{0,15}\b(?:type|enter|daal|darj|dal|bhej|share)\w*|\botp\b[^.!?\n]{0,30}\b(?:enter|daal|dal|submit|darj|type)\w*\b[^.!?\n]{0,30}\b(?:varna|warna|nahi to|otherwise|or else|unless)\b|\b(?:locked|blocked|suspended|band)\b[^.!?\n]{0,30}\bunless\b[^.!?\n]{0,30}\b(?:verify|enter|share)\b[^.!?\n]{0,10}\botp\b|(?:OTP|ओटीपी)[^।!?\n]{0,30}(?:दर्ज|डाल)[^।!?\n]{0,20}(?:रद्द|रोक)/gi;
+// A link plus a request to enter or confirm an OTP. Genuine OTP messages never send you to a page to type it.
+const OTP_ON_LINK = /\b(?:enter|re-enter|type|verify|confirm|submit|darj|daal\w*)\b[^.!?\n]{0,40}\botp\b|\botp\b[^.!?\n]{0,20}\b(?:enter|type|darj|daal)\w*\b/i;
 const PRIZE_CLAIM = /\b(?:lottery|lucky draw|bumper prize|prize|winner|you (?:have )?won|jeet\w*|inaam|kbc)\b|(?:लॉटरी|इनाम|लकी ड्रा)/i;
 const SCHEDULED_OUTAGE = /\b(?:scheduled|maintenance|planned|shutdown for|work in your area)\b|(?:रखरखाव|अनुरक्षण)/i;
 // Signs that count as pressure, and signs that count as a way to act outside official channels.
@@ -66,7 +68,7 @@ const NO_FEE = /\b(?:late (?:payment )?(?:fee|charge)|emi)\b|\b(?:zero|no|nil|fr
 const TOLL_FREE = /\b(?:1800|1860)[\s-]?\d/;
 const DELIVERY_AGENT = /\bdelivery\s+(?:agent|boy|partner|executive|person)\b|\b(?:agent|rider)\s+(?:ka|er|cha|che)?\s*(?:number|no\.?)/i;
 const OTP_NOTICE = /\b(?:otp|code|pin)\b\D{0,20}\b\d{4,8}\b/i;
-const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|updated|verified|linked)|status:?\s*verified|thank you for)\b|(?:सफल|पूर्ण)/i;
+const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|updated|verified|linked)|status:?\s*verified|thank you for|safal\w*|yashasvi\w*|poorn (?:zale|hua|ho gaya)|ho gaya hai|sampann)\b|(?:सफल|पूर्ण)/i;
 
 // Genuine bank alerts say "never share your OTP"; a sentence with a negation is advice, not a request.
 const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
@@ -328,6 +330,13 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   }
   addCombined(signals, input, OFF_PLATFORM, PRIZE_CLAIM, 'Moves a prize claim to WhatsApp or Telegram', 'medium',
     'Genuine lotteries and contests do not ask winners to message a WhatsApp or Telegram number. These "prizes" lead to fee demands.');
+  if (signals.length < 30 && OTP_ON_LINK.test(input) && /https?:\/\/|\bwww\./i.test(input) && !signals.some(item => item.label === 'Asks you to use an OTP to stop a payment')) {
+    const match = input.match(OTP_ON_LINK);
+    if (!NEGATION.test(input.slice(Math.max(0, match.index - 25), match.index + match[0].length))) signals.push({
+      category: 'language', label: 'Asks you to type an OTP on a link', severity: 'high', evidence: excerpt(match[0]),
+      explanation: 'An OTP is typed only inside the bank or app that sent it. A message that sends you to a link to enter one is collecting it for someone else.',
+    });
+  }
   // Negation is checked only in the matched words and just before them ("never enter an OTP to cancel"), so a
   // threat later in the sentence ("warna paise wapas nahi aayenge") does not hide the request.
   for (const match of input.matchAll(OTP_TO_CANCEL)) {
@@ -385,6 +394,16 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     explanation: learnedMessage.model === 'email'
       ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
       : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
+  });
+  // Rules that genuine safety advice also triggers ("do not share your OTP", "urgent") do not count here.
+  const ADVICE_PRONE = ['Credential or secret-related language', 'Urgency or pressure language'];
+  // Two independent checks agreeing: a validated wording model at its high band and a medium or high rule
+  // (not a link-structure or model sign). Like the two link models agreeing, this adds a small amount.
+  if (signals.length < 30 && learnedMessage?.band === 'high' && (strongEmail || strongSms)
+      && signals.some(item => item.category === 'language' && (item.severity === 'medium' || item.severity === 'high')
+        && !ADVICE_PRONE.includes(item.label))) signals.push({
+    category: 'learned-model', label: 'Wording model and a warning sign agree', severity: 'low', evidence: excerpt(input, 120),
+    explanation: 'The wording model and a separate rule both point to a scam. Each can be wrong alone; together they are a stronger sign.',
   });
 
   const ipCandidates = input.match(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}/g) || [];
