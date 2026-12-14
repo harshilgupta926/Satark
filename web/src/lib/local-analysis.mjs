@@ -183,6 +183,19 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
       severity: learnedHost.band === 'high' ? 'medium' : 'low', evidence: parsed.evidence,
       explanation: 'A model trained on public phishing lists scored the link text. It does not open the page and can be wrong either way.',
     });
+    // Two independent models agreeing is much stronger than either alone: on held-out real data in December 2026,
+    // 46.6% of live phishing links and none of 3,802 genuine deep links had both in the high band (docs/MODEL_CARDS.md).
+    if (learnedHost?.model === 'url_full' && learnedHost.band === 'high') {
+      const hostOnly = scoreHost(parsed.hostname);
+      if (hostOnly?.band === 'high') {
+        const first = signals.find(item => item.label === 'Link looks like known phishing links' && item.evidence === parsed.evidence);
+        if (first) first.severity = 'high';
+      }
+      if (hostOnly?.band === 'high') signals.push({
+        category: 'learned-model', label: 'Its web address also matches known phishing sites', severity: 'high', evidence: parsed.evidence,
+        explanation: 'A second model that looks only at the web address agrees with the first. Together they are a strong sign; still check the site through the official app or by typing its address.',
+      });
+    }
     if (parsed.brand) signals.push({
       category: 'impersonation', label: 'Link pretends to belong to ' + parsed.brand.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
       explanation: brandExplanation(parsed.brand) + ' Open the brand’s app or type its address yourself instead.',

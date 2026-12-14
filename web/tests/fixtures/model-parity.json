@@ -3,86 +3,86 @@
   {
    "host": "google.com",
    "model": "url",
-   "score": -2.030157,
+   "score": -2.53728,
    "band": "low"
   },
   {
    "host": "paypal.com",
    "model": "url",
-   "score": 2.856853,
+   "score": 4.764474,
    "band": "high"
   },
   {
    "host": "github.com",
    "model": "url",
-   "score": -0.47163699999999986,
+   "score": -0.7576550000000002,
    "band": "low"
   },
   {
    "host": "paypa1-secure-login.000webhostapp.com",
    "model": "url",
-   "score": 13.280778,
+   "score": 17.892119,
    "band": "high"
   },
   {
    "host": "secure-update-account.xyz",
    "model": "url",
-   "score": 11.405939,
+   "score": 7.824203,
    "band": "high"
   },
   {
    "host": "login-microsoftonline.verify-id.top",
    "model": "url",
-   "score": 19.947141,
+   "score": 9.184697,
    "band": "high"
   },
   {
    "host": "192.168.1.10",
    "model": "url",
-   "score": 3.181603,
+   "score": 6.216148,
    "band": "high"
   },
   {
    "host": "203.0.113.7",
    "model": "url",
-   "score": 4.009734,
+   "score": 5.007611000000001,
    "band": "high"
   },
   {
    "host": "a.b.c.d.e.f.g.example.org",
    "model": "url",
-   "score": 0.44291499999999995,
+   "score": 0.129834,
    "band": "low"
   },
   {
    "host": "xn--80ak6aa92e.com",
    "model": "url",
-   "score": 0.023428000000000004,
+   "score": -3.0123689999999996,
    "band": "low"
   },
   {
    "host": "x",
    "model": "url",
-   "score": 1.104481,
+   "score": -1.1482100000000002,
    "band": "low"
   },
   {
    "host": "my-bank-0000000-verify.example.co.uk",
    "model": "url",
-   "score": 0.7731309999999999,
-   "band": "low"
+   "score": 1.454258,
+   "band": "elevated"
   },
   {
    "host": "ex_ample.com",
    "model": "url",
-   "score": -1.6590499999999997,
+   "score": -1.5267460000000002,
    "band": "low"
   },
   {
    "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.net",
    "model": "url",
-   "score": 2.103545,
-   "band": "elevated"
+   "score": 3.982414,
+   "band": "high"
   }
  ],
  "messages": [
