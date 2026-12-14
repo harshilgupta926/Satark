@@ -97,6 +97,11 @@ PDF OCR uses Tesseract.js and its WebAssembly core (Apache-2.0) with English tra
 must be checked against the source PDF. The pinned runtime and model assets are copied from package dependencies to
 same-origin static paths at build time; neither the source PDF nor page images are sent to an OCR provider.
 
+The PDF keyword counts on the Document review page (`web/src/lib/pdf-structure.mjs`) port the counting logic of
+pdfid.py 0.2.10 by Didier Stevens (https://DidierStevens.com), which its author placed in the public domain. pdfid
+itself is not bundled; `tests/test_pdf_structure_pdfid.py` compares the port against it when it is installed
+(source: `pdfid.py` in https://github.com/DidierStevens/DidierStevensSuite).
+
 ## Phishing Email Curated Datasets (evaluation only)
 
 The email model's external evaluation uses parts of "Phishing Email Curated Datasets" by Arifa Islam Champa, Md Fazle Rabbi and Minhaz F. Zibran (Zenodo, doi:10.5281/zenodo.8339691), licensed under CC BY 4.0. The data is downloaded at evaluation time and is not redistributed in this repository.
