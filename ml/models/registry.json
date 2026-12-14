@@ -367,8 +367,8 @@
       "name": "satark-url-full-v1",
       "task": "url-full-lexical",
       "version": "1.0.0",
-      "status": "production",
-      "artifact": "ml/models/url-full-v1.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "b82871bf610ed2dad3d8e9a4255fc4a06248cadbd40497a80ee06285a51e08a9",
       "artifact_bytes": 526302,
       "architecture": "binary-token-logistic-regression",
@@ -386,7 +386,8 @@
         }
       },
       "previous_version": null,
-      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
+      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict.",
+      "archived_artifact": "ml/models/archive/url-full-v1.json"
     },
     {
       "name": "satark-pe-static-v1",
@@ -488,6 +489,31 @@
       },
       "previous_version": "satark-url-host-v5",
       "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
+    },
+    {
+      "name": "satark-url-full-v2",
+      "task": "url-full-lexical",
+      "version": "2.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-full-v2.json",
+      "sha256": "834b2ff290a6d28c7fb0d14be3dbc85cf94063192092a96cc4a216923c5f4dcf",
+      "artifact_bytes": 526013,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "PhiUSIIL phishing URL dataset (UCI, CC BY 4.0); Majestic Million (CC BY 3.0); deep links sampled from the Common Crawl URL index (commoncrawl.org terms of use)",
+      "thresholds": {
+        "elevated": 1.21864,
+        "high": 3.02283
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9551,
+          "recall_high": 0.5967,
+          "fpr_high": 0.0063
+        }
+      },
+      "previous_version": "satark-url-full-v1",
+      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
     }
   ]
 }
