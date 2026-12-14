@@ -56,11 +56,11 @@ def image_pixel_cases():
 
 
 def build():
-    url_path = ROOT / "ml/models/url-host-v4.json"
+    url_path = ROOT / "ml/models/url-host-v6.json"
     message_path = ROOT / "ml/models/message-v2.json"
     um = json.loads(url_path.read_text()) if url_path.exists() else None
     mm = json.loads(message_path.read_text()) if message_path.exists() else None
-    em = json.loads((ROOT / "ml/models/email-v2.json").read_text())
+    em = json.loads((ROOT / "ml/models/email-v3.json").read_text())
     hosts = []
     for h in HOSTS:
         if um is None:

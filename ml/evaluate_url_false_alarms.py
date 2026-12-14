@@ -7,7 +7,7 @@ registered domains no candidate trained on. Popular is not the same as safe, so
 this estimates false alarms on ordinary sites; it is not an accuracy figure.
 
   python -m ml.evaluate_url_false_alarms --hosts ml/candidates/url-popular-holdout.txt \
-      --model ml/models/url-host-v4.json --model ml/candidates/url-host-candidate.json
+      --model ml/models/url-host-v6.json --model ml/candidates/url-host-candidate.json
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def main() -> None:
     path = Path(a.hosts)
     hosts = list(ranked_hosts(path))
     report = {"hosts_file": path.name, "hosts_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "models": {}}
-    for model_path in a.model or [str(ROOT / "ml/models/url-host-v4.json")]:
+    for model_path in a.model or [str(ROOT / "ml/models/url-host-v6.json")]:
         model = json.loads(Path(model_path).read_text(encoding="utf-8"))
         report["models"][Path(model_path).name] = evaluate(model, hosts)
     print(json.dumps(report, indent=1))

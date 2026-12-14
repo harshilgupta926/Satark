@@ -168,14 +168,24 @@ def main() -> int:
     ap.add_argument("--majestic", default="ml/.datasets/majestic/majestic_million.csv")
     ap.add_argument("--deeplinks", default="ml/.datasets/commoncrawl/benign_deeplinks_train.tsv")
     ap.add_argument("--deeplinks-holdout", default="ml/.datasets/commoncrawl/benign_deeplinks_holdout.tsv")
-    ap.add_argument("--live-model", default="ml/models/url-host-v4.json")
+    ap.add_argument("--live-model", default="ml/models/url-host-v6.json")
     ap.add_argument("--out", default="ml/candidates/url-full-candidate.json")
-    ap.add_argument("--name", default="satark-url-full-v1")
+    ap.add_argument("--name", default="satark-url-full-v2")
     ap.add_argument("--report", default="evaluation/url-full-candidate.json")
+    ap.add_argument("--extra-phishing", default="",
+                    help="Plain list of phishing URLs, one per line (e.g. Phishing.Database phishing-links-ACTIVE.txt, MIT)")
+    ap.add_argument("--extra-phishing-cap", type=int, default=200000,
+                    help="Deterministic sample size from the extra list (lowest SHA-256 of each URL)")
     a = ap.parse_args()
     rng = random.Random(SEED)
 
     phishing, legitimate = read_phiusiil(Path(a.phiusiil))
+    if a.extra_phishing:
+        lines = [l.strip() for l in Path(a.extra_phishing).read_text(encoding="utf-8", errors="replace").splitlines()]
+        lines = sorted({l for l in lines if l.startswith(("http://", "https://"))}, key=lambda l: hashlib.sha256(l.encode()).hexdigest())
+        extra = [p for p in (split_url(l) for l in lines[: a.extra_phishing_cap]) if p]
+        print(f"extra phishing URLs from {a.extra_phishing}: {len(extra)}")
+        phishing = phishing + extra
     majestic = [(h, "", "") for h in dict.fromkeys(host_model.load(a.majestic))]
     deeplinks = read_deeplinks(Path(a.deeplinks))
     reserved = lambda parts: host_model.reserved_for_evaluation(host_model.registered_domain(parts[0]))  # noqa: E731

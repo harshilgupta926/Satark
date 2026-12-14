@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyzeLocally } from '../src/lib/local-analysis.mjs';
+import { scoreMessage } from '../src/lib/learned-models.mjs';
+
+const severityOf = (result, label) => result.evidence.find(e => e.label === label)?.severity;
+
+test('the validated email model (v3) high band counts as a serious sign', () => {
+  const email = 'Dear valued customer, we have detected unusual sign-in activity on your mailbox account. Kindly verify '
+    + 'your account details within 24 hours to avoid suspension of your email services. Follow the instructions below '
+    + 'to validate your mailbox and restore full access. Failure to comply will result in permanent deactivation of your '
+    + 'account. Regards, Mail Administrator Help Desk Team';
+  const model = scoreMessage(email);
+  assert.equal(model.version, 'satark-email-v3');
+  assert.equal(model.band, 'high');
+  assert.equal(severityOf(analyzeLocally(email), 'Email wording resembles scam messages'), 'high');
+});
+
+test('the live SMS model (v2) high band stays a weak sign', () => {
+  const alone = 'URGENT! You have won a 1 week FREE membership in our 100,000 Prize Jackpot! Txt the word CLAIM to 81010';
+  const model = scoreMessage(alone);
+  assert.equal(model.version, 'satark-message-v2');
+  assert.equal(model.band, 'high');
+  const result = analyzeLocally(alone);
+  const others = result.evidence.filter(e => e.category !== 'learned-model').length;
+  assert.equal(severityOf(result, 'Wording resembles scam messages'), others ? 'medium' : 'low');
+  assert.ok(!result.deterministic_signals.includes('Wording model and a warning sign agree'));
+});

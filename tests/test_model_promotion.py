@@ -98,8 +98,11 @@ class PromotionTests(unittest.TestCase):
 
     def test_check_candidate_on_real_production_models_has_no_blockers(self):
         root = Path(__file__).resolve().parents[1]
-        for name in ("url-host-v4", "message-v2", "email-v2"):
-            report = check_candidate(json.loads((root / "ml/models" / f"{name}.json").read_text()), None)
+        for name in ("url-host-v6", "message-v2", "email-v3"):
+            # email-v3 passed the gate with a written leakage review, recorded in promotions.jsonl.
+            review = "see ml/models/promotions.jsonl" if name == "email-v3" else ""
+            report = check_candidate(json.loads((root / "ml/models" / f"{name}.json").read_text()), None,
+                                     ack_high_metric=review)
             self.assertEqual(report["blockers"], [], name)
 
 

@@ -272,13 +272,30 @@ async function runViewport(browser, viewport) {
       await page.waitForFunction(() => location.hash === '#main-content');
       // Mission cartridges: arrow keys move focus between them.
       const carts = page.locator('a.cart');
-      assert.equal(await carts.count(), 15);
+      assert.equal(await carts.count(), 6, 'World 1 shows its six cartridges');
       await carts.first().focus();
       await page.keyboard.press('ArrowRight');
       assert.equal(await carts.nth(1).evaluate(el => el === document.activeElement), true, 'ArrowRight must move to the next cartridge');
       await page.keyboard.press('End');
       assert.equal(await carts.last().evaluate(el => el === document.activeElement), true, 'End must move to the last cartridge');
+      assert.match(await carts.last().innerText(), /Video frame sampler/);
+      // World tabs: click, and arrow keys between tabs, as in the ARIA tabs pattern.
+      const tab = name => page.getByRole('tab', { name });
+      let total = 6;
+      for (const [name, count] of [[/World 2/, 5], [/World 3/, 3], [/World 4/, 1]]) {
+        await click(tab(name));
+        assert.equal(await tab(name).getAttribute('aria-selected'), 'true');
+        assert.equal(await carts.count(), count);
+        total += count;
+      }
+      assert.equal(total, 15, 'all fifteen cartridges are reachable through the tabs');
       assert.match(await carts.last().innerText(), /File Guard/);
+      await tab(/World 4/).focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await tab(/World 1/).evaluate(el => el === document.activeElement && el.getAttribute('aria-selected') === 'true'), true, 'ArrowRight wraps to World 1');
+      await page.keyboard.press('End');
+      assert.equal(await tab(/World 4/).getAttribute('aria-selected'), 'true');
+      await click(tab(/World 1/));
       // Brand mark on the home page scrolls to the top and stays home.
       await page.evaluate(() => window.scrollTo(0, 600));
       await click(page.getByRole('link', { name: /SATARK\./ }).first());
@@ -555,6 +572,20 @@ async function runViewport(browser, viewport) {
       assert.match(await reportIt.locator('pre').innerText(), /1930/);
       await click(reportIt.getByRole('button', { name: 'Hide summary' }));
       assert.equal(await reportIt.locator('pre').count(), 0);
+      // "Is this result wrong?": saved on the device, text only with consent, downloadable and deletable.
+      const feedback = result.locator('.result-feedback');
+      await act(feedback.getByLabel(/Include the message text/), l => l.check());
+      await click(feedback.getByRole('button', { name: 'It is genuine' }));
+      await feedback.getByText('Saved on this device.').waitFor();
+      const reports = await download(feedback.getByRole('button', { name: /Download my reports \(1\)/ }));
+      assert.equal(reports.name, 'satark-result-reports.json');
+      const saved = JSON.parse(reports.bytes.toString('utf8')).reports;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].person_says, 'genuine');
+      assert.match(saved[0].text, /sbi-kyc-update\.xyz/);
+      await click(feedback.getByRole('button', { name: 'Delete my reports' }));
+      await feedback.getByText('Your saved reports were deleted from this device.').waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem('satark-result-feedback-v1')), null);
       const score = Number(await result.getByRole('meter').getAttribute('aria-valuenow'));
       assert.ok(score >= 70, 'known scam must score high, got ' + score);
       const signs = await result.locator('.result-list > li strong').allInnerTexts();
@@ -967,15 +998,23 @@ async function runViewport(browser, viewport) {
       await click(button('Reset progress'));
       await click(button('Yes, erase it'));
       await page.locator('h1', { hasText: 'Spot the scam' }).waitFor();
-      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 0 \/ 100/);
+      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 0 \/ 100/i);
       // Results view buttons: replay, level map and dashboard.
+      const playLevelOne = async () => {
+        for (let i = 0; i < level.length; i++) {
+          await page.locator('#sc-q').filter({ hasText: level[i].question.slice(0, 40) }).waitFor();
+          await page.locator('.sc-option').nth(level[i].answer).click();
+          await page.getByRole('button', { name: i + 1 < level.length ? 'Next question' : 'Finish level' }).click();
+        }
+        await page.locator('h1', { hasText: 'Level cleared.' }).waitFor();
+      };
       await click(button('Start level 1'));
-      for (let i = 0; i < level.length; i++) {
-        await page.locator('#sc-q').filter({ hasText: level[i].question.slice(0, 40) }).waitFor();
-        await page.locator('.sc-option').nth(level[i].answer).click();
-        await page.getByRole('button', { name: i + 1 < level.length ? 'Next question' : 'Finish level' }).click();
-      }
-      await page.locator('h1', { hasText: 'Level cleared.' }).waitFor();
+      await playLevelOne();
+      await click(button('Dashboard'));
+      await page.locator('h1', { hasText: 'Welcome back, agent.' }).waitFor();
+      await click(button('Level map'));
+      await click(page.locator('.sc-level').first());
+      await playLevelOne();
       await click(button('Replay level 1'));
       await page.locator('#sc-q').waitFor();
       await click(button('Exit level'));

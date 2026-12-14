@@ -1,0 +1,28 @@
+{
+ "test_hosts": 37448,
+ "phishing": 17000,
+ "models": {
+  "url-host-v4.json": {
+   "roc_auc": 0.8775,
+   "high": {
+    "recall": 0.3559,
+    "false_positive_rate": 0.0116
+   },
+   "elevated": {
+    "recall": 0.5345,
+    "false_positive_rate": 0.0534
+   }
+  },
+  "url-host-v5-candidate.json": {
+   "roc_auc": 0.903,
+   "high": {
+    "recall": 0.4681,
+    "false_positive_rate": 0.0107
+   },
+   "elevated": {
+    "recall": 0.6116,
+    "false_positive_rate": 0.047
+   }
+  }
+ }
+}

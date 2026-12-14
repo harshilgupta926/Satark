@@ -6,20 +6,20 @@ triage signals, never calibrated probabilities or safety verdicts.
 
 | Model | Name | Training examples | Test ROC-AUC | Recall (high) | False-positive rate (high) |
 |---|---|---:|---:|---:|---:|
-| URL hostname | `satark-url-host-v4` | 123,626 | 0.9261 | 0.6296 | 0.0094 |
+| URL hostname | `satark-url-host-v6` | 731,488 | 0.9128 | 0.5732 | 0.0120 |
 | Short message | `satark-message-v2` | 5,145 | 0.9776 | 0.9359 | 0.0046 |
-| E-mail | `satark-email-v2` | 6,160 | 0.9715 | 0.8275 | 0.0206 |
+| E-mail | `satark-email-v3` | 68,052 | 0.9974 | 0.9895 | 0.0163 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |
 | Windows executable (static) | `satark-pe-static-v1` | 279,870 | 0.9969 | 0.9625 | 0.0140 |
-| AI-generated image | `satark-image-v2` | 3,408 (+ recompressed copies) | 0.9845 (unseen generator); external 0.9055 | 0.6140 (external 0.1925) | 0.0040 (external 0.0050) |
+| AI-generated image | `satark-image-v3` | 15 generator families + 4,378 photos (+ recompressed copies) | 0.9303 (unseen generator families); external 0.9066 | 0.4308 (external 0.3725) | 0.0133 (external 0.0067) |
 
 Held-out metrics come from each active model file's `metrics` block. Data sources and terms are in `NOTICE.md`.
 The former `satark-url-host-v1/v2`, `satark-message-v1` and `satark-image-v1` artifacts were withdrawn, and the superseded `satark-email-v1` and `satark-pdf-v1` artifacts and the v1 PDF trainer were deleted. The
 active URL v4 weights use PhiUSIIL phishing hosts (CC BY 4.0) against PhiUSIIL and Majestic Million (CC BY 3.0)
 legitimate hosts, balanced within each host label count (61,813 per class, registered-domain-disjoint split). The
-message v2 weights use the privacy-minimized SMS Spam Collection (exact duplicates removed).
-The old Tranco composite and short-email mirror are not used. The image model (`satark-image-v2`) uses only
-licence-checked CC BY, CC0/public-domain and Apache-2.0 images, with a generator-disjoint test and a separate external
+message v2 weights use the privacy-minimized SMS Spam Collection (exact duplicates removed). A v3 trained partly on LLM-written messages was withdrawn before release; synthetic text is never used for training (see docs/MODEL_CARDS.md).
+The old Tranco composite and short-email mirror are not used. The image model (`satark-image-v3`) uses only
+licence-checked CC BY, CC0/public-domain, Apache-2.0 and CDLA-Permissive-2.0 images, with a generator-disjoint test and a separate external
 set; it is weak on unseen generator families and recompressed images (see `docs/MODEL_CARDS.md`). The candidate
 workflow uploads review branches; promotion remains a separate, tested code change.
 
@@ -120,3 +120,17 @@ The shared `training_validation.py` rejects empty or single-class train/validati
 The parity fixture checks that JavaScript and Python inference agree for saved feature examples. It does not validate raw-file preprocessing parity, source/campaign leakage or detection quality on current threats.
 
 Never present an advisory score as a calibrated probability or safety verdict.
+
+## Checking SMS detection on your own real messages
+
+`node web/scripts/evaluate-sms-csv.mjs <file.csv>` scores a labelled CSV of messages through the whole product
+(nothing leaves the machine) and reports how often scams and genuine messages reach each score band. The only real
+Indian set found with an open licence, "Spam SMS in Hindi Language" (NIT Silchar, IEEE DataPort DOI
+10.21227/5y8x-n678, CC BY 4.0, 3,894 messages), needs a free IEEE sign-in to download, so it has not been run.
+Its messages are mostly Devanagari, which the current SMS model does not read (it uses Latin letters and digits);
+rules that use Hindi words still apply.
+
+Two other openly licensed Indian sets were checked and not used, because each mixes written-up or generated
+examples with real ones without marking which is which, and the project never trains or measures on such rows:
+`anmolshrivastav/scam-ham-india` (Apache-2.0; "real-world" rows merged with "augmented synthetic examples") and
+`bolewara/hinglish-scam-text-dataset` (CC BY 4.0; UCI SMS plus 63 hand-written Hinglish messages).
