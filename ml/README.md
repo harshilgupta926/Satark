@@ -6,7 +6,7 @@ triage signals, never calibrated probabilities or safety verdicts.
 
 | Model | Name | Training examples | Test ROC-AUC | Recall (high) | False-positive rate (high) |
 |---|---|---:|---:|---:|---:|
-| URL hostname | `satark-url-host-v4` | 123,626 | 0.9261 | 0.6296 | 0.0094 |
+| URL hostname | `satark-url-host-v5` | 409,800 | 0.9030 | 0.4681 | 0.0107 |
 | Short message | `satark-message-v2` | 5,145 | 0.9776 | 0.9359 | 0.0046 |
 | E-mail | `satark-email-v2` | 6,160 | 0.9715 | 0.8275 | 0.0206 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |

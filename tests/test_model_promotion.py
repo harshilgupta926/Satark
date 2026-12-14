@@ -98,7 +98,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_check_candidate_on_real_production_models_has_no_blockers(self):
         root = Path(__file__).resolve().parents[1]
-        for name in ("url-host-v4", "message-v2", "email-v2"):
+        for name in ("url-host-v5", "message-v2", "email-v2"):
             report = check_candidate(json.loads((root / "ml/models" / f"{name}.json").read_text()), None)
             self.assertEqual(report["blockers"], [], name)
 

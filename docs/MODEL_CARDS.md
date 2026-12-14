@@ -32,18 +32,18 @@ training is separate from production inference; no workflow promotes a candidate
   high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
   including the brand-impersonation check, and other evidence.
 
-### Candidate satark-url-host-v5 (December 2026, not yet promoted)
+### satark-url-host-v5 (December 2026, in production; replaces v4)
 
 - **Change:** phishing hosts from PhiUSIIL plus 393,234 live phishing hostnames from Phishing.Database `phishing-domains-ACTIVE` (MIT, snapshot 2026-12-14); up to 400,000 hosts per class and 60,000 features (v4: 120,000 and 20,000). Benign data, split rule and balancing are unchanged.
 - **Same held-out split for both models** (registered-domain disjoint from v5's training data; v4 may have trained on some of these hosts, which favours v4), `evaluation/url-host-v5-same-split.json`:
 
   | | ROC-AUC | High band recall | High band FPR | Elevated recall | Elevated FPR |
   |---|---|---|---|---|---|
-  | v4 (production) | 0.8775 | 35.6% | 1.16% | 53.5% | 5.34% |
-  | v5 candidate | 0.9030 | 46.8% | 1.07% | 61.2% | 4.70% |
+  | v4 (previous) | 0.8775 | 35.6% | 1.16% | 53.5% | 5.34% |
+  | v5 (production) | 0.9030 | 46.8% | 1.07% | 61.2% | 4.70% |
 
 - **False alarms on held-out popular sites** (reserved half of Majestic Million, `evaluation/url-host-v5-popular-false-alarms.json`), high band: ranks 1,001–10,000 1.07% → 0.65%; 10,001–100,000 1.08% → 0.67%; 100,001–1,000,000 1.35% → 1.08%; top 1,000 unchanged (3.96%, and these get no learned score in the product).
-- **Status:** the promotion gate compares against v4's recorded metrics from v4's own, easier test split and reports a regression. Promoting needs the owner's override with the same-split evidence above. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
+- **Status:** promoted on 2026-12-14 with the owner's approval. The gate's regression check compares against v4's recorded metrics from v4's own, easier test split, so it was overridden with the same-split evidence above (recorded in `ml/models/promotions.jsonl`). v5's own test metrics (0.9030 / 46.8% / 1.07%) are lower than v4's recorded 0.9261 / 63.0% / 0.94% only because v5's test split includes live-feed hosts. The v4 section above is kept as history; v4 is archived in `ml/models/archive/` for rollback. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
 
 ## satark-url-full-v1 — whole-link advisory
 

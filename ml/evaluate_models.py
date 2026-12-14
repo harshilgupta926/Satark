@@ -152,7 +152,7 @@ def main() -> None:
             results.append({"task": "sms", **eval_sms(mp, sms_data)})
 
     if uci_phish.is_file() and uci_benign.is_file():
-        for mp in (Path("ml/models/url-host-v4.json"), Path("ml/candidates/url-host-candidate.json")):
+        for mp in (Path("ml/models/url-host-v5.json"), Path("ml/candidates/url-host-candidate.json")):
             if mp.is_file():
                 results.append({"task": "url_uci_phiusiil", **eval_url(mp, uci_phish, uci_benign)})
 
