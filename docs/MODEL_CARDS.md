@@ -32,7 +32,31 @@ training is separate from production inference; no workflow promotes a candidate
   high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
   including the brand-impersonation check, and other evidence.
 
-### satark-url-host-v5 (December 2026, in production; replaces v4)
+### satark-url-host-v6 (December 2026, in production; replaces v5)
+
+- **Problem found in v4 and v5:** benign training hosts were almost all bare registered domains, while phishing hosts often have subdomains, so words such as `docs`, `help`, `login` or `auth` in a subdomain read as phishing. On 215,411 genuine subdomain hosts from the Chrome UX Report (evaluation-reserved half), the high band flagged 35.7% (v4) and 32.0% (v5).
+- **Change:** benign hosts now also include the Chrome UX Report top-1M origins of November 2026 (CC BY 4.0, Google; via zakird/crux-top-lists), with every registered domain in the evaluation-reserved half removed. Phishing hosts as v5. 365,744 hosts per class after balancing (cap 400,000), 60,000 features.
+- **Held-out results** (v6's registered-domain-disjoint test split: 46,973 phishing, 35,366 genuine hosts):
+
+  | | ROC-AUC | Caught at 1% false alarms | Caught at 5% false alarms | Genuine CrUX subdomain hosts flagged high |
+  |---|---|---|---|---|
+  | v4 | 0.8544 | 32.4% | 54.0% | 35.7% |
+  | v5 | 0.8960 | 48.2% | 63.2% | 32.0% |
+  | v6 | 0.9128 | 56.0% | 67.8% | 0.81% |
+
+  At its own high threshold v6 catches 57.3% at 1.2% false alarms on this split. High-band false alarms on reserved Majestic homepages: top 1,000 2.71% (v5 3.96%), ranks 1,001–1,000,000 0.71–1.14% (v5 0.65–1.08%).
+- **Promoted** through the gate with no override on 2026-12-14.
+
+**Product rule added with v6: two link models agreeing.** When the whole-link model and the hostname model both put a link in the high band, both signs count as serious, which takes a bare link to a score of 40+. Held out from both models' training (2026-12-14):
+
+| Set | Score 40+ before | Score 40+ after |
+|---|---|---|
+| 15,000 live phishing links (Phishing.Database, domains in v6's test split) | 0.4% | 45.7% |
+| 3,802 genuine deep and sign-in links (Common Crawl, reserved domains) | 0.0% | 0.03% |
+| 40,000 genuine subdomain homepages (CrUX, reserved half) | — | 0.56% |
+| 40,000 genuine popular homepages (Majestic, reserved half) | — | 0.14% |
+
+### satark-url-host-v5 (December 2026, replaced by v6 the same day)
 
 - **Change:** phishing hosts from PhiUSIIL plus 393,234 live phishing hostnames from Phishing.Database `phishing-domains-ACTIVE` (MIT, snapshot 2026-12-14); up to 400,000 hosts per class and 60,000 features (v4: 120,000 and 20,000). Benign data, split rule and balancing are unchanged.
 - **Same held-out split for both models** (registered-domain disjoint from v5's training data; v4 may have trained on some of these hosts, which favours v4), `evaluation/url-host-v5-same-split.json`:

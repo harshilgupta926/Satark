@@ -141,6 +141,7 @@ def main():
     ap.add_argument("--name", default="satark-url-host-v1", help="Model name recorded in the artifact (must match ml/promote.py --name)")
     ap.add_argument("--per-class", type=int, default=120000)
     ap.add_argument("--max-features", type=int, default=MAX_FEATURES)
+    ap.add_argument("--benign-limit", type=int, default=400000)
     ap.add_argument("--phish-source", default="user-provided phishing host list; see provenance manifest")
     ap.add_argument("--benign-source", default="user-provided benign host list; see provenance manifest")
     ap.add_argument("--benign-ranked", action="store_true", help="Set only when benign input is popularity-ranked")
@@ -156,7 +157,7 @@ def main():
     rng = random.Random(SEED)
 
     phish = sorted(set(load(a.phish)))
-    benign_ranked = load(a.benign, 400000)  # popularity ranked: keep order for the top-k false-positive check
+    benign_ranked = load(a.benign, a.benign_limit)  # popularity ranked: keep order for the top-k false-positive check
     benign_ranked = list(dict.fromkeys(benign_ranked))
     reserved = set()
     if a.extra_benign:
