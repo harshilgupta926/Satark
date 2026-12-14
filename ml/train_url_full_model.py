@@ -168,7 +168,7 @@ def main() -> int:
     ap.add_argument("--majestic", default="ml/.datasets/majestic/majestic_million.csv")
     ap.add_argument("--deeplinks", default="ml/.datasets/commoncrawl/benign_deeplinks_train.tsv")
     ap.add_argument("--deeplinks-holdout", default="ml/.datasets/commoncrawl/benign_deeplinks_holdout.tsv")
-    ap.add_argument("--live-model", default="ml/models/url-host-v4.json")
+    ap.add_argument("--live-model", default="ml/models/url-host-v5.json")
     ap.add_argument("--out", default="ml/candidates/url-full-candidate.json")
     ap.add_argument("--name", default="satark-url-full-v1")
     ap.add_argument("--report", default="evaluation/url-full-candidate.json")

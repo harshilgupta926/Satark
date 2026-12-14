@@ -341,8 +341,8 @@
       "name": "satark-url-host-v4",
       "task": "url-hostname-lexical",
       "version": "4.0.0",
-      "status": "production",
-      "artifact": "ml/models/url-host-v4.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "b0851639d8c40d58c65c73be2c5bc90a4b199950e543a6a282c0a67ead82006b",
       "artifact_bytes": 347746,
       "architecture": "binary-token-logistic-regression",
@@ -360,7 +360,8 @@
         }
       },
       "previous_version": "satark-url-host-v3",
-      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md.",
+      "archived_artifact": "ml/models/archive/url-host-v4.json"
     },
     {
       "name": "satark-url-full-v1",
@@ -436,6 +437,31 @@
       },
       "previous_version": null,
       "limitations": "Advisory signal from low-level pixel statistics; trained on a few generators; weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
+    },
+    {
+      "name": "satark-url-host-v5",
+      "task": "url-hostname-lexical",
+      "version": "5.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-host-v5.json",
+      "sha256": "5dd32b463256b7d226ba85f4a06fbddc59f4df8549f3d52c74ff0f5aca74d287",
+      "artifact_bytes": 1050828,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "",
+      "thresholds": {
+        "elevated": 1.141836,
+        "high": 2.447845
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9030196970220014,
+          "recall_high": 0.4681176470588235,
+          "fpr_high": 0.010710093896713615
+        }
+      },
+      "previous_version": "satark-url-host-v4",
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
     }
   ]
 }

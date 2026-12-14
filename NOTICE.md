@@ -19,8 +19,9 @@ redistributed by this repository.
 
 | Model | Source | Terms |
 |---|---|---|
-| satark-url-host-v4 | UCI PhiUSIIL Phishing URL (Website), dataset ID 967; locally reduced to hostnames | CC BY 4.0; attribute Prasad and Chandra (2024), DOI 10.1016/j.cose.2023.103545 |
-| satark-url-host-v4 | Majestic Million (Majestic-12 Ltd), additional legitimate hosts; half of its registered domains kept out of training for evaluation | CC BY 3.0; attribute Majestic, https://majestic.com/reports/majestic-million |
+| satark-url-host-v5 | UCI PhiUSIIL Phishing URL (Website), dataset ID 967; locally reduced to hostnames | CC BY 4.0; attribute Prasad and Chandra (2024), DOI 10.1016/j.cose.2023.103545 |
+| satark-url-host-v5 | Majestic Million (Majestic-12 Ltd), additional legitimate hosts; half of its registered domains kept out of training for evaluation | CC BY 3.0; attribute Majestic, https://majestic.com/reports/majestic-million |
+| satark-url-host-v5 | Phishing.Database `phishing-domains-ACTIVE` snapshot of 2026-12-14 (393,234 phishing hostnames) | MIT; Copyright (c) Phishing Database contributors, https://github.com/Phishing-Database/Phishing.Database |
 | satark-message-v2 | UCI SMS Spam Collection, dataset ID 228; privacy-minimized derivative | CC BY 4.0; attribute Almeida and Hidalgo (2011), DOI 10.24432/C5CC84 |
 | satark-email-v2 | Apache SpamAssassin + Dizzzy0x00/LLMGen-Phishing-Email-Dataset + darkknight25/phishing_benign_email_dataset | Apache-2.0 + Apache-2.0 + MIT |
 | satark-pdf-v2 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
