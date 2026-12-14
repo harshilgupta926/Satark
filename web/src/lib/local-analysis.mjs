@@ -23,6 +23,33 @@ const UTILITY_CUTOFF = /\b(?:electricity|bijli|power|light|gas) (?:connection|su
 const PARCEL_HOLD = /\b(?:parcel|package|courier|shipment|consignment)\b[^.!?\n]{0,60}\b(?:held|on hold|customs|undelivered|address (?:is )?(?:incomplete|incorrect|invalid)|clearance|redeliver\w*|re-?schedule)\b|(?:पार्सल|कूरियर)[^।!?\n]{0,40}(?:रोका|कस्टम|शुल्क|अधूरा)/ig;
 const PRIZE_HI = /\b(?:jeet(?:a|e|i)|jeeta hai|inaam|lucky draw|lucky winner|you have won|aapne jeet\w*)\b|(?:लॉटरी|इनाम|जीता|जीते|लकी ड्रा)/ig;
 const OTP_REQUEST = /\b(?:share|send|tell|forward|bata(?:o|iye|ein|yein|en|de)?|bhej(?:o|iye|ein|en|de)?)\b[^.!?\n]{0,20}\b(?:otp|code|pin)\b|\b(?:otp|code|pin)\b[^.!?\n]{0,25}\b(?:share kar\w*|bata\w*|bhej\w*|send (?:it|me|us))\b|(?:ओटीपी|OTP)[^।!?\n]{0,25}(?:बताएं|बताइए|बताओ|भेजें|भेजो|शेयर कर)/ig;
+// Patterns from public Indian fraud advisories (RBI "BE(A)WARE", CERT-In, cybercrime.gov.in). Each one
+// needs two parts together, so a genuine bill, EMI or delivery alert that mentions a fee or a number alone
+// does not match.
+// 1. Advance fee: money must be paid first to receive a loan, prize, refund or parcel.
+const FEE_DEMAND = /\b(?:processing|verification|registration|release|clearance|customs|activation|handling|insurance|transfer|documentation|unlock|claim)\s+(?:fee|fees|charge|charges|duty|amount)\b|\b(?:fee|charge|shulk)\b[^.!?\n]{0,30}\b(?:pay|jama|transfer|bhej\w*|de(?:na|ni|ein)?|diye|dite|pathate|kar(?:o|ein|iye))\b|(?<!(?:amazon|google|samsung|apple|phone|paytm) )\b(?:pay|jama kar\w*|transfer kar\w*)\b[^.!?\n]{0,25}(?:₹|rs\.?|inr|taka)\s?\d|शुल्क[^।!?\n]{0,30}(?:जमा|भुगतान|भेज)|(?:₹|रुपये)[^।!?\n]{0,20}(?:शुल्क|जमा कर)/i;
+const FEE_BENEFIT = /\b(?:loan|prize|lottery|won|winner|jeet\w*|jeta\w*|jetecho|inaam|reward|bonus|cashback|refund|claim|parcel|package|courier|shipment|delivery|release|job|salary|credit limit|crorepati|kbc)\b|(?:लॉटरी|इनाम|पार्सल|कूरियर|लोन|जीत|पैकेज|डिलीवरी)/i;
+// 2. A personal mobile number given as the way to fix a bank, power, parcel or KYC problem. Official
+//    helplines are toll-free (1800/1860) or short codes, not ten-digit mobile numbers.
+const MOBILE_NUMBER = /(?:\+91[\s-]?|\b0?)[6-9]\d{4}[\s-]?\d{5}\b/;
+const CONTACT_VERB = /\b(?:call|contact|ring|whatsapp|message|msg|ping|sampark|baat kar\w*|phone kar\w*|call kar\w*|cheyyandi|korun|bolun|reply)\b|(?:संपर्क|कॉल करें|फोन करें)/i;
+const SERVICE_CONTEXT = /\b(?:bank|a\/c|account|card|upi|transaction|debit\w*|kyc|aadhaa?r|pan|electricity|bijli|power|meter|current bill|light|connection|parcel|courier|package|delivery|loan|refund|sim|officer|executive|customer care|helpline)\b|(?:बैंक|खाता|बिजली|पार्सल|कूरियर|केवाईसी|लोन)/i;
+// 3. Moving the conversation to Telegram or WhatsApp to earn money.
+const OFF_PLATFORM = /\b(?:t\.me\/\S+|telegram|whatsapp)\b/i;
+const EARNING = /\b(?:earn\w*|kama\w*|income|salary|payout|profit|per day|daily|job|task|work from home|ghar baithe|part[- ]?time)\b|(?:कमा|कमाई|नौकरी)/i;
+// 4. "Instant loan, no documents" offers, the usual route to illegal lending apps.
+const LOAN_NO_CHECKS = /\b(?:loan|credit|taka|paisa|rupees?)\b[^.!?\n]{0,90}\b(?:no documents?|without (?:any )?documents?|zero documentation|documents? (?:chara|nahi|ki zaroorat nahi)|bina (?:kisi )?documents?|no cibil|without cibil|no guarantor|guarantor chara|paper ?work chara|konokom papers? lagbe na|instant (?:approval|disbursal))\b/gi;
+// 5. Earnings quoted per day, a hallmark of task scams.
+const DAILY_EARNINGS = /\b(?:daily|per day|roz|rozana|din ke)\b[^.!?\n]{0,25}\d[\d,]{2,}|\d[\d,]{2,}\s*(?:tak\s*)?(?:daily|per day|roz|rozana)\b|\b\d[\d,]{2,}\s*se\s*\d[\d,]{2,}\s*tak\s*kama\w*/gi;
+const CODE_REQUEST = /\b(?:code|otp)\b[^.!?\n]{0,70}\b(?:bhej\s*de|bhej\s*do|send\s+(?:it|me|back)|forward\s+kar\w*)\b|\b(?:provide|give|tell)\s+(?:us\s+|me\s+)?(?:the\s+)?(?:otp|code)\b/gi;
+
+// Exclusions that keep genuine notices quiet.
+const NO_FEE = /\b(?:late (?:payment )?(?:fee|charge)|emi)\b|\b(?:zero|no|nil|free of|without(?: any)?|waived)\s+(?:processing\s+|joining\s+)?(?:fee|fees|charges?)\b|\b(?:koi|bina)\s+(?:processing\s+)?(?:fee|charge)\b|(?:fee|charge)s?\s+(?:nahi|nahin|waived)\b/i;
+const TOLL_FREE = /\b(?:1800|1860)[\s-]?\d/;
+const DELIVERY_AGENT = /\bdelivery\s+(?:agent|boy|partner|executive|person)\b|\b(?:agent|rider)\s+(?:ka|er|cha|che)?\s*(?:number|no\.?)/i;
+const OTP_NOTICE = /\b(?:otp|code|pin)\b\D{0,20}\b\d{4,8}\b/i;
+const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|updated|verified|linked)|status:?\s*verified|thank you for)\b|(?:सफल|पूर्ण)/i;
+
 // Genuine bank alerts say "never share your OTP"; a sentence with a negation is advice, not a request.
 const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
 const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
@@ -90,6 +117,13 @@ function addMatches(input, regex, category, label, severity, signals,
       explanation,
     });
   }
+}
+
+// Two-part rule: fires once, quoting the first part, only when the second part is also present.
+function addCombined(signals, input, first, second, label, severity, explanation) {
+  if (signals.length >= 30) return;
+  const match = input.match(first);
+  if (match && second.test(input)) signals.push({ category: 'language', label, severity, evidence: excerpt(match[0]), explanation });
 }
 
 // Links whose domain imitates a known brand (look-alike letters, typos, extra hyphens or words,
@@ -227,12 +261,16 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   // The stricter OTP_REQUEST rule below still checks every sentence of such a message.
   if (!SHARING_ADVICE.test(input)) {
     for (const sentence of input.split(/[.!?।\n]+/)) {
-      if (!NEGATION.test(sentence)) addMatches(sentence, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
+      // "Your delivery OTP is 834271" hands you a code; it does not ask for one.
+      if (!NEGATION.test(sentence) && !OTP_NOTICE.test(sentence)) addMatches(sentence, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
     }
   }
   addMatches(input, PAYMENT, 'language', 'Payment, prize, or transfer language', 'low', signals);
-  addMatches(input, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
-    'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
+  // "KYC updated successfully" is a confirmation, not a threat.
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!DONE_NOTICE.test(sentence)) addMatches(sentence, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
+      'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
+  }
   addMatches(input, LEGAL_THREAT, 'language', 'Police, court or legal threat', 'high', signals,
     'Police and courts do not demand payment or arrest anyone over a call or message. A “digital arrest” is always a scam.');
   addMatches(input, REMOTE_ACCESS, 'language', 'Asks you to install a remote-access app', 'high', signals,
@@ -246,6 +284,22 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   addMatches(input, PARCEL_HOLD, 'language', 'Parcel held or address problem', 'low', signals,
     'Fake delivery messages ask for a small fee or your details. Track parcels only in the courier\'s official app or site.');
   addMatches(input, PRIZE_HI, 'language', 'Payment, prize, or transfer language', 'low', signals);
+  if (!NO_FEE.test(input)) addCombined(signals, input, FEE_DEMAND, FEE_BENEFIT, 'Asks for a fee before you receive money or a parcel', 'high',
+    'Paying a "processing", "verification" or "customs" fee to receive a loan, prize or parcel is advance-fee fraud. Genuine lenders and couriers deduct charges or bill them officially.');
+  if (MOBILE_NUMBER.test(input) && CONTACT_VERB.test(input) && SERVICE_CONTEXT.test(input) && !TOLL_FREE.test(input) && !DELIVERY_AGENT.test(input)) {
+    signals.push({ category: 'language', label: 'Asks you to contact a personal mobile number', severity: 'medium', evidence: excerpt(input.match(MOBILE_NUMBER)[0], 20),
+      explanation: 'Banks, power companies and couriers use toll-free helplines listed on their official sites, not ten-digit mobile numbers sent by text.' });
+  }
+  addCombined(signals, input, OFF_PLATFORM, EARNING, 'Moves you to Telegram or WhatsApp to earn money', 'medium',
+    'Job and task scams move the chat to Telegram or WhatsApp, pay small amounts first, then demand deposits.');
+  addMatches(input, LOAN_NO_CHECKS, 'language', 'Instant loan with no documents or checks', 'medium', signals,
+    'Regulated lenders check identity and credit. "No documents" loans usually come from illegal apps that harvest contacts and harass borrowers. Check the lender on the RBI list.');
+  addMatches(input, DAILY_EARNINGS, 'language', 'Promises a fixed daily income', 'medium', signals,
+    'Offers of a fixed amount per day for simple online tasks are a common scam.');
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!NEGATION.test(sentence)) addMatches(sentence, CODE_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
+      'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');
+  }
   for (const sentence of input.split(/[.!?।\n]+/)) {
     if (!NEGATION.test(sentence)) addMatches(sentence, OTP_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
       'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');

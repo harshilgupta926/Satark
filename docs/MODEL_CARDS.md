@@ -243,7 +243,16 @@ Two changes made the difference, and neither was fitted to this set:
 - **Weaker wording model on its own:** the SMS and email wording models were trained on non-Indian messages, so alone they now count as a low sign, and their partial band shows only when a rule also fired.
 - **New rules from public Indian advisories (CERT-In, RBI, cybercrime.gov.in):** task and job scams, electricity disconnection, parcel holds, Hinglish and Hindi account threats, prize wording, and requests for an OTP. Genuine "never share your OTP" advice is excluded.
 
-Scams scoring 40+ remain low (18%), so a missing warning on an Indian SMS is not reassurance.
+**December 2026, second round (advance fee, personal numbers, task scams).** To avoid fitting the set, it was split by the first hex digit of `row_id`: 0–7 is the development half (418 scams, 400 genuine) used to read misses and tune rules; 8–f is the holdout half (379 scams, 383 genuine), read only for the final numbers below.
+
+| Holdout half | Scams with any warning | Scams scoring 40+ | Genuine with any warning | Genuine scoring 40+ |
+|---|---|---|---|---|
+| Before | 90.2% | 17.7% | 49.6% | 0.8% |
+| After | 91.6% | 33.8% | 48.3% | 0.8% |
+
+New two-part rules, each from public RBI, CERT-In and cybercrime.gov.in advisories: a fee demanded before a loan, prize, refund or parcel is released (high); a ten-digit mobile number offered to fix a bank, power, parcel or KYC problem, skipped for toll-free 1800/1860 numbers and delivery agents (medium); Telegram or WhatsApp plus earnings (medium); no-document instant loans (medium); fixed daily earnings (medium); casual requests to forward a code (high). Noise from older rules was cut: an OTP given with its digits ("Delivery OTP: 834271") and "KYC updated successfully" no longer count as a request or a threat; offers saying "zero processing fee" and EMI or late-fee reminders are excluded from the fee rule. Whole set after: scams 40+ 36.0%, any 90.6%; genuine 40+ 0.5%, any 46.4%.
+
+Scams scoring 40+ are still about a third, so a missing warning on an Indian SMS is not reassurance. The set is LLM-written; real messages will differ.
 
 ### Lookalike-domain and SMS sender checks (rules, not models)
 
