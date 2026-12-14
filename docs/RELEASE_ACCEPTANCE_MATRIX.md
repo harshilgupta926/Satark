@@ -81,4 +81,20 @@ Owner-run acceptance steps are listed in [OWNER_ACCEPTANCE_RUNBOOK.md](OWNER_ACC
 
 Since the 2026-12-11 status: detection rules moved to version 1.2.0 (slow and distributed guessing, package-build and lone-IRC false-alarm reductions) with a second author-labelled holdout (precision 0.79, recall 0.73 on 15 scenarios; see `docs/DETECTION_EVALUATION.md`); the Linux sensor gained process lineage, redacted command lines, persistence-path and privilege indicators; IP block requests are capped per hour and per sensor and duplicate in-flight blocks are refused; signed intelligence packs, a model promotion gate and synthetic stress sets were added; superseded v1 models and the v1 PDF trainer were removed; a test now fails if the web app calls an API path nothing serves. Nothing in this update changes the NOT RELEASE-ACCEPTED decisions above: they still need the owner-run hardware, signing and hosted checks.
 
-Not implemented (decision, not oversight): additional live response actions (process kill, file quarantine, service control). Each would run with host privileges chosen by a server-approved command and cannot be verified without a disposable Linux host, so they are left out rather than shipped untested. The URL-host model's tendency to flag benign prefixed hostnames is documented in `docs/MODEL_CARDS.md` and is not fixed.
+Additional live response actions (process kill, file quarantine, service stop) are now implemented, off by default and enabled per host (PR #290, hardened per `docs/reviews/2026-12-13-endpoint-actions-security-review.md`). Their Linux tests run in Ubuntu CI; a live run on a disposable systemd host is **NOT TESTED** and is required before they are enabled anywhere. The URL-host model's tendency to flag benign prefixed hostnames is reduced by `satark-url-full-v1` and the popular-domain rule (see `docs/MODEL_CARDS.md`).
+
+## 2026-12-14 additions (PR #293)
+
+| Gate | Status | Evidence / limitation |
+|---|---|---|
+| Full-URL model (`satark-url-full-v1`) | PASS | Promotion gate; held-out real deep links, sign-in pages and homepages in `evaluation/url-full-shipped.json`; Python/browser parity test |
+| Executable model (`satark-pe-static-v1`) | PASS | Temporal EMBER2024 test in `evaluation/pe_model/`; feature parity on real Windows files |
+| Image model (`satark-image-v2`) | PASS (advisory) | Held-out and external tests in `evaluation/image_model_report.json`; never evaluated on real video frames |
+| UPI QR warnings and Report it | PASS | Unit tests and `web/tests/upi-report-browser.mjs` |
+| Email header analysis and Outlook .msg | PASS | `web/tests/email-headers.test.mjs` (synthetic fixtures) |
+| PDF structure table | PASS | Counts match pdfid 0.2.10 on 56 files (`tests/test_pdf_structure_pdfid.py`) |
+| Sender headers and lookalike domains | PASS | Unit tests; 0.17% flagged on Majestic top 10k (`evaluation/lookalike-majestic-top10k.json`) |
+| Hosted journey (sign-up to MFA, cases, evidence, reports, FIRSTLIGHT) | PASS (local) | `web/tests/hosted-journey.mjs` against a local API, worker and SMTP sink; real SMTP/S3/hosted MFA NOT TESTED |
+| Every-control browser test | NOT TESTED | Draft on branch `web/every-button-test-wip` |
+| Endpoint actions on a live Linux host | NOT TESTED | Needs a disposable systemd host |
+
