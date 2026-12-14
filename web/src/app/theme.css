@@ -6311,3 +6311,40 @@ html body a.workspace-card:hover, html body .workspace-card:focus-within { box-s
 }
 html body .workspace-grid { gap: 32px !important; }
 @media (max-width: 640px) { html body .hero-stack { width: calc(100% - 24px); margin-right: 0; } }
+
+/* ==== Depth pass 2: extruded type, a floating HUD, recessed screens ==== */
+
+/* Headings are extruded: a stepped side in the accent colour, then a black base. */
+html body .subpage > h1, html body .sentinel-hero h1 {
+  text-shadow: 1px 1px 0 var(--ax-pink), 2px 2px 0 var(--ax-pink), 3px 3px 0 #b0236c, 4px 4px 0 #b0236c, 6px 6px 0 #000 !important;
+}
+html body .sentinel-hero h1 .dawn-text {
+  text-shadow: 1px 1px 0 var(--ax-violet), 2px 2px 0 var(--ax-violet), 3px 3px 0 #5b3bc4, 4px 4px 0 #5b3bc4, 6px 6px 0 #000 !important;
+}
+html body :is(.eyebrow, .sentinel-overline) { box-shadow: 3px 3px 0 #000, 6px 6px 0 rgba(139, 92, 255, .45) !important; }
+
+/* The header floats above the page like a HUD. */
+html body .topbar { box-shadow: 0 3px 0 #000, 0 7px 0 rgba(139, 92, 255, .35), 0 12px 28px rgba(0, 0, 0, .55) !important; }
+
+/* Panels are raised; what sits inside them is a screen set into the panel. */
+html body :is(.form-panel, .panel, .auth-card) :is(.notice-panel, .analysis-result, .finding-card, .case-note, .empty-state, .local-review-stat) {
+  background: linear-gradient(180deg, #0b0922, #100c2e) !important;
+  box-shadow: inset 4px 4px 0 #000, inset -2px -2px 0 rgba(255, 255, 255, .06), inset 0 0 40px rgba(25, 230, 255, .06) !important;
+}
+/* A fresh result pops forward out of its screen. */
+html body .analysis-result { animation: result-pop 260ms steps(5, end) both; }
+@keyframes result-pop {
+  0% { transform: scale(.96) translateY(10px); opacity: 0; }
+  60% { transform: scale(1.01) translateY(-2px); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* Inputs are recessed slots. */
+html body :is(input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], textarea, select):not([type="checkbox"]):not([type="radio"]) {
+  box-shadow: inset 3px 3px 0 #000, inset -1px -1px 0 rgba(255, 255, 255, .08) !important;
+}
+
+/* The footer is the cabinet base: a lit edge and a floor that falls away. */
+html body .site-footer { position: relative; box-shadow: 0 -3px 0 #000, 0 -7px 0 rgba(255, 61, 154, .35) !important; }
+
+@media (prefers-reduced-motion: reduce) { html body .analysis-result { animation: none !important; } }
