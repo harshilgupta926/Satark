@@ -27,7 +27,7 @@ const OTP_REQUEST = /\b(?:share|send|tell|forward|bata(?:o|iye|ein|yein|en|de)?|
 // needs two parts together, so a genuine bill, EMI or delivery alert that mentions a fee or a number alone
 // does not match.
 // 1. Advance fee: money must be paid first to receive a loan, prize, refund or parcel.
-const FEE_DEMAND = /(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s*(?:ka\s+|ki\s+|cha\s+)?(?:fee|fees|charges?|shulk)\b|(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s+deposit\b|\bdeposit\s+(?:kar\w*|now|today)\b|\b(?:processing|verification|registration|release|clearance|customs|activation|handling|insurance|transfer|documentation|unlock|claim)\s+(?:fee|fees|charge|charges|duty|amount)\b|\b(?:fee|charge|shulk)\b[^.!?\n]{0,30}\b(?:pay|jama|transfer|bhej\w*|de(?:na|ni|ein)?|diye|dite|pathate|kar(?:o|ein|iye))\b|(?<!(?:amazon|google|samsung|apple|phone|paytm) )\b(?:pay|jama kar\w*|transfer kar\w*)\b[^.!?\n]{0,25}(?:₹|rs\.?|inr|taka)\s?\d|शुल्क[^।!?\n]{0,30}(?:जमा|भुगतान|भेज)|(?:₹|रुपये)[^।!?\n]{0,20}(?:शुल्क|जमा कर)/i;
+const FEE_DEMAND = /(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s*(?:का|की)?\s*(?:फ़ी|फी|फ़ीस|फीस|शुल्क)|(?:फ़ी|फी|फ़ीस|फीस|शुल्क)\s*(?:भर|जमा|अदा)|(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s*(?:ka\s+|ki\s+|cha\s+)?(?:fee|fees|charges?|shulk)\b|(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s+deposit\b|\bdeposit\s+(?:kar\w*|now|today)\b|\b(?:processing|verification|registration|release|clearance|customs|activation|handling|insurance|transfer|documentation|unlock|claim)\s+(?:fee|fees|charge|charges|duty|amount)\b|\b(?:fee|charge|shulk)\b[^.!?\n]{0,30}\b(?:pay|jama|transfer|bhej\w*|de(?:na|ni|ein)?|diye|dite|pathate|kar(?:o|ein|iye))\b|(?<!(?:amazon|google|samsung|apple|phone|paytm) )\b(?:pay|jama kar\w*|transfer kar\w*)\b[^.!?\n]{0,25}(?:₹|rs\.?|inr|taka)\s?\d|शुल्क[^।!?\n]{0,30}(?:जमा|भुगतान|भेज)|(?:₹|रुपये)[^।!?\n]{0,20}(?:शुल्क|जमा कर)/i;
 const FEE_BENEFIT = /\b(?:loan|prize|lottery|won|winner|jeet\w*|jeta\w*|jetecho|inaam|reward|bonus|cashback|refund|claim|parcel|package|courier|shipment|delivery|release|job|salary|credit limit|crorepati|kbc)\b|(?:लॉटरी|इनाम|पार्सल|कूरियर|लोन|जीत|पैकेज|डिलीवरी)/i;
 // 2. A personal mobile number given as the way to fix a bank, power, parcel or KYC problem. Official
 //    helplines are toll-free (1800/1860) or short codes, not ten-digit mobile numbers.
@@ -49,6 +49,11 @@ const APK_INSTALL = /\b[\w-]+\.apk\b|\bapk (?:file|download)\b|\bdownload\b[^.!?
 const DETAILS_REQUEST = /\b(?:send|share|provide|give|submit|reply with|bhej\w*|de\s*do|dijiye|bata\w*|pathao|pathan|anuppu\w*)\b[^.!?\n]{0,35}\b(?:bank (?:account |a\/c )?(?:number|no\.?|details)|account (?:number|details)|card (?:number|details)|cvv|pan(?: card)?(?: number| details)?|aadhaa?r (?:number|details)|dob|date of birth)\b/gi;
 // 8. Power-cut threats in the wording the misses used; scheduled maintenance notices are excluded.
 const POWER_CUT = /\b(?:power|bijli|current|light|line|meter|connection)\b[^.!?\n]{0,30}\b(?:cut|kaat\w*|kat(?:\s?ja\w*)?|disconnect\w*)\b/gi;
+// Disconnection threats in Marathi, Telugu and Hindi wording ("supply band", "connection todnyat").
+const POWER_CUT_REGIONAL = /\b(?:power|bijli|current|light|connection|supply)\b[^.!?\n]{0,30}\b(?:band\s+(?:ho|kar|keli|hoga|honar|ho\s?jayega)\w*|tod\w*|kapl\w*|cut\s+(?:chest\w*|honar|hoil|karu))\b|(?:बिजली|लाइट|कनेक्शन)[^।!?\n]{0,30}(?:कट|काट|बंद कर)/gi;
+// Using an OTP to "cancel" or "stop" a payment, or entering one under a threat. Banks never ask for either.
+const OTP_TO_CANCEL = /\b(?:enter|use|verify|submit|provide|confirm|daal\w*|dal(?:ein|o|iye)|de(?:in|ijiye))\b[^.!?\n]{0,25}\botp\b[^.!?\n]{0,40}\b(?:cancel\w*|stop|reverse\w*|rok\w*|radd|reject\w*)\b|\b(?:cancel\w*|stop|reverse|rokne)\b[^.!?\n]{0,40}\b(?:enter|use|verify|share)\b[^.!?\n]{0,15}\botp\b|\botp\b[^.!?\n]{0,30}\b(?:enter|daal|dal|submit)\w*\b[^.!?\n]{0,30}\b(?:varna|warna|nahi to|otherwise|or else)\b|(?:OTP|ओटीपी)[^।!?\n]{0,30}(?:दर्ज|डाल)[^।!?\n]{0,20}(?:रद्द|रोक)/gi;
+const PRIZE_CLAIM = /\b(?:lottery|lucky draw|bumper prize|prize|winner|you (?:have )?won|jeet\w*|inaam|kbc)\b|(?:लॉटरी|इनाम|लकी ड्रा)/i;
 const SCHEDULED_OUTAGE = /\b(?:scheduled|maintenance|planned|shutdown for|work in your area)\b|(?:रखरखाव|अनुरक्षण)/i;
 // Signs that count as pressure, and signs that count as a way to act outside official channels.
 const PRESSURE_SIGNS = ['Urgency or pressure language', 'Threat to block an account, card or service', 'Threat to cut electricity or gas',
@@ -68,6 +73,7 @@ const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabh
 // Email models whose high band was validated on mail from unseen senders, years and companies.
 const STRONG_EMAIL_MODELS = new Set(['satark-email-v3']);
 // SMS models whose high band was validated on real messages from a source they never trained on.
+// Their high band counts as a serious sign: on real held-out messages it flags about 1% of genuine texts.
 const STRONG_SMS_MODELS = new Set(['satark-message-v3']);
 const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
@@ -320,6 +326,12 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     signals.push({ category: 'language', label: 'Asks you to contact a personal mobile number', severity: 'medium', evidence: excerpt(input.match(MOBILE_NUMBER)[0], 20),
       explanation: 'Banks, power companies and couriers use toll-free helplines listed on their official sites, not ten-digit mobile numbers sent by text.' });
   }
+  addCombined(signals, input, OFF_PLATFORM, PRIZE_CLAIM, 'Moves a prize claim to WhatsApp or Telegram', 'medium',
+    'Genuine lotteries and contests do not ask winners to message a WhatsApp or Telegram number. These "prizes" lead to fee demands.');
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!NEGATION.test(sentence)) addMatches(sentence, OTP_TO_CANCEL, 'language', 'Asks you to use an OTP to stop a payment', 'high', signals,
+      'An OTP approves a payment; it never cancels one. Messages asking you to enter or share an OTP to stop a debit are trying to take money.');
+  }
   addCombined(signals, input, OFF_PLATFORM, EARNING, 'Moves you to Telegram or WhatsApp to earn money', 'medium',
     'Job and task scams move the chat to Telegram or WhatsApp, pay small amounts first, then demand deposits.');
   addMatches(input, LOAN_NO_CHECKS, 'language', 'Instant loan with no documents or checks', 'medium', signals,
@@ -332,8 +344,12 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     if (!NEGATION.test(sentence)) addMatches(sentence, DETAILS_REQUEST, 'language', 'Asks for bank or identity details', 'high', signals,
       'Banks and government offices never ask for your account number, card, PAN, Aadhaar or date of birth by text or call.');
   }
-  if (!SCHEDULED_OUTAGE.test(input) && !signals.some(item => item.label === 'Threat to cut electricity or gas' || item.label === 'Threat to block an account, card or service')) addMatches(input, POWER_CUT, 'language', 'Threat to cut electricity or gas', 'medium', signals,
-    'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
+  if (!SCHEDULED_OUTAGE.test(input) && !signals.some(item => item.label === 'Threat to cut electricity or gas' || item.label === 'Threat to block an account, card or service')) {
+    addMatches(input, POWER_CUT, 'language', 'Threat to cut electricity or gas', 'medium', signals,
+      'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
+    if (!signals.some(item => item.label === 'Threat to cut electricity or gas')) addMatches(input, POWER_CUT_REGIONAL, 'language', 'Threat to cut electricity or gas', 'medium', signals,
+      'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
+  }
   for (const sentence of input.split(/[.!?।\n]+/)) {
     if (!NEGATION.test(sentence)) addMatches(sentence, CODE_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
       'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');
@@ -355,7 +371,7 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   const strongSms = learnedMessage?.model === 'message' && STRONG_SMS_MODELS.has(learnedMessage.version);
   const wordingSeverity = learnedMessage?.band !== 'high' ? 'low'
     : strongEmail ? 'high'
-    : strongSms ? (ruleFired ? 'high' : 'medium')
+    : strongSms ? 'high'
     : (ruleFired ? 'medium' : 'low');
   if (learnedMessage && (learnedMessage.band === 'high' || (learnedMessage.band === 'elevated' && ruleFired))) signals.push({
     category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),

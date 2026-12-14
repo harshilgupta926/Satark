@@ -237,6 +237,35 @@ training is separate from production inference; no workflow promotes a candidate
     score lower.
   - English only.
 
+## Indian SMS rules round 4, and the SMS model's weight
+
+New rules, each from the dev half of the synthetic Indian set only:
+- **OTP to stop a payment (high):** asks you to enter or use an OTP to cancel or stop a payment, or to enter an
+  OTP "or else". An OTP approves a payment and never cancels one.
+- **Regional power-cut threats (medium):** Marathi, Telugu and Hindi wording such as "supply band keli jail" and
+  "connection todnyat". Planned-maintenance notices are excluded.
+- **Prize claim moved to WhatsApp or Telegram (medium).**
+- **Fee demands written in Hindi** ("₹1,199 का फ़ी भर दो").
+
+The `satark-message-v3` high band now counts as a serious sign. On real held-out messages it flags about 1% of
+genuine texts.
+
+Whole product (`analyzeLocally`), score 40+ / 25+:
+
+| Messages | Before | After |
+|---|---|---|
+| Indian synthetic holdout, scams | 53.8% / – | 56.5% / – |
+| Indian synthetic holdout, genuine | 1.0% / – | 1.0% / – |
+| Bangladesh 2025 scams (real, never trained) | 5.8% / 19.4% | 6.1% / 27.7% |
+| Bangladesh 2025 genuine (real, never trained) | 0% / 0.47% | 0% / 0.94% |
+| UCI spam (real; v3 trained on 90% of UCI) | 0% / 17.0% | 0% / 97.5% |
+| UCI genuine | 0% / 0.31% | 0% / 0.31% |
+| Mishra & Soni scams (real; v3 trained on half) | 2.8% / 30.1% | 2.8% / 95.7% |
+| Mishra & Soni genuine | 0% / 0.27% | 0% / 0.31% |
+
+A clear alarm (40+) still needs a second, different warning, so short Western spam rarely reaches it. 25+ marks a
+message to be careful with.
+
 ## Scoring change: each kind of warning counts once
 
 On the CEAS genuine test mail the whole product (`analyzeLocally`) raised a clear alarm (score 40+) on 14.8% of

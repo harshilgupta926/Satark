@@ -16,7 +16,7 @@ test('the validated email model (v3) high band counts as a serious sign', () => 
   assert.equal(severityOf(analyzeLocally(email), 'Email wording resembles scam messages'), 'high');
 });
 
-test('the validated SMS model (v3) high band is medium alone and serious with a rule', () => {
+test('the validated SMS model (v3) high band counts as a serious sign', () => {
   const alone = 'URGENT! You have won a 1 week FREE membership in our 100,000 Prize Jackpot! Txt the word CLAIM to 81010';
   const model = scoreMessage(alone);
   assert.equal(model.version, 'satark-message-v3');
@@ -28,6 +28,6 @@ test('the validated SMS model (v3) high band is medium alone and serious with a 
     const others = result.evidence.filter(e => e.category !== 'learned-model').length;
     return { others, severity: severityOf(result, 'Wording resembles scam messages') };
   });
-  for (const { others, severity } of severities) assert.equal(severity, others ? 'high' : 'medium');
+  for (const { severity } of severities) assert.equal(severity, 'high');
   assert.ok(severities.some(s => s.others > 0), 'the second example must trigger a rule');
 });
