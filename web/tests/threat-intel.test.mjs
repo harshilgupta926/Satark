@@ -11,7 +11,7 @@ const localAnalysis = readFileSync(new URL('../src/lib/local-analysis.mjs', impo
 
 test('local-only analysis is the default and does not require a provider API key', () => {
   assert.match(route, /analyzeWithLocalModel/);
-  assert.match(route, /analyzeWithLocalModel\(input\.trim\(\)\)/);
+  assert.match(route, /analyzeWithLocalModel\(input\.trim\(\)[,)]/);
   assert.match(localAnalysis, /deterministic-local-rules/);
   assert.match(investigatePage, /never sent to an outside AI or reputation service/i);
   assert.doesNotMatch(page, /checked=\{shareWithThreatIntel\}/);
@@ -26,7 +26,7 @@ test('local mode labels external reputation as disabled and never calls those se
   assert.match(investigatePage, /Known-bad list check/);
   assert.match(investigatePage, /result\.threat_intel\.status !== 'not_configured'/, 'an unconfigured list is not shown to visitors');
   assert.doesNotMatch(route, /api\.groq\.com|urlhaus-api\.abuse\.ch|api\.abuseipdb\.com/);
-  assert.match(route, /analyzeWithLocalModel\(input\.trim\(\)\)/);
+  assert.match(route, /analyzeWithLocalModel\(input\.trim\(\)[,)]/);
 });
 
 test('default environment has no third-party analysis provider keys', () => {

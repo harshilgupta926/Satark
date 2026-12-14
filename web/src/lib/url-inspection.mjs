@@ -1,4 +1,5 @@
 import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
+import { lookalikeDomain, lookalikeExplanation } from './lookalike-domain.mjs';
 
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly', 'rb.gy', 'rebrand.ly', 'tiny.cc']);
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
@@ -105,6 +106,8 @@ export function inspectUrl(input) {
   }
   const brand = isIp ? null : borrowedBrand(hostname);
   if (brand) add('high', 'Pretends to belong to ' + brand.brand.toUpperCase(), brandExplanation(brand) + ' Open the brand’s app or type its address yourself instead.');
+  const lookalike = isIp || brand ? null : lookalikeDomain(hostname);
+  if (lookalike) add('high', 'Imitates ' + lookalike.brand.toUpperCase(), lookalikeExplanation(lookalike) + ' Open the brand’s app or type its address yourself instead.');
   const carried = embeddedAddressParams(parsed);
   if (carried.length) add('low', 'Carries another web address', 'The parameter ' + carried.join(', ') + ' holds a second address. Scammers use this to bounce you from a familiar site to theirs.');
   if (!brand && !isIp && hasAbusedTld(hostname)) add('low', 'Domain ending often used by throwaway sites', 'This ending is cheap to register and common on short-lived scam sites. Many honest sites use it too.');

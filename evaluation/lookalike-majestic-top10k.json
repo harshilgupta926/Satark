@@ -1,0 +1,127 @@
+{
+  "dataset": "Majestic Million (CC BY 3.0), top 10000",
+  "checked": 10000,
+  "flagged": 17,
+  "rate": 0.0017,
+  "flagged_domains": [
+    {
+      "rank": 163,
+      "domain": "cloud.microsoft",
+      "brand": "apple",
+      "imitates": "icloud.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 657,
+      "domain": "qcloud.com",
+      "brand": "apple",
+      "imitates": "icloud.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 1636,
+      "domain": "kotaku.com",
+      "brand": "kotak",
+      "imitates": "kotak.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 1820,
+      "domain": "google.dev",
+      "brand": "google",
+      "imitates": "google.com",
+      "kind": "ending"
+    },
+    {
+      "rank": 2910,
+      "domain": "media-amazon.com",
+      "brand": "amazon",
+      "imitates": "amazon.com",
+      "kind": "extra-words"
+    },
+    {
+      "rank": 2924,
+      "domain": "m.media-amazon.com",
+      "brand": "amazon",
+      "imitates": "amazon.com",
+      "kind": "extra-words"
+    },
+    {
+      "rank": 3806,
+      "domain": "kodak.com",
+      "brand": "kotak",
+      "imitates": "kotak.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 3859,
+      "domain": "mediapost.com",
+      "brand": "indiapost",
+      "imitates": "indiapost.gov.in",
+      "kind": "typo"
+    },
+    {
+      "rank": 4046,
+      "domain": "ssl-images-amazon.com",
+      "brand": "amazon",
+      "imitates": "amazon.com",
+      "kind": "extra-words"
+    },
+    {
+      "rank": 4832,
+      "domain": "dnaindia.com",
+      "brand": "pnb",
+      "imitates": "pnbindia.in",
+      "kind": "typo"
+    },
+    {
+      "rank": 4887,
+      "domain": "images-amazon.com",
+      "brand": "amazon",
+      "imitates": "amazon.com",
+      "kind": "extra-words"
+    },
+    {
+      "rank": 5081,
+      "domain": "amazon.jobs",
+      "brand": "amazon",
+      "imitates": "amazon.com",
+      "kind": "ending"
+    },
+    {
+      "rank": 5769,
+      "domain": "google.org",
+      "brand": "google",
+      "imitates": "google.com",
+      "kind": "ending"
+    },
+    {
+      "rank": 8007,
+      "domain": "instagr.am",
+      "brand": "instagram",
+      "imitates": "instagram.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 8410,
+      "domain": "pcloud.com",
+      "brand": "apple",
+      "imitates": "icloud.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 9113,
+      "domain": "pcloud.link",
+      "brand": "apple",
+      "imitates": "icloud.com",
+      "kind": "typo"
+    },
+    {
+      "rank": 9920,
+      "domain": "google.cat",
+      "brand": "google",
+      "imitates": "google.com",
+      "kind": "ending"
+    }
+  ]
+}

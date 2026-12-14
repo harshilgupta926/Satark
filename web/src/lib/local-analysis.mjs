@@ -4,6 +4,8 @@ import { lookupLocalIocs } from './local-ioc-cache.mjs';
 import { scoreHost, scoreMessage, scoreUrl, modelSummary } from './learned-models.mjs';
 import { parseEml } from './eml-parser.mjs';
 import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
+import { lookalikeDomain, lookalikeExplanation } from './lookalike-domain.mjs';
+import { senderSignals } from './sender-header.mjs';
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']{1,2048}/gi;
 const URGENCY = /\b(urgent|act now|immediately|last chance|account suspended|verify your account|unusual sign-in|limited time|within 24 hours|today itself)\b/ig;
@@ -90,7 +92,28 @@ function addMatches(input, regex, category, label, severity, signals,
   }
 }
 
-export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
+// Links whose domain imitates a known brand (look-alike letters, typos, extra hyphens or words,
+// another ending). Skipped when the brand check above already named the same link.
+function lookalikeLinkSignals(input, existing) {
+  const found = [];
+  const seen = new Set();
+  URL_PATTERN.lastIndex = 0;
+  for (const match of input.matchAll(URL_PATTERN)) {
+    const parsed = safeUrl(match[0].replace(/[.,);!?\]]+$/g, ''));
+    if (!parsed || parsed.isIpHost || parsed.brand || seen.has(parsed.hostname)) continue;
+    seen.add(parsed.hostname);
+    if (existing.some(item => item.category === 'impersonation' && item.evidence === parsed.evidence)) continue;
+    const lookalike = lookalikeDomain(parsed.hostname);
+    if (lookalike) found.push({
+      category: 'impersonation', label: 'Link imitates ' + lookalike.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
+      explanation: lookalikeExplanation(lookalike) + ' Open the brand’s app or type its address yourself instead.',
+    });
+    if (found.length >= 5) break;
+  }
+  return found;
+}
+
+export function analyzeLocally(input, { includeLearnedModels = true, sender = '' } = {}) {
   const signals = [];
   const localIoc = lookupLocalIocs(input);
   const seenUrls = new Set();
@@ -154,6 +177,9 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
       explanation: 'Verify the intended hostname to rule out lookalike-domain confusion.',
     });
   }
+
+  signals.push(...lookalikeLinkSignals(input, signals));
+  signals.push(...senderSignals(sender, input));
 
   const learnedMessage = includeLearnedModels ? scoreMessage(input.replace(URL_PATTERN, ' ')) : null;
 
@@ -320,10 +346,10 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
   };
 }
 
-export async function analyzeWithLocalModel(input, env = process.env, fetchImpl = fetch) {
+export async function analyzeWithLocalModel(input, env = process.env, fetchImpl = fetch, { sender = '' } = {}) {
   const base = (env.SATARK_OLLAMA_BASE_URL || '').trim().replace(/\/$/, '');
   const model = (env.SATARK_OLLAMA_MODEL || '').trim();
-  const deterministic = analyzeLocally(input);
+  const deterministic = analyzeLocally(input, { sender });
   if (!base || !model) return deterministic;
 
   let parsedBase;

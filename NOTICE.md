@@ -69,6 +69,14 @@ MITRE's [Terms of Use](https://attack.mitre.org/resources/terms-of-use/) grant a
 
 MITRE ATT&CK® is a registered trademark of The MITRE Corporation. Its inclusion does not imply MITRE endorsement or support for SATARK. ATT&CK mappings are investigative context, not proof of compromise or guaranteed defensive coverage.
 
+## Lookalike-domain and SMS sender reference data
+
+`web/src/lib/data/confusables-latin.json` is a subset of the Unicode Consortium's `confusables.txt` (UTS #39, version 18.0.0, https://www.unicode.org/Public/security/latest/confusables.txt): only characters a lowercased host name can contain that imitate `a-z0-9`. Unicode data files are licensed under the [Unicode License v3](https://www.unicode.org/license.txt) (SPDX `Unicode-3.0`); the full licence and copyright notice are in `web/public/licenses/Unicode-License-v3.txt`. Copyright © 1991-2026 Unicode, Inc.
+
+The typo, hyphen, homoglyph and ending checks in `web/src/lib/lookalike-domain.mjs` follow the permutation types of [dnstwist](https://github.com/elceef/dnstwist) by Marcin Ulikowski (Apache-2.0). No dnstwist code is copied; the ideas were reimplemented as direct comparisons.
+
+`web/src/lib/data/sms-sender-ids.json` lists SMS headers that TRAI's published list (https://trai.gov.in/sites/default/files/2024-09/List_SMS_Headers_16062020.pdf, June 2020) assigns to major Indian banks, payment apps and government senders. The header format and the -P/-S/-T/-G suffixes follow TRAI documents cited in `web/src/lib/sender-header.mjs`. The lookalike check's false-alarm evaluation reads the Majestic Million (CC BY 3.0, credited above) at evaluation time.
+
 ## Third-party software
 
 Runtime dependencies keep their own licences (React, Next.js, jsQR, pdf.js, Fontsource fonts (Press Start 2P, VT323, Pixelify Sans; SIL OFL), FastAPI,

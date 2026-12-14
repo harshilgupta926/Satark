@@ -120,3 +120,14 @@ export function brandExplanation(found) {
     ? `The link starts with ${found.borrowed}, but that is only a prefix: the site it really goes to is a different domain. ${found.brand.toUpperCase()} uses ${found.official.join(', ')}.`
     : `The link uses the name “${found.brand}” but does not belong to it. Its real sites are ${found.official.join(', ')}.`;
 }
+
+/** The brand list, for checks that compare a host with each brand's real domains. */
+export function knownBrands() {
+  return Object.entries(BRANDS).map(([brand, domains]) => ({ brand, domains: [...domains] }));
+}
+
+/** True when the registrable domain is one the brand really uses (country sites included for global brands). */
+export function isBrandDomain(registrable, brand) {
+  const domains = BRANDS[brand];
+  return Boolean(domains) && isOfficial(String(registrable).toLowerCase(), domains, brand);
+}
