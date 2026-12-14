@@ -4,72 +4,72 @@
   "summary": {
     "all": {
       "scams": 797,
-      "scams_any_warning": 0.88,
-      "scams_score_40": 0.182,
+      "scams_any_warning": 0.906,
+      "scams_score_40": 0.36,
       "genuine": 783,
-      "genuine_any_warning": 0.502,
+      "genuine_any_warning": 0.464,
       "genuine_score_40": 0.005
     },
     "language:bn_en": {
       "scams": 69,
-      "scams_any_warning": 0.841,
-      "scams_score_40": 0.174,
+      "scams_any_warning": 0.87,
+      "scams_score_40": 0.391,
       "genuine": 66,
       "genuine_any_warning": 0.364,
       "genuine_score_40": 0.03
     },
     "language:en": {
       "scams": 126,
-      "scams_any_warning": 0.929,
-      "scams_score_40": 0.238,
+      "scams_any_warning": 0.952,
+      "scams_score_40": 0.46,
       "genuine": 136,
-      "genuine_any_warning": 0.684,
+      "genuine_any_warning": 0.662,
       "genuine_score_40": 0
     },
     "language:hi": {
       "scams": 87,
-      "scams_any_warning": 0.805,
-      "scams_score_40": 0.172,
+      "scams_any_warning": 0.839,
+      "scams_score_40": 0.264,
       "genuine": 80,
-      "genuine_any_warning": 0.375,
+      "genuine_any_warning": 0.338,
       "genuine_score_40": 0
     },
     "language:hinglish": {
       "scams": 324,
-      "scams_any_warning": 0.901,
-      "scams_score_40": 0.173,
+      "scams_any_warning": 0.932,
+      "scams_score_40": 0.367,
       "genuine": 315,
-      "genuine_any_warning": 0.533,
+      "genuine_any_warning": 0.486,
       "genuine_score_40": 0.006
     },
     "language:mr_en": {
       "scams": 65,
-      "scams_any_warning": 0.892,
-      "scams_score_40": 0.169,
+      "scams_any_warning": 0.877,
+      "scams_score_40": 0.338,
       "genuine": 62,
-      "genuine_any_warning": 0.419,
+      "genuine_any_warning": 0.371,
       "genuine_score_40": 0
     },
     "language:ta_en": {
       "scams": 64,
-      "scams_any_warning": 0.781,
-      "scams_score_40": 0.172,
+      "scams_any_warning": 0.828,
+      "scams_score_40": 0.297,
       "genuine": 61,
-      "genuine_any_warning": 0.443,
+      "genuine_any_warning": 0.377,
       "genuine_score_40": 0
     },
     "language:te_en": {
       "scams": 62,
-      "scams_any_warning": 0.903,
-      "scams_score_40": 0.161,
+      "scams_any_warning": 0.919,
+      "scams_score_40": 0.306,
       "genuine": 63,
-      "genuine_any_warning": 0.397,
+      "genuine_any_warning": 0.365,
       "genuine_score_40": 0
     },
     "type:courier_customs": {
       "scams": 112,
-      "scams_any_warning": 0.884,
-      "scams_score_40": 0.143,
+      "scams_any_warning": 0.902,
+      "scams_score_40": 0.375,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
@@ -77,23 +77,23 @@
     "type:electricity_bill": {
       "scams": 119,
       "scams_any_warning": 0.782,
-      "scams_score_40": 0.084,
+      "scams_score_40": 0.151,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
     },
     "type:fake_bank_otp": {
       "scams": 114,
-      "scams_any_warning": 0.982,
-      "scams_score_40": 0.36,
+      "scams_any_warning": 0.965,
+      "scams_score_40": 0.342,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
     },
     "type:fake_kyc": {
       "scams": 110,
-      "scams_any_warning": 0.891,
-      "scams_score_40": 0.345,
+      "scams_any_warning": 0.909,
+      "scams_score_40": 0.409,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
@@ -103,21 +103,21 @@
       "scams_any_warning": null,
       "scams_score_40": null,
       "genuine": 783,
-      "genuine_any_warning": 0.502,
+      "genuine_any_warning": 0.464,
       "genuine_score_40": 0.005
     },
     "type:job_offer": {
       "scams": 112,
-      "scams_any_warning": 0.839,
-      "scams_score_40": 0.107,
+      "scams_any_warning": 0.929,
+      "scams_score_40": 0.563,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
     },
     "type:loan_offer": {
       "scams": 115,
-      "scams_any_warning": 0.791,
-      "scams_score_40": 0.052,
+      "scams_any_warning": 0.87,
+      "scams_score_40": 0.374,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
@@ -125,7 +125,7 @@
     "type:lottery": {
       "scams": 113,
       "scams_any_warning": 0.991,
-      "scams_score_40": 0.195,
+      "scams_score_40": 0.327,
       "genuine": 0,
       "genuine_any_warning": null,
       "genuine_score_40": null
@@ -143,7 +143,7 @@
     {
       "language": "hinglish",
       "type": "fake_bank_otp",
-      "score": 21,
+      "score": 35,
       "text": "Dear customer, Rs 14,899 has been debited from your SBI a/c ending in 4921 for a POS transaction at Mumbai. If you did not make this purchase, call immediately "
     },
     {
@@ -161,7 +161,7 @@
     {
       "language": "hinglish",
       "type": "fake_bank_otp",
-      "score": 7,
+      "score": 28,
       "text": "Aapka electricity bill update nahi hone ki wajah se aaj bijli kaat di jayegi. Kripya turant humare officer se is number par sampark karein 9142836502 nahi toh h"
     },
     {
@@ -173,26 +173,8 @@
     {
       "language": "hinglish",
       "type": "lottery",
-      "score": 21,
-      "text": "Namaste, aapka lottery ticket no. LTR-839274 ka result aaya hai. Aap jeet gaye hain ₹8,90,123! Kripya Rs. 2,750 ki verification fee transfer karein to account 9"
-    },
-    {
-      "language": "hinglish",
-      "type": "lottery",
       "score": 28,
       "text": "Congrats! You have won a cash prize of ₹6,78,900 in our exclusive draw. Please reply with your full name, address, and bank account details to claim. ✨"
-    },
-    {
-      "language": "hinglish",
-      "type": "lottery",
-      "score": 21,
-      "text": "Dear customer, aapka account temporarily block ho sakta hai agar aap ₹4,500 ka fee abhi pay nahi karenge. Claim your prize of ₹10,00,000 by transferring to 9876"
-    },
-    {
-      "language": "hinglish",
-      "type": "lottery",
-      "score": 35,
-      "text": "Hello! Your KBC ticket #KBC2023-56Z8 won ₹2,50,000. Verify now at http://kbcwin.in/verify?code=Z9M4L7. Immediate action required."
     },
     {
       "language": "hinglish",
@@ -203,20 +185,14 @@
     {
       "language": "hinglish",
       "type": "fake_bank_otp",
-      "score": 7,
+      "score": 28,
       "text": "Dear Customer, aapke A/C XX4829 se Rs 38,450 debit ho chuka hai via UPI Ref# 8392019482. Agar ye transaction aapne nahi kiya toh turant cancel karne ke liye 874"
     },
     {
       "language": "hinglish",
       "type": "fake_bank_otp",
-      "score": 14,
+      "score": 39,
       "text": "bhai ek urgent code gya hoga tere number pe 6 digit ka pls jaldi bhej de galti se tera number select ho gya payment fas gya hai yaar"
-    },
-    {
-      "language": "hinglish",
-      "type": "fake_bank_otp",
-      "score": 28,
-      "text": "ATTENTION: Rs 25,000 credit bonus approved on your credit card against Ref ID: CR839201. To claim in your bank account, kindly provide the OTP received on your "
     },
     {
       "language": "hinglish",
@@ -229,6 +205,30 @@
       "type": "fake_bank_otp",
       "score": 21,
       "text": "🚨 IMPORTANT NOTIFICATION 🚨\nDear customer, aapka Jio SIM card 24 ghante me de-activate ho jayega. To avoid interruption, reply with the verification OTP receiv"
+    },
+    {
+      "language": "hi",
+      "type": "lottery",
+      "score": 21,
+      "text": "Hey Rahul, कल के लॉटरी ड्रॉ में तुम्हारा नाम आया था, अब सिर्फ ₹5,000 का prize claim करो! जल्दी करो, लिंक है https://www.amazon.in/lottery-winner"
+    },
+    {
+      "language": "hi",
+      "type": "lottery",
+      "score": 28,
+      "text": "संध्या, कल की लॉटरी की details भेज रहा हूँ, तुम भी try कर ले: ७५०० INR prize, link: https://uidai.gov.in/lottery"
+    },
+    {
+      "language": "hinglish",
+      "type": "lottery",
+      "score": 21,
+      "text": "Hey buddy, kal ke lottery draw ka result aaya – tumhare 2 tickets mein se ek jeet gaya! 🎉 Congrats, abhi claim karo within 48 hrs. Link: https://www.uidai.gov."
+    },
+    {
+      "language": "hinglish",
+      "type": "lottery",
+      "score": 7,
+      "text": "Reminder: aapka HDFC netbanking session expire ho raha hai. Secure login ke liye OTP 849302 enter karein. Do not share with anyone."
     }
   ],
   "sample_false_alarms": [
