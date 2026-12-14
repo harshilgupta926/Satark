@@ -1,0 +1,558 @@
+[
+ {
+  "name": "os_system_p0",
+  "file": "os_system_p0.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Python pickle"
+  }
+ },
+ {
+  "name": "os_system_p1",
+  "file": "os_system_p1.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Python pickle"
+  }
+ },
+ {
+  "name": "os_system_p2",
+  "file": "os_system_p2.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Python pickle"
+  }
+ },
+ {
+  "name": "os_system_p3",
+  "file": "os_system_p3.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Python pickle"
+  }
+ },
+ {
+  "name": "os_system_p4",
+  "file": "os_system_p4.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Python pickle"
+  }
+ },
+ {
+  "name": "os_system_p5",
+  "file": "os_system_p5.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Python pickle"
+  }
+ },
+ {
+  "name": "eval_proto0_hand",
+  "file": "eval_proto0_hand.bin",
+  "filename": "data.pickle",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "builtins.eval"
+   ]
+  }
+ },
+ {
+  "name": "py2_builtin_alias",
+  "file": "py2_builtin_alias.bin",
+  "filename": "data.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "builtins.eval"
+   ]
+  }
+ },
+ {
+  "name": "stack_global_memo",
+  "file": "stack_global_memo.bin",
+  "filename": "weights.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_all": [
+    "builtins.getattr",
+    "builtins.eval"
+   ]
+  }
+ },
+ {
+  "name": "stack_global_hidden",
+  "file": "stack_global_hidden.bin",
+  "filename": "weights.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "hidden_imports": 1
+  }
+ },
+ {
+  "name": "dunder_traversal",
+  "file": "dunder_traversal.bin",
+  "filename": "x.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ]
+  }
+ },
+ {
+  "name": "unknown_class",
+  "file": "unknown_class.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_UNKNOWN_IMPORT"
+   ],
+   "absent": [
+    "PICKLE_DANGEROUS_IMPORT",
+    "PICKLE_MALFORMED"
+   ],
+   "severity": {
+    "PICKLE_UNKNOWN_IMPORT": "medium"
+   }
+  }
+ },
+ {
+  "name": "library_class",
+  "file": "library_class.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_UNKNOWN_IMPORT"
+   ],
+   "absent": [
+    "PICKLE_DANGEROUS_IMPORT",
+    "PICKLE_MALFORMED"
+   ],
+   "severity": {
+    "PICKLE_UNKNOWN_IMPORT": "low"
+   }
+  }
+ },
+ {
+  "name": "ext_code",
+  "file": "ext_code.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_UNKNOWN_IMPORT"
+   ],
+   "absent": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ]
+  }
+ },
+ {
+  "name": "ordereddict_p0",
+  "file": "ordereddict_p0.bin",
+  "filename": "state.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "ordereddict_p2",
+  "file": "ordereddict_p2.bin",
+  "filename": "state.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "ordereddict_p4",
+  "file": "ordereddict_p4.bin",
+  "filename": "state.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "ordereddict_p5",
+  "file": "ordereddict_p5.bin",
+  "filename": "state.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "numpy_array_p2",
+  "file": "numpy_array_p2.bin",
+  "filename": "array.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "numpy_array_p3",
+  "file": "numpy_array_p3.bin",
+  "filename": "array.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "numpy_array_p5",
+  "file": "numpy_array_p5.bin",
+  "filename": "array.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "plain_dict_bin",
+  "file": "plain_dict_bin.bin",
+  "filename": "cache.bin",
+  "expect": {
+   "kind": "Python pickle",
+   "clean": true
+  }
+ },
+ {
+  "name": "npy_numbers",
+  "file": "npy_numbers.bin",
+  "filename": "arr.npy",
+  "expect": {
+   "kind": "NumPy array (.npy)",
+   "codes": [
+    "PICKLE_FILE"
+   ],
+   "no_pickle": true
+  }
+ },
+ {
+  "name": "npy_object_benign",
+  "file": "npy_object_benign.bin",
+  "filename": "arr.npy",
+  "expect": {
+   "kind": "NumPy array holding Python objects (.npy)",
+   "clean": true
+  }
+ },
+ {
+  "name": "npy_object_evil",
+  "file": "npy_object_evil.bin",
+  "filename": "arr.npy",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "NumPy array holding Python objects (.npy)"
+  }
+ },
+ {
+  "name": "npz_numbers",
+  "file": "npz_numbers.bin",
+  "filename": "arrays.npz",
+  "expect": {
+   "kind": "NumPy archive (.npz)",
+   "no_pickle": true,
+   "container_verified": true
+  }
+ },
+ {
+  "name": "joblib_arrays",
+  "file": "joblib_arrays.bin",
+  "filename": "model.joblib",
+  "expect": {
+   "kind": "joblib file (Python pickle)",
+   "clean": true
+  }
+ },
+ {
+  "name": "joblib_zlib",
+  "file": "joblib_zlib.bin",
+  "filename": "model.joblib",
+  "expect": {
+   "kind": "Compressed pickle (zlib)",
+   "clean": true,
+   "container_verified": true
+  }
+ },
+ {
+  "name": "gzip_evil_joblib",
+  "file": "gzip_evil_joblib.bin",
+  "filename": "model.joblib",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Compressed pickle (gzip)"
+  }
+ },
+ {
+  "name": "zlib_evil_pkl",
+  "file": "zlib_evil_pkl.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "Compressed pickle (zlib)"
+  }
+ },
+ {
+  "name": "xz_evil_joblib",
+  "file": "xz_evil_joblib.bin",
+  "filename": "model.joblib",
+  "expect": {
+   "py": {
+    "codes": [
+     "PICKLE_DANGEROUS_IMPORT"
+    ],
+    "dangerous_any": [
+     "nt.system",
+     "posix.system",
+     "os.system"
+    ],
+    "kind": "Compressed pickle (xz)"
+   },
+   "js": {
+    "kind": "Compressed pickle",
+    "codes": [
+     "PICKLE_NOT_INSPECTED"
+    ]
+   }
+  }
+ },
+ {
+  "name": "bz2_benign_pkl",
+  "file": "bz2_benign_pkl.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "py": {
+    "kind": "Compressed pickle (bz2)",
+    "clean": true
+   },
+   "js": {
+    "kind": "Compressed pickle",
+    "codes": [
+     "PICKLE_NOT_INSPECTED"
+    ]
+   }
+  }
+ },
+ {
+  "name": "torch_zip_stored",
+  "file": "torch_zip_stored.bin",
+  "filename": "model.pt",
+  "expect": {
+   "kind": "PyTorch model checkpoint (ZIP)",
+   "clean": true,
+   "container_verified": true
+  }
+ },
+ {
+  "name": "torch_zip_deflated",
+  "file": "torch_zip_deflated.bin",
+  "filename": "pytorch_model.bin",
+  "expect": {
+   "kind": "PyTorch model checkpoint (ZIP)",
+   "clean": true,
+   "container_verified": true
+  }
+ },
+ {
+  "name": "torch_zip_evil",
+  "file": "torch_zip_evil.bin",
+  "filename": "model.pth",
+  "expect": {
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT"
+   ],
+   "dangerous_any": [
+    "nt.system",
+    "posix.system",
+    "os.system"
+   ],
+   "kind": "PyTorch model checkpoint (ZIP)",
+   "container_verified": true
+  }
+ },
+ {
+  "name": "torch_legacy",
+  "file": "torch_legacy.bin",
+  "filename": "old.pt",
+  "expect": {
+   "kind": "PyTorch model checkpoint (legacy format)",
+   "clean": true,
+   "container_verified": true
+  }
+ },
+ {
+  "name": "truncated_evil",
+  "file": "truncated_evil.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_DANGEROUS_IMPORT",
+    "PICKLE_MALFORMED"
+   ]
+  }
+ },
+ {
+  "name": "bad_memo",
+  "file": "bad_memo.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_MALFORMED"
+   ]
+  }
+ },
+ {
+  "name": "bad_opcode",
+  "file": "bad_opcode.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_MALFORMED"
+   ]
+  }
+ },
+ {
+  "name": "two_streams",
+  "file": "two_streams.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_MULTIPLE_STREAMS",
+    "PICKLE_DANGEROUS_IMPORT"
+   ]
+  }
+ },
+ {
+  "name": "trailing_junk",
+  "file": "trailing_junk.bin",
+  "filename": "model.pkl",
+  "expect": {
+   "kind": "Python pickle",
+   "codes": [
+    "PICKLE_TRAILING_DATA"
+   ],
+   "absent": [
+    "PICKLE_MALFORMED",
+    "PICKLE_DANGEROUS_IMPORT",
+    "PICKLE_MULTIPLE_STREAMS"
+   ]
+  }
+ },
+ {
+  "name": "not_pickle_png",
+  "file": "not_pickle_png.bin",
+  "filename": "photo.png",
+  "expect": {
+   "kind": null
+  }
+ },
+ {
+  "name": "not_pickle_text",
+  "file": "not_pickle_text.bin",
+  "filename": "readme.txt",
+  "expect": {
+   "kind": null
+  }
+ },
+ {
+  "name": "random_bin",
+  "file": "random_bin.bin",
+  "filename": "firmware.bin",
+  "expect": {
+   "kind": null
+  }
+ }
+]
