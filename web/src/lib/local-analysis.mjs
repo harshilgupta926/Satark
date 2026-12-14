@@ -328,9 +328,15 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   }
   addCombined(signals, input, OFF_PLATFORM, PRIZE_CLAIM, 'Moves a prize claim to WhatsApp or Telegram', 'medium',
     'Genuine lotteries and contests do not ask winners to message a WhatsApp or Telegram number. These "prizes" lead to fee demands.');
-  for (const sentence of input.split(/[.!?।\n]+/)) {
-    if (!NEGATION.test(sentence)) addMatches(sentence, OTP_TO_CANCEL, 'language', 'Asks you to use an OTP to stop a payment', 'high', signals,
-      'An OTP approves a payment; it never cancels one. Messages asking you to enter or share an OTP to stop a debit are trying to take money.');
+  // Negation is checked only in the matched words and just before them ("never enter an OTP to cancel"), so a
+  // threat later in the sentence ("warna paise wapas nahi aayenge") does not hide the request.
+  for (const match of input.matchAll(OTP_TO_CANCEL)) {
+    const lead = input.slice(Math.max(0, match.index - 25), match.index);
+    if (signals.length < 30 && !NEGATION.test(lead + match[0].replace(/\b(?:nahi to|warna|varna)\b|नहीं तो/gi, ' '))
+        && !signals.some(item => item.label === 'Asks you to use an OTP to stop a payment')) signals.push({
+      category: 'language', label: 'Asks you to use an OTP to stop a payment', severity: 'high', evidence: excerpt(match[0]),
+      explanation: 'An OTP approves a payment; it never cancels one. Messages asking you to enter or share an OTP to stop a debit are trying to take money.',
+    });
   }
   addCombined(signals, input, OFF_PLATFORM, EARNING, 'Moves you to Telegram or WhatsApp to earn money', 'medium',
     'Job and task scams move the chat to Telegram or WhatsApp, pay small amounts first, then demand deposits.');
