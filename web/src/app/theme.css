@@ -6357,3 +6357,7 @@ html body .site-footer { position: relative; box-shadow: 0 -3px 0 #000, 0 -7px 0
 
 /* Keep a scrolled-to result clear of the sticky top bar. */
 html body .analysis-result { scroll-margin-top: 90px; }
+
+/* Grid items may shrink below their natural width, so the case title field and Save button fit a phone. */
+html body .persistent-controls > * { min-width: 0; max-width: 100%; }
+html body .persistent-controls input { width: 100%; }
