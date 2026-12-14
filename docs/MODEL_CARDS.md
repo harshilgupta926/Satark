@@ -80,8 +80,28 @@ training is separate from production inference; no workflow promotes a candidate
   | v2 | 2.23% | 7.57% | 80.5% | 90.5% |
 
   v2's own domain-disjoint test split: ROC-AUC 0.9551, high band recall 59.7% at FPR 0.63%.
-- **Bare links in the product** (with hostname v6 and the two-model rule): held-out live phishing scoring 40+ 48.2%; genuine deep links 0.05%, CrUX subdomain homepages 0.75%, Majestic homepages 0.13%.
+- **Bare links in the product** (with hostname v6 and the two-model rule; before the very-high rule below): held-out live phishing scoring 40+ 48.2%; genuine deep links 0.05%, CrUX subdomain homepages 0.75%, Majestic homepages 0.13%.
 - **Promoted** through the gate with no override on 2026-12-14. v1 below is kept as history and archived for rollback.
+
+### Very-high whole-link rule (product change, 2026-12-15; model unchanged)
+
+The whole-link model puts 80.5% of held-out live phishing links in its high band, but until now a bare link needed the hostname model to agree before it reached a clear alarm, because the whole-link high band alone also covers 9.5% of genuine subdomain homepages and 2.2% of genuine deep links. A second cut-off far above the high band (score 7.0 for satark-url-full-v2, `VERY_HIGH_WHOLE_LINK` in `web/src/lib/learned-models.mjs`) now counts as a strong sign on its own.
+
+- **How the cut-off was chosen:** every held-out set was split by registered domain into a tuning half and a reporting half. The cut-off is the lowest score that kept false alarms at or below 0.2% on the tuning half of each genuine set (6.99, rounded up to 7.0). A weighted sum of both models' scores was also tried and rejected: it gained on one half and lost on the other.
+- **Checked on genuine links never used in training or tuning:** 9,003 deep and sign-in links from less-popular sites (Common Crawl CC-MAIN-2026-43, Majestic ranks up to 300,000, collected 2026-12-15): the new rule adds at most 0.12 percentage points (0.48% both-high; 0.60% with the new rule, upper bound).
+- **Through the whole product** (score 40+ for a bare link):
+
+  | Set | Before | After |
+  |---|---|---|
+  | 15,000 held-out live phishing links | 48.2% | 61.7% |
+  | 12,569 genuine deep and sign-in links (reserved popular domains) | 0.16% | 0.22% |
+  | 43,083 genuine CrUX subdomain homepages (reserved half, 1 in 5) | 0.51% | 0.68% |
+  | 41,749 genuine Majestic homepages (reserved half, 1 in 12) | 0.21% | 0.21% |
+  | 8,163 genuine CEAS emails | 2.58% | 2.73% |
+  | 12,030 genuine Enron emails | 0.09% | 0.09% |
+  | Real SMS (Mishra & Soni 4,844 genuine; Bangladesh 213 genuine) | 0% | 0% |
+
+- The cut-off belongs to this model version only; a new whole-link model gets no very-high rule until its own cut-off is measured the same way.
 
 ## satark-url-full-v1 — whole-link advisory (replaced by v2)
 
