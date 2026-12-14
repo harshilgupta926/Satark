@@ -67,6 +67,15 @@ EOF
   chmod 0600 /etc/satark-firstlight/endpoint-actions.conf
 fi
 
+# ProtectSystem=strict leaves only the state directory writable; the configured
+# quarantine roots are added here. Re-run this step after changing quarantine_root lines.
+DROPIN_DIR=/etc/systemd/system/satark-firstlight-actions.service.d
+install -d -o root -g root -m 0755 "$DROPIN_DIR"
+python3 /usr/local/libexec/satark-firstlight-actions/daemon.py --systemd-dropin > "$DROPIN_DIR/50-quarantine-roots.conf.tmp"
+chown root:root "$DROPIN_DIR/50-quarantine-roots.conf.tmp"
+chmod 0644 "$DROPIN_DIR/50-quarantine-roots.conf.tmp"
+mv -f "$DROPIN_DIR/50-quarantine-roots.conf.tmp" "$DROPIN_DIR/50-quarantine-roots.conf"
+
 if [ ! -f /etc/satark-firstlight/agent.env ]; then
   cat > /etc/satark-firstlight/agent.env <<'EOF'
 FIRSTLIGHT_SENSOR_URL=https://YOUR_FIRSTLIGHT_HOST/api/firstlight/native-sensors/events
@@ -81,7 +90,10 @@ echo "Native response is disabled locally by /etc/satark-firstlight/response-ena
 echo "The privileged firewall executor runs separately with CAP_NET_ADMIN; the collector/uploader/command agent has no network-administration capability."
 echo "Before enabling response, configure /etc/satark-firstlight/protected-networks.txt with every management/API/VPN CIDR (root:root, mode 0600), then review the native response host-acceptance runbook."
 echo "Process kill, file quarantine and service stop run in a separate daemon that is installed but not enabled."
-echo "To use them: edit /etc/satark-firstlight/endpoint-actions.conf, then systemctl enable --now satark-firstlight-actions.service."
+echo "To use them: edit /etc/satark-firstlight/endpoint-actions.conf, regenerate the drop-in with"
+echo "  python3 /usr/local/libexec/satark-firstlight-actions/daemon.py --systemd-dropin > $DROPIN_DIR/50-quarantine-roots.conf"
+echo "then systemctl daemon-reload && systemctl enable --now satark-firstlight-actions.service."
 echo "Quarantined files are restored with: python3 /usr/local/libexec/satark-firstlight-actions/daemon.py --restore COMMAND_ID"
+echo "  (add --restore-to DIR, a root-owned 0700 directory, when the original directory is user-owned or group/other-writable)"
 echo "Then run: systemctl daemon-reload && systemctl enable --now satark-firstlight-collect.timer satark-firstlight-upload.timer"
 
