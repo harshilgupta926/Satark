@@ -126,9 +126,12 @@ def read_phiusiil(path: Path) -> tuple[list[tuple], list[tuple]]:
     return phishing, legitimate
 
 
-def read_deeplinks(path: Path) -> list[tuple]:
+def read_deeplinks(paths: str | Path) -> list[tuple]:
+    """Read one or more comma-separated label<TAB>url files."""
     out = []
-    if path.exists():
+    for path in (Path(item) for item in str(paths).split(",") if item):
+        if not path.exists():
+            continue
         for line in path.read_text(encoding="utf-8").splitlines():
             _, _, url = line.partition("\t")
             parts = split_url(url)
@@ -276,7 +279,7 @@ def main() -> int:
         "training": {"seed": SEED, "phishing_per_class": len(P),
                      "source": "PhiUSIIL phishing URL dataset (UCI, CC BY 4.0); Majestic Million (CC BY 3.0); "
                                "deep links sampled from the Common Crawl URL index (commoncrawl.org terms of use)",
-                     "deeplinks_train_sha256": hashlib.sha256(Path(a.deeplinks).read_bytes()).hexdigest(),
+                     "deeplinks_train_sha256": hashlib.sha256(b"".join(Path(p).read_bytes() for p in a.deeplinks.split(",") if Path(p).exists())).hexdigest(),
                      "split": "registered-domain-disjoint 80/10/10; classes balanced per (host label count, has path); "
                               "half of Majestic registered domains reserved",
                      "sources": ["PhiUSIIL (UCI, CC BY 4.0)", "Majestic Million (CC BY 3.0)",

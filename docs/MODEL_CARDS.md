@@ -31,6 +31,29 @@ training is separate from production inference; no workflow promotes a candidate
   high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
   including the brand-impersonation check, and other evidence.
 
+## satark-url-full-v1 — whole-link advisory
+
+- **Task:** score a whole URL (host, path and query) for phishing-style wording. It never opens the link.
+- **Training data:**
+  - phishing: PhiUSIIL URLs (UCI, CC BY 4.0)
+  - benign: PhiUSIIL legitimate homepages, Majestic Million hosts (CC BY 3.0), and real deep links and sign-in/account pages from popular domains, sampled from the Common Crawl URL index (`ml/collect_benign_urls.py`)
+- **Split:** registered-domain disjoint 80/10/10, with half of all Majestic registered domains reserved for evaluation only. Classes are balanced within each (host label count, has path) stratum, so neither host depth nor the mere presence of a path predicts the label. Trailing slashes are ignored.
+- **Test metrics** (domain-disjoint test split): ROC-AUC 0.8996; high band recall 0.3239, false-positive rate 0.0123.
+- **Product rule:** the 1,037 most popular registered domains (Majestic top 1,000 plus brands' own domains from `link-identity.mjs`; user-content hosts such as github.io, blogspot and amazonaws excluded) get no learned link score. The impersonation check covers lookalikes of them. `url-host-v4` is kept for inputs that carry only a host.
+- **False alarms on held-out real data** (`python ml/evaluate_url_full.py`, `evaluation/url-full-shipped.json`):
+
+  | Held-out set | url-host-v4, high band | Shipped, high band |
+  |---|---|---|
+  | 12,689 real deep links | 15.6% | 2.3% |
+  | 2,072 real sign-in/account pages | 17.6% | 1.6% |
+  | 20,000 popular homepages | 1.1% | 0.6% |
+
+  Of 100 URLs for 20 well-known sites, one (`zomato.com/login`) reaches the elevated band and none the high band.
+- **Problems found and fixed during development:**
+  - A trailing slash alone first scored as phishing, because training homepages had none.
+  - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
+- **Limitations:** lexical signal only; it does not visit the page or check reputation, and a phishing page on a popular site is not scored by the model. It is a review signal, not a verdict.
+
 ## satark-message-v2 — short-message advisory
 
 - **Task:** score short English SMS-like text.
