@@ -1,0 +1,19 @@
+{
+  "test": "Mishra & Soni held-out half + Bangladesh financial scams (real; neither model trained on these messages; UCI excluded because v2 trained on it)",
+  "results": {
+    "v2 live": {
+      "roc_auc": 0.9068,
+      "caught_at_1pct_false_alarms": 0.5169,
+      "caught_at_5pct_false_alarms": 0.6268,
+      "own_high: caught": 0.6648,
+      "own_high: false alarms": 0.0946
+    },
+    "v3 candidate": {
+      "roc_auc": 0.963,
+      "caught_at_1pct_false_alarms": 0.638,
+      "caught_at_5pct_false_alarms": 0.7676,
+      "own_high: caught": 0.6282,
+      "own_high: false alarms": 0.0086
+    }
+  }
+}

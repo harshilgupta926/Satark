@@ -33,8 +33,8 @@
       "name": "satark-email-v2",
       "task": "email-phishing",
       "version": "2.0.0",
-      "status": "production",
-      "artifact": "ml/models/email-v2.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "127729b2e613f6403ae75bc7dd342c9d950dc7ee48967cce40a5fdcc9af0e190",
       "artifact_bytes": 346849,
       "architecture": "L2 binary logistic regression (16,000 word 1-2-gram + cue tokens, first 3,000 chars)",
@@ -53,7 +53,8 @@
         }
       },
       "previous_version": "satark-email-v1",
-      "limitations": "Advisory English wording signal (first 3,000 chars); always pair with MIME/SPF/DKIM/DMARC and URL inspection."
+      "limitations": "Advisory English wording signal (first 3,000 chars); always pair with MIME/SPF/DKIM/DMARC and URL inspection.",
+      "archived_artifact": "ml/models/archive/email-v2.json"
     },
     {
       "name": "satark-image-v1",
@@ -341,8 +342,8 @@
       "name": "satark-url-host-v4",
       "task": "url-hostname-lexical",
       "version": "4.0.0",
-      "status": "production",
-      "artifact": "ml/models/url-host-v4.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "b0851639d8c40d58c65c73be2c5bc90a4b199950e543a6a282c0a67ead82006b",
       "artifact_bytes": 347746,
       "architecture": "binary-token-logistic-regression",
@@ -360,14 +361,15 @@
         }
       },
       "previous_version": "satark-url-host-v3",
-      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md.",
+      "archived_artifact": "ml/models/archive/url-host-v4.json"
     },
     {
       "name": "satark-url-full-v1",
       "task": "url-full-lexical",
       "version": "1.0.0",
-      "status": "production",
-      "artifact": "ml/models/url-full-v1.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "b82871bf610ed2dad3d8e9a4255fc4a06248cadbd40497a80ee06285a51e08a9",
       "artifact_bytes": 526302,
       "architecture": "binary-token-logistic-regression",
@@ -385,7 +387,8 @@
         }
       },
       "previous_version": null,
-      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
+      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict.",
+      "archived_artifact": "ml/models/archive/url-full-v1.json"
     },
     {
       "name": "satark-pe-static-v1",
@@ -416,8 +419,8 @@
       "name": "satark-image-v2",
       "task": "image-ai-generated",
       "version": "2.0.0",
-      "status": "production",
-      "artifact": "ml/models/image-v2.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "b2cf2b91e4e1a0a6fd4c4eabcf459432fb922e42673b50a1f59b89aee6a4eca4",
       "artifact_bytes": 56069,
       "architecture": "Gradient-boosted trees (150 trees, depth 3) over 67 integer pixel-residual features of a native-resolution centre crop (max 512x512)",
@@ -435,7 +438,134 @@
         }
       },
       "previous_version": null,
-      "limitations": "Advisory signal from low-level pixel statistics; trained on a few generators; weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
+      "limitations": "Advisory signal from low-level pixel statistics; trained on a few generators; weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict.",
+      "archived_artifact": "ml/models/archive/image-v2.json"
+    },
+    {
+      "name": "satark-url-host-v5",
+      "task": "url-hostname-lexical",
+      "version": "5.0.0",
+      "status": "superseded",
+      "artifact": null,
+      "sha256": "5dd32b463256b7d226ba85f4a06fbddc59f4df8549f3d52c74ff0f5aca74d287",
+      "artifact_bytes": 1050828,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "",
+      "thresholds": {
+        "elevated": 1.141836,
+        "high": 2.447845
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9030196970220014,
+          "recall_high": 0.4681176470588235,
+          "fpr_high": 0.010710093896713615
+        }
+      },
+      "previous_version": "satark-url-host-v4",
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md.",
+      "archived_artifact": "ml/models/archive/url-host-v5.json"
+    },
+    {
+      "name": "satark-url-host-v6",
+      "task": "url-hostname-lexical",
+      "version": "6.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-host-v6.json",
+      "sha256": "b16d55ab8a14b24ea7d901769c21f70062a57bcb76e548c7af45e8a1ca8797c7",
+      "artifact_bytes": 1047726,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "",
+      "thresholds": {
+        "elevated": 0.837312,
+        "high": 2.226512
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9127882809064414,
+          "recall_high": 0.5731803376407724,
+          "fpr_high": 0.011988915907934173
+        }
+      },
+      "previous_version": "satark-url-host-v5",
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
+    },
+    {
+      "name": "satark-url-full-v2",
+      "task": "url-full-lexical",
+      "version": "2.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-full-v2.json",
+      "sha256": "834b2ff290a6d28c7fb0d14be3dbc85cf94063192092a96cc4a216923c5f4dcf",
+      "artifact_bytes": 526013,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "PhiUSIIL phishing URL dataset (UCI, CC BY 4.0); Majestic Million (CC BY 3.0); deep links sampled from the Common Crawl URL index (commoncrawl.org terms of use)",
+      "thresholds": {
+        "elevated": 1.21864,
+        "high": 3.02283
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9551,
+          "recall_high": 0.5967,
+          "fpr_high": 0.0063
+        }
+      },
+      "previous_version": "satark-url-full-v1",
+      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
+    },
+    {
+      "name": "satark-email-v3",
+      "task": "email-phishing",
+      "version": "3.0.0",
+      "status": "production",
+      "artifact": "ml/models/email-v3.json",
+      "sha256": "a5bf64e4c5b65ff3fc537f69a5060d80e4fdafce60b425f66900b917cd3fd534",
+      "artifact_bytes": 893676,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "Phishing Email Curated Datasets, Zenodo 10.5281/zenodo.8339691 (CC BY 4.0): SpamAssassin, TREC 2006, TREC 2007, Ling, CEAS 2008 lower sender-domain half, Nazario 2015-2018, Nigerian fraud before 2006; Dizzzy0x00/LLMGen-Phishing-Email-Dataset GPT file (Apache-2.0); darkknight25/phishing_benign_email_dataset (MIT); CMU Enron maildir (FERC release) via SnowZeng/enron_mail (Apache-2.0), 144 mailboxes other than the six Enron-Spam test mailboxes",
+      "thresholds": {
+        "elevated": -6.197322,
+        "high": -3.485466
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9974241594924765,
+          "recall_high": 0.9894736842105263,
+          "fpr_high": 0.016342296835537066
+        }
+      },
+      "previous_version": "satark-email-v2",
+      "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
+    },
+    {
+      "name": "satark-image-v3",
+      "task": "image-ai-generated",
+      "version": "3.0.0",
+      "status": "production",
+      "artifact": "ml/models/image-v3.json",
+      "sha256": "a3bd37f5ea21e57eedbebcd8afa1f706b2d9e7be24327a50635cf8e57cbb83fb",
+      "artifact_bytes": 220876,
+      "architecture": "Gradient-boosted trees (300 trees, depth 4) over 67 integer pixel-residual features of a native-resolution centre crop (max 512x512)",
+      "training_dataset": "CommonCatalog CC-BY Flickr photos (CC BY) and PD12M (public domain/CC0) vs Open Image Preferences SD 3.5/FLUX.1-dev (Apache-2.0), DiffusionDB (CC0-1.0), Rapidata mixed (Apache-2.0) and Rapidata per-model sets (CDLA-Permissive-2.0)",
+      "thresholds": {
+        "elevated": 1.393485,
+        "high": 2.356397
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9303,
+          "recall_high": 0.4308176100628931,
+          "fpr_high": 0.013297872340425532
+        }
+      },
+      "previous_version": "satark-image-v2",
+      "limitations": "Advisory signal from low-level pixel statistics. Weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
     }
   ]
 }

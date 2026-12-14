@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import SiteHeader from '../site-header';
 import { LatticeLoader, ThoughtLine } from '../../components/react-bits';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib/satark-auth';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
 import { parseEmlWithHashes } from '../../lib/eml-parser.mjs';
 import ReportIt from '../../components/report-it';
+import ResultFeedback from '../../components/result-feedback';
 import { buildReportSummary, shouldOfferReport } from '../../lib/report-summary.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
@@ -90,6 +91,16 @@ export default function InvestigatePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Analysis | null>(null);
+  const resultRef = useRef<HTMLElement | null>(null);
+  // Bring a new result into view when it lands below the fold (phones); instant under reduced motion.
+  useEffect(() => {
+    const el = resultRef.current;
+    if (!result || !el) return;
+    const box = el.getBoundingClientRect();
+    if (box.top >= 0 && box.top < window.innerHeight * 0.6) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }, [result]);
   const [caseTenantId, setCaseTenantId] = useState('');
   const [caseOptions, setCaseOptions] = useState<Array<{ id: string; title: string; status: string }>>([]);
   const [selectedCaseId, setSelectedCaseId] = useState('');
@@ -311,6 +322,7 @@ export default function InvestigatePage() {
           <p className="field-note">Your text is never sent to an outside AI or reputation service.</p>
           <label htmlFor="content">Suspicious URL or message</label>
           <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
+            onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !busy && input.trim()) { event.preventDefault(); void run(); } }}
             maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
           <label htmlFor="sender">Sender (optional)</label>
           <input id="sender" type="text" value={sender} maxLength={40} autoComplete="off" spellCheck={false}
@@ -331,7 +343,7 @@ export default function InvestigatePage() {
             </div>
           )}
           <div className="form-bottom">
-            <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters</span>
+            <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters · Ctrl+Enter to analyze</span>
             <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setSender(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !sender && !emlInfo)}>
                 Clear
@@ -343,7 +355,7 @@ export default function InvestigatePage() {
           </div>
           {busy && <div className="analysis-progress" aria-label="Analysis in progress"><LatticeLoader status="working" label="Analyzing" pattern="orbit" grid={3} color="#c4b5fd" showTimer /><ThoughtLine label="Reviewing submitted content" doneLabel="Analysis complete" steps={["Reading the text", "Checking for warning signs"]} working={busy} color="#c4b5fd" fontSize={13} shimmer /></div>}
           {error && <p className="error-message" role="alert">{error}</p>}
-          {result && <section className="analysis-result" aria-live="polite" aria-labelledby="analysis-result-title">
+          {result && <section ref={resultRef} className="analysis-result" aria-live="polite" aria-labelledby="analysis-result-title">
             <div className="result-top">
               <span className="pill">{result.threat_category}</span>
               <strong id="analysis-result-title">Triage score: {result.risk_score}/100</strong>
@@ -380,6 +392,8 @@ export default function InvestigatePage() {
             {result.recommendations.length > 0 && <><h3>What to do</h3>
               <ul>{result.recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
             {shouldOfferReport(result.threat_category) && <ReportIt idPrefix="investigate" summary={buildReportSummary({ kind: 'message', content: input, verdict: result.threat_category, signs: signs.map(sign => sign.label) })} />}
+            <ResultFeedback idPrefix="investigate" verdict={result.threat_category} score={result.risk_score}
+              signs={signs.map(sign => sign.label)} text={input} sender={sender} />
             {result.limitations.length > 0 && <details className="result-details">
               <summary>About this result</summary>
               <ul>

@@ -49,4 +49,4 @@ The Vercel site runs in browser-only mode. Accounts, shared cases and FIRSTLIGHT
 
 ## Open test item
 
-- [ ] `web/tests/every-control.mjs` passes every route at desktop and phone size except one step: on a 390 px phone viewport, Reports → saved report → "Verify & save HTML" did not produce a download within 20 s in two runs (JSON and PDF from the same row, and all four plain exports, work). The code path is identical at every width, so this is most likely click timing in the test; confirm on a real phone before launch.
+- [ ] `web/tests/every-control.mjs` passes every route at desktop and phone size. The earlier phone failure on Reports → saved report → "Verify & save HTML" was a real layout bug: the report row did not wrap, so that button sat past the right edge of a 375 px screen and a tap missed it. The row now wraps.

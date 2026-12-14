@@ -15,7 +15,7 @@ export default function PrivacyPage() {
 
         <section aria-labelledby="privacy-browser">
           <h2 id="privacy-browser">Checks that stay in your browser</h2>
-          <p>Message, link, QR, image, document and video checks run inside your browser. The text and files you check are not uploaded to SATARK or sent to any outside AI or reputation service. Cases and notes you keep without signing in are stored in this browser only, and you can export or delete them from the Cases page.</p>
+          <p>Message, link, QR, image, document and video checks run inside your browser. The text and files you check are not uploaded to SATARK or sent to any outside AI or reputation service. Cases and notes you keep without signing in are stored in this browser only, and you can export or delete them from the Cases page. If you mark a result as wrong, that report is also kept only in this browser; the message text is included only when you tick the box for it, and you choose whether to download and send it.</p>
         </section>
 
         <section aria-labelledby="privacy-account">

@@ -1,0 +1,203 @@
+{
+ "test": "held-out generator families ['hunyuan', 'imagen', 'seedream'] vs unseen Flickr users; external PD12M vs Rapidata mixed",
+ "train_families": {
+  "aurora": 324,
+  "flux": 2494,
+  "hidream": 326,
+  "ideogram": 304,
+  "janus": 342,
+  "lumina": 322,
+  "midjourney": 324,
+  "openai": 530,
+  "recraft": 422,
+  "reve": 204,
+  "runway": 342,
+  "stable-diffusion": 3814
+ },
+ "thresholds": {
+  "elevated": 1.393485,
+  "high": 2.356397
+ },
+ "results": {
+  "satark-image-v2 (live)": {
+   "test/original": {
+    "roc_auc": 0.8325,
+    "real_n": 752,
+    "ai_n": 318,
+    "real_high": 0.0027,
+    "real_elevated_or_high": 0.0332,
+    "ai_high": 0.0597,
+    "ai_elevated_or_high": 0.4151,
+    "ai_caught_at_1pct_real_false_alarms": 0.1698,
+    "by_family": {
+     "hunyuan": {
+      "n": 52,
+      "high": 0.0192,
+      "elevated_or_high": 0.25
+     },
+     "imagen": {
+      "n": 218,
+      "high": 0.0826,
+      "elevated_or_high": 0.5183
+     },
+     "seedream": {
+      "n": 48,
+      "high": 0.0,
+      "elevated_or_high": 0.125
+     }
+    }
+   },
+   "test/perturbed": {
+    "roc_auc": 0.7461,
+    "real_n": 752,
+    "ai_n": 318,
+    "real_high": 0.0173,
+    "real_elevated_or_high": 0.133,
+    "ai_high": 0.066,
+    "ai_elevated_or_high": 0.4182,
+    "ai_caught_at_1pct_real_false_alarms": 0.0314,
+    "by_family": {
+     "hunyuan": {
+      "n": 52,
+      "high": 0.0,
+      "elevated_or_high": 0.0769
+     },
+     "imagen": {
+      "n": 218,
+      "high": 0.0872,
+      "elevated_or_high": 0.5046
+     },
+     "seedream": {
+      "n": 48,
+      "high": 0.0417,
+      "elevated_or_high": 0.3958
+     }
+    }
+   },
+   "external/original": {
+    "roc_auc": 0.9055,
+    "real_n": 600,
+    "ai_n": 400,
+    "real_high": 0.005,
+    "real_elevated_or_high": 0.06,
+    "ai_high": 0.1925,
+    "ai_elevated_or_high": 0.615,
+    "ai_caught_at_1pct_real_false_alarms": 0.29,
+    "by_family": {
+     "rapidata": {
+      "n": 400,
+      "high": 0.1925,
+      "elevated_or_high": 0.615
+     }
+    }
+   },
+   "external/perturbed": {
+    "roc_auc": 0.8492,
+    "real_n": 600,
+    "ai_n": 400,
+    "real_high": 0.0033,
+    "real_elevated_or_high": 0.0783,
+    "ai_high": 0.1425,
+    "ai_elevated_or_high": 0.515,
+    "ai_caught_at_1pct_real_false_alarms": 0.2675,
+    "by_family": {
+     "rapidata": {
+      "n": 400,
+      "high": 0.1425,
+      "elevated_or_high": 0.515
+     }
+    }
+   }
+  },
+  "satark-image-v3 candidate": {
+   "test/original": {
+    "roc_auc": 0.9303,
+    "real_n": 752,
+    "ai_n": 318,
+    "real_high": 0.0133,
+    "real_elevated_or_high": 0.0439,
+    "ai_high": 0.4308,
+    "ai_elevated_or_high": 0.6226,
+    "ai_caught_at_1pct_real_false_alarms": 0.3113,
+    "by_family": {
+     "hunyuan": {
+      "n": 52,
+      "high": 0.4808,
+      "elevated_or_high": 0.7115
+     },
+     "imagen": {
+      "n": 218,
+      "high": 0.4128,
+      "elevated_or_high": 0.5826
+     },
+     "seedream": {
+      "n": 48,
+      "high": 0.4583,
+      "elevated_or_high": 0.7083
+     }
+    }
+   },
+   "test/perturbed": {
+    "roc_auc": 0.8853,
+    "real_n": 752,
+    "ai_n": 318,
+    "real_high": 0.0279,
+    "real_elevated_or_high": 0.109,
+    "ai_high": 0.3648,
+    "ai_elevated_or_high": 0.6604,
+    "ai_caught_at_1pct_real_false_alarms": 0.2201,
+    "by_family": {
+     "hunyuan": {
+      "n": 52,
+      "high": 0.3269,
+      "elevated_or_high": 0.6923
+     },
+     "imagen": {
+      "n": 218,
+      "high": 0.3394,
+      "elevated_or_high": 0.6376
+     },
+     "seedream": {
+      "n": 48,
+      "high": 0.5208,
+      "elevated_or_high": 0.7292
+     }
+    }
+   },
+   "external/original": {
+    "roc_auc": 0.9066,
+    "real_n": 600,
+    "ai_n": 400,
+    "real_high": 0.0067,
+    "real_elevated_or_high": 0.035,
+    "ai_high": 0.3725,
+    "ai_elevated_or_high": 0.5425,
+    "ai_caught_at_1pct_real_false_alarms": 0.385,
+    "by_family": {
+     "rapidata": {
+      "n": 400,
+      "high": 0.3725,
+      "elevated_or_high": 0.5425
+     }
+    }
+   },
+   "external/perturbed": {
+    "roc_auc": 0.8771,
+    "real_n": 600,
+    "ai_n": 400,
+    "real_high": 0.01,
+    "real_elevated_or_high": 0.06,
+    "ai_high": 0.32,
+    "ai_elevated_or_high": 0.53,
+    "ai_caught_at_1pct_real_false_alarms": 0.2875,
+    "by_family": {
+     "rapidata": {
+      "n": 400,
+      "high": 0.32,
+      "elevated_or_high": 0.53
+     }
+    }
+   }
+  }
+ }
+}

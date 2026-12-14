@@ -32,7 +32,58 @@ training is separate from production inference; no workflow promotes a candidate
   high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
   including the brand-impersonation check, and other evidence.
 
-## satark-url-full-v1 — whole-link advisory
+### satark-url-host-v6 (December 2026, in production; replaces v5)
+
+- **Problem found in v4 and v5:** benign training hosts were almost all bare registered domains, while phishing hosts often have subdomains, so words such as `docs`, `help`, `login` or `auth` in a subdomain read as phishing. On 215,411 genuine subdomain hosts from the Chrome UX Report (evaluation-reserved half), the high band flagged 35.7% (v4) and 32.0% (v5).
+- **Change:** benign hosts now also include the Chrome UX Report top-1M origins of November 2026 (CC BY 4.0, Google; via zakird/crux-top-lists), with every registered domain in the evaluation-reserved half removed. Phishing hosts as v5. 365,744 hosts per class after balancing (cap 400,000), 60,000 features.
+- **Held-out results** (v6's registered-domain-disjoint test split: 46,973 phishing, 35,366 genuine hosts):
+
+  | | ROC-AUC | Caught at 1% false alarms | Caught at 5% false alarms | Genuine CrUX subdomain hosts flagged high |
+  |---|---|---|---|---|
+  | v4 | 0.8544 | 32.4% | 54.0% | 35.7% |
+  | v5 | 0.8960 | 48.2% | 63.2% | 32.0% |
+  | v6 | 0.9128 | 56.0% | 67.8% | 0.81% |
+
+  At its own high threshold v6 catches 57.3% at 1.2% false alarms on this split. High-band false alarms on reserved Majestic homepages: top 1,000 2.71% (v5 3.96%), ranks 1,001–1,000,000 0.71–1.14% (v5 0.65–1.08%).
+- **Promoted** through the gate with no override on 2026-12-14.
+
+**Product rule added with v6: two link models agreeing.** When the whole-link model and the hostname model both put a link in the high band, both signs count as serious, which takes a bare link to a score of 40+. Held out from both models' training (2026-12-14):
+
+| Set | Score 40+ before | Score 40+ after |
+|---|---|---|
+| 15,000 live phishing links (Phishing.Database, domains in v6's test split) | 0.4% | 45.7% |
+| 3,802 genuine deep and sign-in links (Common Crawl, reserved domains) | 0.0% | 0.03% |
+| 40,000 genuine subdomain homepages (CrUX, reserved half) | — | 0.56% |
+| 40,000 genuine popular homepages (Majestic, reserved half) | — | 0.14% |
+
+### satark-url-host-v5 (December 2026, replaced by v6 the same day)
+
+- **Change:** phishing hosts from PhiUSIIL plus 393,234 live phishing hostnames from Phishing.Database `phishing-domains-ACTIVE` (MIT, snapshot 2026-12-14); up to 400,000 hosts per class and 60,000 features (v4: 120,000 and 20,000). Benign data, split rule and balancing are unchanged.
+- **Same held-out split for both models** (registered-domain disjoint from v5's training data; v4 may have trained on some of these hosts, which favours v4), `evaluation/url-host-v5-same-split.json`:
+
+  | | ROC-AUC | High band recall | High band FPR | Elevated recall | Elevated FPR |
+  |---|---|---|---|---|---|
+  | v4 (previous) | 0.8775 | 35.6% | 1.16% | 53.5% | 5.34% |
+  | v5 (production) | 0.9030 | 46.8% | 1.07% | 61.2% | 4.70% |
+
+- **False alarms on held-out popular sites** (reserved half of Majestic Million, `evaluation/url-host-v5-popular-false-alarms.json`), high band: ranks 1,001–10,000 1.07% → 0.65%; 10,001–100,000 1.08% → 0.67%; 100,001–1,000,000 1.35% → 1.08%; top 1,000 unchanged (3.96%, and these get no learned score in the product).
+- **Status:** promoted on 2026-12-14 with the owner's approval. The gate's regression check compares against v4's recorded metrics from v4's own, easier test split, so it was overridden with the same-split evidence above (recorded in `ml/models/promotions.jsonl`). v5's own test metrics (0.9030 / 46.8% / 1.07%) are lower than v4's recorded 0.9261 / 63.0% / 0.94% only because v5's test split includes live-feed hosts. The v4 section above is kept as history; v4 is archived in `ml/models/archive/` for rollback. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
+
+## satark-url-full-v2 — whole-link advisory (December 2026, in production; replaces v1)
+
+- **Change:** phishing URLs from PhiUSIIL plus 200,000 live phishing URLs from Phishing.Database `phishing-links-ACTIVE` (MIT, 2026-12-14), with every URL on a registered domain in the hostname model's test split removed so those stay held out; genuine deep links and sign-in pages from ten Common Crawl CDX shards (CC-MAIN-2026-43; 12,583 with a path after balancing, v1 about 3,700 in its latest re-collection). 70,123 URLs per class.
+- **Same held-out sets for v1 and v2:**
+
+  | | Genuine deep and sign-in links flagged high (12,569, reserved domains) | Elevated | Held-out live phishing links flagged high (15,000) | Elevated |
+  |---|---|---|---|---|
+  | v1 | 3.95% | 13.34% | 73.4% | 85.7% |
+  | v2 | 2.23% | 7.57% | 80.5% | 90.5% |
+
+  v2's own domain-disjoint test split: ROC-AUC 0.9551, high band recall 59.7% at FPR 0.63%.
+- **Bare links in the product** (with hostname v6 and the two-model rule): held-out live phishing scoring 40+ 48.2%; genuine deep links 0.05%, CrUX subdomain homepages 0.75%, Majestic homepages 0.13%.
+- **Promoted** through the gate with no override on 2026-12-14. v1 below is kept as history and archived for rollback.
+
+## satark-url-full-v1 — whole-link advisory (replaced by v2)
 
 - **Task:** score a whole URL (host, path and query) for phishing-style wording. It never opens the link.
 - **Training data:**
@@ -50,12 +101,30 @@ training is separate from production inference; no workflow promotes a candidate
   | 20,000 popular homepages | 1.1% | 0.6% |
 
   Of 100 URLs for 20 well-known sites, one (`zomato.com/login`) reaches the elevated band and none the high band.
+- **Re-check on fresh real data (2026-12-14), worse than the table above:** a new Common Crawl sample (CC-MAIN-2026-43, shards 40, 120, 200 and 280; held-out domains only) puts 6.8% of 2,745 genuine deep links and 4.3% of 1,057 genuine sign-in/account pages in the high band. The figures above came from the model's own collection run and were optimistic; read about 4–7% as the current estimate. On 20,000 live phishing links from Phishing.Database (`phishing-links-ACTIVE`, 2026-12-14), 56.6% reach the high band and 18.2% the elevated band. In the product a high-band link alone is a medium sign, so a bare phishing link rarely reaches a score of 40; raising its weight waits for a model with fewer false alarms.
+- **Candidate v2 (not shipped):** adding 200,000 live-feed phishing URLs gave ROC-AUC 0.9549 on its domain-disjoint test split, but 6.3% high-band false alarms on the fresh genuine links above, no better than v1. Too few genuine deep links (3,733 with a path after balancing) limit it; a larger Common Crawl collection is the next step.
 - **Problems found and fixed during development:**
   - A trailing slash alone first scored as phishing, because training homepages had none.
   - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
 - **Limitations:** lexical signal only; it does not visit the page or check reputation, and a phishing page on a popular site is not scored by the model. It is a review signal, not a verdict.
 
-## satark-message-v2 — short-message advisory
+## satark-message-v3 — withdrawn before release; message v4 not shipped
+
+- **What happened:** v3 was trained partly on the dev half of an LLM-written Indian SMS set, and promoted with an
+  owner-granted override. That breaks this project's rule that synthetic text is never used for training
+  (`tests/test_synthetic_stress.py`). It was withdrawn before it reached `main`: its registry entry was removed,
+  v2 was restored, and a withdrawal record was added to `ml/models/promotions.jsonl`. The trainer
+  (`ml/train_message_v3.py`) no longer has a synthetic option.
+- **What it showed:** on real messages neither model trained on (the Mishra & Soni half and the Bangladesh 2025
+  set), v3 had ROC-AUC 0.963 against v2's 0.907, and flagged 0.9% of genuine messages at its high band against
+  v2's 9.5%. Most of the gain came from the LLM-written training text. That points to the real gap: labelled,
+  openly licensed Indian SMS.
+- **Message v4 (real data only, not shipped):** UCI plus half of Mishra & Soni. On the same real messages it had
+  ROC-AUC 0.926 against v2's 0.907, and caught 55.1% against 51.7% at 1% false alarms. But its high band flagged
+  11.0% of genuine messages (Bangladesh: 22.5%), and through the whole product it raised Indian genuine messages
+  with any warning from 48% to 65%. It was not promoted. Report: `evaluation/message-v4-same-test.json`.
+
+## satark-message-v2 — short-message advisory (superseded by v3, archived)
 
 - **Task:** score short English SMS-like text.
 - **Training data:** UCI SMS Spam Collection, dataset ID 228, CC BY 4.0. The committed derivative redacts phone-like
@@ -68,7 +137,7 @@ training is separate from production inference; no workflow promotes a candidate
 - **Limitations:** historical English SMS benchmark, not modern smishing coverage; no calibration claim and no
   source-disjoint split. Treat as a triage signal, not a probability or verdict.
 
-## satark-email-v2 — email wording advisory
+## satark-email-v2 — email wording advisory (superseded by v3, archived)
 
 - **Task:** score the first 3,000 characters of English email body text.
 - **Training data:** Apache SpamAssassin (Apache-2.0), Dizzzy0x00/LLMGen-Phishing-Email-Dataset (Apache-2.0) and
@@ -95,6 +164,109 @@ training is separate from production inference; no workflow promotes a candidate
   worse: ROC-AUC 0.809 and 0.793 against v2's 0.884, with lower phishing recall at the high band. v2 stays live.
 - **Limitations:** English wording signal only; does not validate sender identity, MIME structure, SPF, DKIM or DMARC.
   It is not a probability or verdict. Pair it with header and URL inspection.
+
+## satark-email-v3 — email wording (live; replaces v2, which is archived)
+
+- **Promotion:** passed `ml/promote.py`; because ROC-AUC is above 0.995 the gate required a written leakage review,
+  recorded in `ml/models/promotions.jsonl` (the checks are the ones listed below). Metrics in the registry are on
+  the external held-out test, not on a random split.
+- **In the product:** its high band counts as a serious sign (25 points) on its own; a clear alarm (40+) still needs
+  a second, different warning. On the held-out mail through `analyzeLocally`: Nigerian fraud 40+ 29.3%, 25+ 99.5%;
+  Nazario 2019-2022 40+ 9.7%, 25+ 98.0% (the curated set had most links stripped, so link warnings rarely add);
+  Enron genuine 40+ 0.07%, 25+ 1.45%; CEAS genuine 40+ 2.6%, 25+ 9.5%.
+
+- **Trainer:** `python ml/extract_enron_users.py` then `python ml/train_email_v3.py`.
+- **Training data:** from the Zenodo "Phishing Email Curated Datasets" (CC BY 4.0): SpamAssassin, TREC 2006, TREC
+  2007, Ling, the lower sender-domain half of CEAS 2008, Nazario phishing from 2015-2018 and Nigerian fraud mail
+  from before 2006. Also the LLMGen GPT file (Apache-2.0), darkknight25 (MIT), and 53,593 business emails from 144
+  CMU Enron mailboxes (FERC release, SnowZeng/enron_mail mirror, Apache-2.0). The six Enron-Spam mailboxes are
+  excluded. Spam is not used as phishing. 63,494 genuine and 4,558 phishing emails in the fit set.
+- **Test (never used for training or thresholds):**
+  - all of Enron-Spam (other people's mailboxes)
+  - Nazario phishing from 2019-2022 (later years than training)
+  - Nigerian fraud from 2006 onward
+  - the upper sender-domain half of CEAS 2008
+
+  TREC 2005 is excluded because its genuine mail is Enron mail. Training mail that copies a test email, or opens
+  with the same 60 words, is dropped. Alarm levels are set on TREC 2006 genuine mail, which is kept out of
+  training.
+- **Corpus quirks removed:**
+  - Tokens that describe how a collection was gathered are dropped from the model: the collector's address,
+    years, encoding residue, mailing-list footers, the words "enron", "houston" and the 713 area code, and the
+    link marker (several corpora had their links stripped).
+  - MIME-encoded subject lines are decoded and email addresses removed before training.
+- **Same test, live v2 against v3** (`evaluation/email-v3-same-test.json`):
+
+  | | v2 (live) | v3 |
+  |---|---|---|
+  | ROC-AUC, phishing against genuine | 0.923 | 0.997 |
+  | Phishing caught at 1% genuine false alarms | 31.5% | 98.2% |
+  | Nazario 2019-2022, high band | 23.4% | 98.0% |
+  | Nigerian fraud 2006+, high band | 49.5% | 99.3% |
+  | Enron genuine, elevated or high / high | 10.6% / 1.6% | 7.1% / 1.2% |
+  | CEAS genuine, elevated or high / high | 8.5% / 2.1% | 7.3% / 2.3% |
+
+- **Copy check** (`ml/email_novelty_check.py`, `evaluation/email-v3-novelty.json`): test phishing with no similar
+  training email (word-set similarity below 0.3) is still caught at the high band 97.3% (Nazario, 368 emails) and
+  98.0% (Nigerian, 509 emails). v2 catches 21.7% and 38.3% of the same emails.
+- **Limitations:**
+  - The genuine mail is 2001-2008 business and mailing-list mail. Modern bank, delivery and shopping
+    notifications are not in the test, and those are the likeliest false alarms.
+  - The phishing test comes from one collector (Nazario) and one fraud family, so a modern targeted lure may
+    score lower.
+  - English only.
+
+## Indian SMS rules round 4
+
+New rules, each from the dev half of the synthetic Indian set only:
+- **OTP to stop a payment (high):** asks you to enter or use an OTP to cancel or stop a payment, or to enter an
+  OTP "or else". An OTP approves a payment and never cancels one.
+- **Regional power-cut threats (medium):** Marathi, Telugu and Hindi wording such as "supply band keli jail" and
+  "connection todnyat". Planned-maintenance notices are excluded.
+- **Prize claim moved to WhatsApp or Telegram (medium).**
+- **Fee demands written in Hindi** ("₹1,199 का फ़ी भर दो").
+
+No new false alarms at 40+ on 9,884 real genuine texts (UCI, Mishra & Soni, Bangladesh). Combined results with
+round 5 are below.
+
+## Indian SMS rules round 5, and model-plus-rule agreement
+
+- **OTP typed on a link (high):** a message with a link that asks you to enter or confirm an OTP.
+- **Broader OTP-to-stop-a-payment wording:** "type", "darj karein", "re-enter", "locked unless you verify your
+  OTP", and the order "cancel karne ke liye OTP ... type karein".
+- **Agreement (low):** added when a validated wording model is at its high band and a separate medium or high rule
+  also fired. Generic urgency and "do not share your OTP" advice do not count as that rule. Only email v3 is
+  validated for this. The live SMS model (v2) is not, so it does not apply to SMS.
+- **Completed-action wording:** "safaltapoorvak", "poorn zale" and "ho gaya hai" no longer count as an account
+  threat.
+
+Whole product with the live models, score 40+:
+
+| Messages | Before rounds 4-5 | After rounds 4-5 |
+|---|---|---|
+| Indian synthetic holdout, scams | 45.1% | 46.7% |
+| Indian synthetic holdout, genuine | 1.0% | 1.0% |
+| UCI, Mishra & Soni, Bangladesh genuine (real, 9,884 texts) | 0% | 0% |
+| Bangladesh scams (real) | 4.5% | 4.8% |
+| Enron genuine email | 0.07% | 0.09% |
+| CEAS genuine email | 2.56% | 2.58% |
+| Nazario 2019-2022 phishing email (links stripped in this corpus) | 9.7% | 11.7% |
+
+## Scoring change: each kind of warning counts once
+
+On the CEAS genuine test mail the whole product (`analyzeLocally`) raised a clear alarm (score 40+) on 14.8% of
+emails. Almost all of these were mailing-list posts with several plain `http://` links, and each link added
+"Link is not encrypted" again. The score now counts each kind of warning once, at its strongest. Results after
+the change:
+
+| Test | Before | After |
+|---|---|---|
+| CEAS genuine, score 40+ | 14.8% | 2.6% |
+| Enron genuine, score 40+ | 0.14% | 0.07% |
+| Indian SMS holdout scams, score 40+ | 45.9% | 45.1% |
+| Indian SMS holdout genuine, score 40+ | 1.6% | 1.0% |
+
+Bare-link results do not change.
 
 ## satark-pdf-v2 — PDF structural advisory
 
@@ -145,7 +317,44 @@ training is separate from production inference; no workflow promotes a candidate
   suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
   the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
 
-## satark-image-v2 — AI-generated image signal
+## satark-image-v3 — AI-generated image signal (live; replaces v2, which is archived)
+
+- **Promotion:** passed `ml/promote.py` with the `--allow-regression` override, granted by the owner and recorded
+  in `ml/models/promotions.jsonl` with the reason below.
+
+- **Trainer:** `python ml/datasets/fetch_rapidata_generators.py`, then `python ml/train_image_v3.py`. It uses the
+  same 67 pixel features and tree format as v2: 300 trees of depth 4, 221 KB.
+- **New data:** 5,116 AI images from Rapidata's per-model preference sets (CDLA-Permissive-2.0), each labelled
+  with the model that made it. They cover 15 generator families, including GPT-4o and DALL-E, Midjourney, Flux,
+  Ideogram, Recraft, HiDream, Lumina, Janus, Reve, Aurora, Runway, Imagen, Seedream and HunyuanImage. Real
+  photos are 4,378 CommonCatalog CC-BY Flickr photos (v2 used 2,800). Each generator family has equal weight in
+  training.
+- **Test:**
+  - AI images come from three generator families the model never saw: Imagen, Seedream and HunyuanImage.
+  - Real photos come from Flickr users kept out of training.
+  - The Rapidata sets share one prompt pool. Each prompt is assigned to the test side or the training side, so
+    no prompt appears on both.
+  - The older external set (PD12M against Rapidata mixed) is reported as for v2.
+- **Same images, both models** (`evaluation/image-v3-same-test.json`):
+
+  | | v2 (live) | v3 |
+  |---|---|---|
+  | Unseen generators: ROC-AUC | 0.833 | 0.930 |
+  | Unseen generators caught at 1% real false alarms | 17.0% | 31.1% |
+  | Unseen generators, high band | 6.0% | 43.1% (HunyuanImage 48%, Imagen 41%, Seedream 46%) |
+  | Real photos (unseen users), high band | 0.27% | 1.33% |
+  | Unseen generators after rescale + JPEG: ROC-AUC | 0.746 | 0.885 |
+  | External: ROC-AUC | 0.906 | 0.907 |
+  | External: AI caught at 1% real false alarms | 29.0% | 38.5% |
+  | External: real high band | 0.50% | 0.67% |
+
+- **Why the gate blocks it:** the gate compares v3 on unseen generator families (ROC-AUC 0.930) with v2 on its
+  own FLUX.1-dev test (0.9845). v3 now trains on FLUX, so it cannot be tested on it. On the same images v3 is
+  better on every row except real-photo false alarms at the high band, which rise to 1.3%.
+- **Limitations:** this is still a weak signal. More than half of images from an unseen generator do not reach
+  the high band, and resized or screenshotted real photos are flagged more often. It is not a verdict.
+
+## satark-image-v2 — AI-generated image signal (superseded by v3, archived)
 
 - **Task:** score whether an image looks AI-generated from 67 pixel statistics of a native-resolution
   centre crop (at most 512 x 512, origin on the 8-pixel grid, no resampling): co-occurrences of truncated first- and
@@ -243,7 +452,19 @@ Two changes made the difference, and neither was fitted to this set:
 - **Weaker wording model on its own:** the SMS and email wording models were trained on non-Indian messages, so alone they now count as a low sign, and their partial band shows only when a rule also fired.
 - **New rules from public Indian advisories (CERT-In, RBI, cybercrime.gov.in):** task and job scams, electricity disconnection, parcel holds, Hinglish and Hindi account threats, prize wording, and requests for an OTP. Genuine "never share your OTP" advice is excluded.
 
-Scams scoring 40+ remain low (18%), so a missing warning on an Indian SMS is not reassurance.
+**December 2026, second round (advance fee, personal numbers, task scams).** To avoid fitting the set, it was split by the first hex digit of `row_id`: 0–7 is the development half (418 scams, 400 genuine) used to read misses and tune rules; 8–f is the holdout half (379 scams, 383 genuine), read only for the final numbers below.
+
+| Holdout half | Scams with any warning | Scams scoring 40+ | Genuine with any warning | Genuine scoring 40+ |
+|---|---|---|---|---|
+| Before | 90.2% | 17.7% | 49.6% | 0.8% |
+| After round 2 | 91.6% | 33.8% | 48.3% | 0.8% |
+| After round 3 | 92.6% | 45.9% | 48.6% | 1.6% |
+
+New two-part rules, each from public RBI, CERT-In and cybercrime.gov.in advisories: a fee demanded before a loan, prize, refund or parcel is released (high); a ten-digit mobile number offered to fix a bank, power, parcel or KYC problem, skipped for toll-free 1800/1860 numbers and delivery agents (medium); Telegram or WhatsApp plus earnings (medium); no-document instant loans (medium); fixed daily earnings (medium); casual requests to forward a code (high). Noise from older rules was cut: an OTP given with its digits ("Delivery OTP: 834271") and "KYC updated successfully" no longer count as a request or a threat; offers saying "zero processing fee" and EMI or late-fee reminders are excluded from the fee rule. Whole set after: scams 40+ 36.0%, any 90.6%; genuine 40+ 0.5%, any 46.4%.
+
+**Round 3 (same day).** Misses were again read only on the development half. New: install requests for `.apk` files (high); requests to send bank, card, PAN, Aadhaar or date-of-birth details (high, skipped in sentences with a negation); power-cut threats in Hinglish, Telugu and Marathi wording, excluding scheduled maintenance, and not counted twice with an account threat; fees written after the amount ("sirf Rs 1,650 fee") and deposits to start a job; "send the OTP" in Tamil, Telugu and Bengali; and one combination sign, *Pressure plus an unofficial way to act on it*, when a threat, deadline or prize appears with a personal number, fee, code request, app file, details request, Telegram/WhatsApp earnings or a suspect link. The holdout half was read a second time for this round, so it is now slightly less independent than a fresh set. Trade-off: 12 more points of scams reach 40+, and 3 more of the 383 genuine holdout messages do too (1.6%); in the development half two of these were recruiters asking for PAN, Aadhaar and bank details by SMS, a pattern also used for identity theft. Whole set after round 3: scams 40+ 47.1%, any 92.1%; genuine 40+ 1.0%, any 46.6%.
+
+About half of the scams in this set now score 40+, so a missing warning on an Indian SMS is still not reassurance. The set is LLM-written; real messages will differ. Real accuracy needs real reports: Investigate's "Is this result wrong?" collects them with the person's consent.
 
 ### Lookalike-domain and SMS sender checks (rules, not models)
 

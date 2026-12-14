@@ -23,8 +23,60 @@ const UTILITY_CUTOFF = /\b(?:electricity|bijli|power|light|gas) (?:connection|su
 const PARCEL_HOLD = /\b(?:parcel|package|courier|shipment|consignment)\b[^.!?\n]{0,60}\b(?:held|on hold|customs|undelivered|address (?:is )?(?:incomplete|incorrect|invalid)|clearance|redeliver\w*|re-?schedule)\b|(?:पार्सल|कूरियर)[^।!?\n]{0,40}(?:रोका|कस्टम|शुल्क|अधूरा)/ig;
 const PRIZE_HI = /\b(?:jeet(?:a|e|i)|jeeta hai|inaam|lucky draw|lucky winner|you have won|aapne jeet\w*)\b|(?:लॉटरी|इनाम|जीता|जीते|लकी ड्रा)/ig;
 const OTP_REQUEST = /\b(?:share|send|tell|forward|bata(?:o|iye|ein|yein|en|de)?|bhej(?:o|iye|ein|en|de)?)\b[^.!?\n]{0,20}\b(?:otp|code|pin)\b|\b(?:otp|code|pin)\b[^.!?\n]{0,25}\b(?:share kar\w*|bata\w*|bhej\w*|send (?:it|me|us))\b|(?:ओटीपी|OTP)[^।!?\n]{0,25}(?:बताएं|बताइए|बताओ|भेजें|भेजो|शेयर कर)/ig;
+// Patterns from public Indian fraud advisories (RBI "BE(A)WARE", CERT-In, cybercrime.gov.in). Each one
+// needs two parts together, so a genuine bill, EMI or delivery alert that mentions a fee or a number alone
+// does not match.
+// 1. Advance fee: money must be paid first to receive a loan, prize, refund or parcel.
+const FEE_DEMAND = /(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s*(?:का|की)?\s*(?:फ़ी|फी|फ़ीस|फीस|शुल्क)|(?:फ़ी|फी|फ़ीस|फीस|शुल्क)\s*(?:भर|जमा|अदा)|(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s*(?:ka\s+|ki\s+|cha\s+)?(?:fee|fees|charges?|shulk)\b|(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s+deposit\b|\bdeposit\s+(?:kar\w*|now|today)\b|\b(?:processing|verification|registration|release|clearance|customs|activation|handling|insurance|transfer|documentation|unlock|claim)\s+(?:fee|fees|charge|charges|duty|amount)\b|\b(?:fee|charge|shulk)\b[^.!?\n]{0,30}\b(?:pay|jama|transfer|bhej\w*|de(?:na|ni|ein)?|diye|dite|pathate|kar(?:o|ein|iye))\b|(?<!(?:amazon|google|samsung|apple|phone|paytm) )\b(?:pay|jama kar\w*|transfer kar\w*)\b[^.!?\n]{0,25}(?:₹|rs\.?|inr|taka)\s?\d|शुल्क[^।!?\n]{0,30}(?:जमा|भुगतान|भेज)|(?:₹|रुपये)[^।!?\n]{0,20}(?:शुल्क|जमा कर)/i;
+const FEE_BENEFIT = /\b(?:loan|prize|lottery|won|winner|jeet\w*|jeta\w*|jetecho|inaam|reward|bonus|cashback|refund|claim|parcel|package|courier|shipment|delivery|release|job|salary|credit limit|crorepati|kbc)\b|(?:लॉटरी|इनाम|पार्सल|कूरियर|लोन|जीत|पैकेज|डिलीवरी)/i;
+// 2. A personal mobile number given as the way to fix a bank, power, parcel or KYC problem. Official
+//    helplines are toll-free (1800/1860) or short codes, not ten-digit mobile numbers.
+const MOBILE_NUMBER = /(?:\+91[\s-]?|\b0?)[6-9]\d{4}[\s-]?\d{5}\b/;
+const CONTACT_VERB = /\b(?:call|contact|ring|whatsapp|message|msg|ping|sampark|baat kar\w*|phone kar\w*|call kar\w*|cheyyandi|korun|bolun|reply)\b|(?:संपर्क|कॉल करें|फोन करें)/i;
+const SERVICE_CONTEXT = /\b(?:bank|a\/c|account|card|upi|transaction|debit\w*|kyc|aadhaa?r|pan|electricity|bijli|power|meter|current bill|light|connection|parcel|courier|package|delivery|loan|refund|sim|officer|executive|customer care|helpline)\b|(?:बैंक|खाता|बिजली|पार्सल|कूरियर|केवाईसी|लोन)/i;
+// 3. Moving the conversation to Telegram or WhatsApp to earn money.
+const OFF_PLATFORM = /\b(?:t\.me\/\S+|telegram|whatsapp)\b/i;
+const EARNING = /\b(?:earn\w*|kama\w*|income|salary|payout|profit|per day|daily|job|task|work from home|ghar baithe|part[- ]?time)\b|(?:कमा|कमाई|नौकरी)/i;
+// 4. "Instant loan, no documents" offers, the usual route to illegal lending apps.
+const LOAN_NO_CHECKS = /\b(?:loan|credit|taka|paisa|rupees?)\b[^.!?\n]{0,90}\b(?:no documents?|without (?:any )?documents?|zero documentation|documents? (?:chara|nahi|ki zaroorat nahi)|bina (?:kisi )?documents?|no cibil|without cibil|no guarantor|guarantor chara|paper ?work chara|konokom papers? lagbe na|instant (?:approval|disbursal))\b/gi;
+// 5. Earnings quoted per day, a hallmark of task scams.
+const DAILY_EARNINGS = /\b(?:daily|per day|roz|rozana|din ke)\b[^.!?\n]{0,25}\d[\d,]{2,}|\d[\d,]{2,}\s*(?:tak\s*)?(?:daily|per day|roz|rozana)\b|\b\d[\d,]{2,}\s*se\s*\d[\d,]{2,}\s*tak\s*kama\w*/gi;
+const CODE_REQUEST = /\b(?:otp|code)\b[^.!?\n]{0,40}\b(?:anuppi\w*|anuppu\w*|sollunga|cheppandi|cheppu|pampandi|pathao|pathan|dao|dijiye|de\s*do)\b|\b(?:code|otp)\b[^.!?\n]{0,70}\b(?:bhej\s*de|bhej\s*do|send\s+(?:it|me|back)|forward\s+kar\w*)\b|\b(?:provide|give|tell)\s+(?:us\s+|me\s+)?(?:the\s+)?(?:otp|code)\b/gi;
+
+// 6. App files sent by message (sideloaded loan and "KYC" apps steal SMS and OTPs).
+const APK_INSTALL = /\b[\w-]+\.apk\b|\bapk (?:file|download)\b|\bdownload\b[^.!?\n]{0,30}\bapk\b/gi;
+// 7. Requests for bank or identity details, in English and Hinglish.
+const DETAILS_REQUEST = /\b(?:send|share|provide|give|submit|reply with|bhej\w*|de\s*do|dijiye|bata\w*|pathao|pathan|anuppu\w*)\b[^.!?\n]{0,35}\b(?:bank (?:account |a\/c )?(?:number|no\.?|details)|account (?:number|details)|card (?:number|details)|cvv|pan(?: card)?(?: number| details)?|aadhaa?r (?:number|details)|dob|date of birth)\b/gi;
+// 8. Power-cut threats in the wording the misses used; scheduled maintenance notices are excluded.
+const POWER_CUT = /\b(?:power|bijli|current|light|line|meter|connection)\b[^.!?\n]{0,30}\b(?:cut|kaat\w*|kat(?:\s?ja\w*)?|disconnect\w*)\b/gi;
+// Disconnection threats in Marathi, Telugu and Hindi wording ("supply band", "connection todnyat").
+const POWER_CUT_REGIONAL = /\b(?:power|bijli|current|light|connection|supply)\b[^.!?\n]{0,30}\b(?:band\s+(?:ho|kar|keli|hoga|honar|ho\s?jayega)\w*|tod\w*|kapl\w*|cut\s+(?:chest\w*|honar|hoil|karu))\b|(?:बिजली|लाइट|कनेक्शन)[^।!?\n]{0,30}(?:कट|काट|बंद कर)/gi;
+// Using an OTP to "cancel" or "stop" a payment, or entering one under a threat. Banks never ask for either.
+const OTP_TO_CANCEL = /\b(?:enter|re-enter|type|use|verify|submit|provide|confirm|darj|daal\w*|dal(?:ein|o|iye)|de(?:in|ijiye))\b[^.!?\n]{0,25}\botp\b[^.!?\n]{0,40}\b(?:cancel\w*|stop|reverse\w*|rok\w*|radd|reject\w*)\b|\b(?:cancel\w*|stop|reverse|rokne)\b[^.!?\n]{0,40}\b(?:enter|use|verify|share)\b[^.!?\n]{0,15}\botp\b|\b(?:cancel\w*|stop|reverse|rokne)\b[^.!?\n]{0,30}\botp\b[^.!?\n]{0,15}\b(?:type|enter|daal|darj|dal|bhej|share)\w*|\botp\b[^.!?\n]{0,30}\b(?:enter|daal|dal|submit|darj|type)\w*\b[^.!?\n]{0,30}\b(?:varna|warna|nahi to|otherwise|or else|unless)\b|\b(?:locked|blocked|suspended|band)\b[^.!?\n]{0,30}\bunless\b[^.!?\n]{0,30}\b(?:verify|enter|share)\b[^.!?\n]{0,10}\botp\b|(?:OTP|ओटीपी)[^।!?\n]{0,30}(?:दर्ज|डाल)[^।!?\n]{0,20}(?:रद्द|रोक)/gi;
+// A link plus a request to enter or confirm an OTP. Genuine OTP messages never send you to a page to type it.
+const OTP_ON_LINK = /\b(?:enter|re-enter|type|verify|confirm|submit|darj|daal\w*)\b[^.!?\n]{0,40}\botp\b|\botp\b[^.!?\n]{0,20}\b(?:enter|type|darj|daal)\w*\b/i;
+const PRIZE_CLAIM = /\b(?:lottery|lucky draw|bumper prize|prize|winner|you (?:have )?won|jeet\w*|inaam|kbc)\b|(?:लॉटरी|इनाम|लकी ड्रा)/i;
+const SCHEDULED_OUTAGE = /\b(?:scheduled|maintenance|planned|shutdown for|work in your area)\b|(?:रखरखाव|अनुरक्षण)/i;
+// Signs that count as pressure, and signs that count as a way to act outside official channels.
+const PRESSURE_SIGNS = ['Urgency or pressure language', 'Threat to block an account, card or service', 'Threat to cut electricity or gas',
+  'Police, court or legal threat', 'Parcel held or address problem', 'Payment, prize, or transfer language'];
+const ACTION_SIGNS = ['Asks you to contact a personal mobile number', 'Asks for a fee before you receive money or a parcel', 'Asks you to share an OTP or PIN',
+  'Asks you to install an app file (.apk)', 'Asks for bank or identity details', 'Moves you to Telegram or WhatsApp to earn money', '#link'];
+
+// Exclusions that keep genuine notices quiet.
+const NO_FEE = /\b(?:late (?:payment )?(?:fee|charge)|emi)\b|\b(?:zero|no|nil|free of|without(?: any)?|waived)\s+(?:processing\s+|joining\s+)?(?:fee|fees|charges?)\b|\b(?:koi|bina)\s+(?:processing\s+)?(?:fee|charge)\b|(?:fee|charge)s?\s+(?:nahi|nahin|waived)\b/i;
+const TOLL_FREE = /\b(?:1800|1860)[\s-]?\d/;
+const DELIVERY_AGENT = /\bdelivery\s+(?:agent|boy|partner|executive|person)\b|\b(?:agent|rider)\s+(?:ka|er|cha|che)?\s*(?:number|no\.?)/i;
+const OTP_NOTICE = /\b(?:otp|code|pin)\b\D{0,20}\b\d{4,8}\b/i;
+const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|updated|verified|linked)|status:?\s*verified|thank you for|safal\w*|yashasvi\w*|poorn (?:zale|hua|ho gaya)|ho gaya hai|sampann)\b|(?:सफल|पूर्ण)/i;
+
 // Genuine bank alerts say "never share your OTP"; a sentence with a negation is advice, not a request.
 const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
+// Email models whose high band was validated on mail from unseen senders, years and companies.
+const STRONG_EMAIL_MODELS = new Set(['satark-email-v3']);
+// SMS models whose high band was validated on real messages from a source they never trained on. None yet: the
+// live satark-message-v2 high band flags about 10-20% of real genuine South-Asian texts, so it stays a weak sign.
+const STRONG_SMS_MODELS = new Set([]);
 const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
 
@@ -92,6 +144,13 @@ function addMatches(input, regex, category, label, severity, signals,
   }
 }
 
+// Two-part rule: fires once, quoting the first part, only when the second part is also present.
+function addCombined(signals, input, first, second, label, severity, explanation) {
+  if (signals.length >= 30) return;
+  const match = input.match(first);
+  if (match && second.test(input)) signals.push({ category: 'language', label, severity, evidence: excerpt(match[0]), explanation });
+}
+
 // Links whose domain imitates a known brand (look-alike letters, typos, extra hyphens or words,
 // another ending). Skipped when the brand check above already named the same link.
 function lookalikeLinkSignals(input, existing) {
@@ -136,6 +195,19 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
       severity: learnedHost.band === 'high' ? 'medium' : 'low', evidence: parsed.evidence,
       explanation: 'A model trained on public phishing lists scored the link text. It does not open the page and can be wrong either way.',
     });
+    // Two independent models agreeing is much stronger than either alone: on held-out real data in December 2026,
+    // 46.6% of live phishing links and none of 3,802 genuine deep links had both in the high band (docs/MODEL_CARDS.md).
+    if (learnedHost?.model === 'url_full' && learnedHost.band === 'high') {
+      const hostOnly = scoreHost(parsed.hostname);
+      if (hostOnly?.band === 'high') {
+        const first = signals.find(item => item.label === 'Link looks like known phishing links' && item.evidence === parsed.evidence);
+        if (first) first.severity = 'high';
+      }
+      if (hostOnly?.band === 'high') signals.push({
+        category: 'learned-model', label: 'Its web address also matches known phishing sites', severity: 'high', evidence: parsed.evidence,
+        explanation: 'A second model that looks only at the web address agrees with the first. Together they are a strong sign; still check the site through the official app or by typing its address.',
+      });
+    }
     if (parsed.brand) signals.push({
       category: 'impersonation', label: 'Link pretends to belong to ' + parsed.brand.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
       explanation: brandExplanation(parsed.brand) + ' Open the brand’s app or type its address yourself instead.',
@@ -227,12 +299,16 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   // The stricter OTP_REQUEST rule below still checks every sentence of such a message.
   if (!SHARING_ADVICE.test(input)) {
     for (const sentence of input.split(/[.!?।\n]+/)) {
-      if (!NEGATION.test(sentence)) addMatches(sentence, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
+      // "Your delivery OTP is 834271" hands you a code; it does not ask for one.
+      if (!NEGATION.test(sentence) && !OTP_NOTICE.test(sentence)) addMatches(sentence, CREDENTIALS, 'language', 'Credential or secret-related language', 'medium', signals);
     }
   }
   addMatches(input, PAYMENT, 'language', 'Payment, prize, or transfer language', 'low', signals);
-  addMatches(input, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
-    'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
+  // "KYC updated successfully" is a confirmation, not a threat.
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!DONE_NOTICE.test(sentence)) addMatches(sentence, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
+      'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
+  }
   addMatches(input, LEGAL_THREAT, 'language', 'Police, court or legal threat', 'high', signals,
     'Police and courts do not demand payment or arrest anyone over a call or message. A “digital arrest” is always a scam.');
   addMatches(input, REMOTE_ACCESS, 'language', 'Asks you to install a remote-access app', 'high', signals,
@@ -246,6 +322,53 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   addMatches(input, PARCEL_HOLD, 'language', 'Parcel held or address problem', 'low', signals,
     'Fake delivery messages ask for a small fee or your details. Track parcels only in the courier\'s official app or site.');
   addMatches(input, PRIZE_HI, 'language', 'Payment, prize, or transfer language', 'low', signals);
+  if (!NO_FEE.test(input)) addCombined(signals, input, FEE_DEMAND, FEE_BENEFIT, 'Asks for a fee before you receive money or a parcel', 'high',
+    'Paying a "processing", "verification" or "customs" fee to receive a loan, prize or parcel is advance-fee fraud. Genuine lenders and couriers deduct charges or bill them officially.');
+  if (MOBILE_NUMBER.test(input) && CONTACT_VERB.test(input) && SERVICE_CONTEXT.test(input) && !TOLL_FREE.test(input) && !DELIVERY_AGENT.test(input)) {
+    signals.push({ category: 'language', label: 'Asks you to contact a personal mobile number', severity: 'medium', evidence: excerpt(input.match(MOBILE_NUMBER)[0], 20),
+      explanation: 'Banks, power companies and couriers use toll-free helplines listed on their official sites, not ten-digit mobile numbers sent by text.' });
+  }
+  addCombined(signals, input, OFF_PLATFORM, PRIZE_CLAIM, 'Moves a prize claim to WhatsApp or Telegram', 'medium',
+    'Genuine lotteries and contests do not ask winners to message a WhatsApp or Telegram number. These "prizes" lead to fee demands.');
+  if (signals.length < 30 && OTP_ON_LINK.test(input) && /https?:\/\/|\bwww\./i.test(input) && !signals.some(item => item.label === 'Asks you to use an OTP to stop a payment')) {
+    const match = input.match(OTP_ON_LINK);
+    if (!NEGATION.test(input.slice(Math.max(0, match.index - 25), match.index + match[0].length))) signals.push({
+      category: 'language', label: 'Asks you to type an OTP on a link', severity: 'high', evidence: excerpt(match[0]),
+      explanation: 'An OTP is typed only inside the bank or app that sent it. A message that sends you to a link to enter one is collecting it for someone else.',
+    });
+  }
+  // Negation is checked only in the matched words and just before them ("never enter an OTP to cancel"), so a
+  // threat later in the sentence ("warna paise wapas nahi aayenge") does not hide the request.
+  for (const match of input.matchAll(OTP_TO_CANCEL)) {
+    const lead = input.slice(Math.max(0, match.index - 25), match.index);
+    if (signals.length < 30 && !NEGATION.test(lead + match[0].replace(/\b(?:nahi to|warna|varna)\b|नहीं तो/gi, ' '))
+        && !signals.some(item => item.label === 'Asks you to use an OTP to stop a payment')) signals.push({
+      category: 'language', label: 'Asks you to use an OTP to stop a payment', severity: 'high', evidence: excerpt(match[0]),
+      explanation: 'An OTP approves a payment; it never cancels one. Messages asking you to enter or share an OTP to stop a debit are trying to take money.',
+    });
+  }
+  addCombined(signals, input, OFF_PLATFORM, EARNING, 'Moves you to Telegram or WhatsApp to earn money', 'medium',
+    'Job and task scams move the chat to Telegram or WhatsApp, pay small amounts first, then demand deposits.');
+  addMatches(input, LOAN_NO_CHECKS, 'language', 'Instant loan with no documents or checks', 'medium', signals,
+    'Regulated lenders check identity and credit. "No documents" loans usually come from illegal apps that harvest contacts and harass borrowers. Check the lender on the RBI list.');
+  addMatches(input, DAILY_EARNINGS, 'language', 'Promises a fixed daily income', 'medium', signals,
+    'Offers of a fixed amount per day for simple online tasks are a common scam.');
+  addMatches(input, APK_INSTALL, 'language', 'Asks you to install an app file (.apk)', 'high', signals,
+    'App files sent by message can read your SMS and OTPs. Install apps only from the Play Store or App Store.');
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!NEGATION.test(sentence)) addMatches(sentence, DETAILS_REQUEST, 'language', 'Asks for bank or identity details', 'high', signals,
+      'Banks and government offices never ask for your account number, card, PAN, Aadhaar or date of birth by text or call.');
+  }
+  if (!SCHEDULED_OUTAGE.test(input) && !signals.some(item => item.label === 'Threat to cut electricity or gas' || item.label === 'Threat to block an account, card or service')) {
+    addMatches(input, POWER_CUT, 'language', 'Threat to cut electricity or gas', 'medium', signals,
+      'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
+    if (!signals.some(item => item.label === 'Threat to cut electricity or gas')) addMatches(input, POWER_CUT_REGIONAL, 'language', 'Threat to cut electricity or gas', 'medium', signals,
+      'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
+  }
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!NEGATION.test(sentence)) addMatches(sentence, CODE_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
+      'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');
+  }
   for (const sentence of input.split(/[.!?।\n]+/)) {
     if (!NEGATION.test(sentence)) addMatches(sentence, OTP_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
       'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');
@@ -254,13 +377,33 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   // The wording models were trained on non-Indian messages and also score many genuine bank and
   // delivery alerts. Alone they are weak evidence: shown as a low sign, and the partial band only
   // alongside another warning sign.
+  // The email model (v3) is the exception: tested on mail from other people, other years and other
+  // companies, its high band caught 98-99% of phishing and fraud mail while flagging 1.2% of genuine
+  // business mail (docs/MODEL_CARDS.md). Its high band counts as a serious sign; a clear alarm (40+)
+  // still needs a second, different warning.
   const ruleFired = signals.some(item => item.category !== 'learned-model');
+  const strongEmail = learnedMessage?.model === 'email' && STRONG_EMAIL_MODELS.has(learnedMessage.version);
+  const strongSms = learnedMessage?.model === 'message' && STRONG_SMS_MODELS.has(learnedMessage.version);
+  const wordingSeverity = learnedMessage?.band !== 'high' ? 'low'
+    : strongEmail ? 'high'
+    : strongSms ? 'high'
+    : (ruleFired ? 'medium' : 'low');
   if (learnedMessage && (learnedMessage.band === 'high' || (learnedMessage.band === 'elevated' && ruleFired))) signals.push({
     category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),
-    severity: learnedMessage.band === 'high' && ruleFired ? 'medium' : 'low', evidence: excerpt(input, 120),
+    severity: wordingSeverity, evidence: excerpt(input, 120),
     explanation: learnedMessage.model === 'email'
       ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
       : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
+  });
+  // Rules that genuine safety advice also triggers ("do not share your OTP", "urgent") do not count here.
+  const ADVICE_PRONE = ['Credential or secret-related language', 'Urgency or pressure language'];
+  // Two independent checks agreeing: a validated wording model at its high band and a medium or high rule
+  // (not a link-structure or model sign). Like the two link models agreeing, this adds a small amount.
+  if (signals.length < 30 && learnedMessage?.band === 'high' && (strongEmail || strongSms)
+      && signals.some(item => item.category === 'language' && (item.severity === 'medium' || item.severity === 'high')
+        && !ADVICE_PRONE.includes(item.label))) signals.push({
+    category: 'learned-model', label: 'Wording model and a warning sign agree', severity: 'low', evidence: excerpt(input, 120),
+    explanation: 'The wording model and a separate rule both point to a scam. Each can be wrong alone; together they are a stronger sign.',
   });
 
   const ipCandidates = input.match(/(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}/g) || [];
@@ -290,12 +433,31 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     });
   }
 
+  // Scam anatomy: a pressure (threat, deadline, prize) together with a way to act on it outside
+  // official channels (a personal number, a fee, a code, an app file, a look-alike link).
+  const has = labels => signals.some(item => labels.includes(item.label) || (labels.includes('#link') && /^Link (?:looks like|imitates|pretends|partly resembles)/.test(item.label)));
+  if (signals.length < 30 && has(PRESSURE_SIGNS) && has(ACTION_SIGNS)) signals.push({
+    category: 'language', label: 'Pressure plus an unofficial way to act on it', severity: 'medium', evidence: excerpt(input, 120),
+    explanation: 'Scam messages pair a threat or reward with a quick way to act outside official channels. Stop, and contact the organisation through its official app or website.',
+  });
+
   const unique = signals.filter((item, index, all) =>
     all.findIndex(other => other.label === item.label && other.evidence === item.evidence) === index
   ).slice(0, 30);
-  const score = Math.min(90, unique.reduce((sum, item) => sum + ({ high: 25, medium: 14, low: 7, info: 2 }[item.severity] || 0), 0));
-  const credentialPressure = unique.some(item => item.label === 'Credential or secret-related language');
-  const paymentPressure = unique.some(item => item.label === 'Payment, prize, or transfer language');
+  // Each kind of warning counts once, at its strongest. Otherwise a genuine newsletter with ten plain
+  // http:// links would add the same warning ten times and reach a clear alarm on that alone.
+  const points = { high: 25, medium: 14, low: 7, info: 2 };
+  const strongest = new Map();
+  for (const item of unique) strongest.set(item.label, Math.max(strongest.get(item.label) || 0, points[item.severity] || 0));
+  const score = Math.min(90, [...strongest.values()].reduce((sum, value) => sum + value, 0));
+  // Requests for a code, PIN or bank details make it phishing; advance fees and fake prizes or jobs make it a scam.
+  const CREDENTIAL_SIGNS = ['Credential or secret-related language', 'Asks you to share an OTP or PIN',
+    'Asks you to use an OTP to stop a payment', 'Asks for bank or identity details'];
+  const PAYMENT_SIGNS = ['Payment, prize, or transfer language', 'Asks for a fee before you receive money or a parcel',
+    'Moves a prize claim to WhatsApp or Telegram', 'Moves you to Telegram or WhatsApp to earn money',
+    'Promises a fixed daily income', 'Instant loan with no documents or checks'];
+  const credentialPressure = unique.some(item => CREDENTIAL_SIGNS.includes(item.label));
+  const paymentPressure = unique.some(item => PAYMENT_SIGNS.includes(item.label));
   const impersonation = unique.some(item => item.category === 'impersonation');
   const coercion = unique.some(item => item.label === 'Police, court or legal threat' || item.label === 'Asks you to install a remote-access app');
   const category = credentialPressure || impersonation ? 'Phishing' : paymentPressure || coercion ? 'Scam' : unique.length ? 'Suspicious' : 'Needs review';
