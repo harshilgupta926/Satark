@@ -1948,11 +1948,17 @@ label+input[type=file]+* {
 }
 .report-history-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   padding: 12px 0;
   border-top: 1px solid var(--border);
+}
+.report-history-row > div {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .report-history-row small {
   display: block;

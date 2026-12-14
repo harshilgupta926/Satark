@@ -27,11 +27,9 @@ test('JS message scores match the Python reference, including unicode and empty 
   }
 });
 
-test('email model metadata records disjoint sender-domain/source split', () => {
-  assert.equal(
-    MODELS.email.training.split,
-    'StratifiedGroupKFold 5-fold; disjoint sender-domain/source groups',
-  );
+test('email model metadata records a held-out test disjoint from training', () => {
+  assert.match(MODELS.email.training.split, /external held-out test, deduplicated against training/);
+  assert.match(MODELS.email.training.split, /disjoint/);
 });
 
 test('JS PDF scores match the Python reference', () => {
