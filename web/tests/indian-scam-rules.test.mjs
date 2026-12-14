@@ -66,3 +66,23 @@ test('fees written after the amount, and deposits to start a job, count as advan
   assert.ok(labels('₹48,300 ka loan mil raha hai, sirf Rs 1,650 fee. Call now.').has('Asks for a fee before you receive money or a parcel'));
   assert.ok(labels('Monthly salary 1 lakh. Sirf Rs 1,200 deposit karein aur job start karein.').has('Asks for a fee before you receive money or a parcel'));
 });
+
+test('round 4: an OTP to stop a payment, regional power-cut threats and prize claims on WhatsApp', () => {
+  const labels = text => analyzeLocally(text, { includeLearnedModels: false }).deterministic_signals;
+  assert.ok(labels('Quick! Your PhonePe payment of Rs 750 is pending. Use OTP 629174 to stop it now.').includes('Asks you to use an OTP to stop a payment'));
+  assert.ok(labels('Aapka HDFC debit Rs. 4,560 pending hai. Abhi turant OTP 839274 enter karein varna account lock ho jayega.').includes('Asks you to use an OTP to stop a payment'));
+  assert.ok(labels('Electricity Board: tumcha light bill pending aahe, aaj ratri power supply band keli jail.').includes('Threat to cut electricity or gas'));
+  assert.ok(labels('KBC lucky draw e 25 lakh takar prize! Claim korar jonno WhatsApp e jogajog korun.').includes('Moves a prize claim to WhatsApp or Telegram'));
+  // Genuine messages that must stay quiet.
+  for (const text of [
+    'Your OTP for the transaction of Rs 500 at Amazon is 482913. Do not share it with anyone. If not you, call 1800 1234 to block your card.',
+    'OTP 591027 to verify your login. Valid for 10 minutes. Never share your OTP.',
+    'Planned maintenance: power supply will be band on 25 June from 10am to 2pm in your area.',
+    'Join our WhatsApp group for the office cricket match photos.',
+  ]) {
+    const found = labels(text);
+    for (const label of ['Asks you to use an OTP to stop a payment', 'Threat to cut electricity or gas', 'Moves a prize claim to WhatsApp or Telegram']) {
+      assert.ok(!found.includes(label), `${label} must not fire on: ${text}`);
+    }
+  }
+});
