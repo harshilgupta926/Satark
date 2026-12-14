@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Menu, X } from '../components/icons';
-import { getActiveTenant, getSession } from '../lib/satark-auth';
+import { getActiveTenant, getSession, readStoredSession, SESSION_CHANGE_EVENT } from '../lib/satark-auth';
 import { useLocalMode } from './local-workspace-panel';
 
 const links = [
-  { href: '/investigate', label: 'Protect' },
-  { href: '/firstlight', label: 'Command' },
+  { href: '/investigate', label: 'Check' },
+  { href: '/firstlight', label: 'FIRSTLIGHT' },
+  { href: '/cases', label: 'Cases' },
   { href: '/learn', label: 'Academy' },
   { href: '/native-sensor', label: 'Sensor' },
 ];
@@ -43,9 +44,14 @@ export default function SiteHeader() {
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    if (!getActiveTenant()) { setSignedIn(false); return; }
-    void getSession().then(session => { if (!cancelled) setSignedIn(Boolean(session)); });
-    return () => { cancelled = true; };
+    const refresh = () => {
+      if (readStoredSession()) { setSignedIn(true); return; }
+      if (!getActiveTenant()) { setSignedIn(false); return; }
+      void getSession().then(session => { if (!cancelled) setSignedIn(Boolean(session)); });
+    };
+    refresh();
+    window.addEventListener(SESSION_CHANGE_EVENT, refresh);
+    return () => { cancelled = true; window.removeEventListener(SESSION_CHANGE_EVENT, refresh); };
   }, [pathname]);
 
   // The S mark tilts like a nudge, then settles and takes you home.
@@ -88,7 +94,7 @@ export default function SiteHeader() {
             const active = pathname === link.href
               || (link.href === '/firstlight' && pathname.startsWith('/firstlight/'))
               || (link.href === '/investigate' && toolDetailRoutes.has(pathname))
-              || (link.href === '/firstlight' && (pathname === '/cases' || pathname === '/reports'))
+              || (link.href === '/cases' && (pathname === '/cases' || pathname === '/reports'))
               || (link.href === '/learn' && learningRoutes.has(pathname));
             return (
               <Link key={link.href} href={link.href} className={active ? 'active' : undefined}
@@ -99,7 +105,7 @@ export default function SiteHeader() {
           })}
           <Link href={localMode.active ? '/cases#device-workspace' : '/login'} className={'nav-cta' + (pathname === '/login' ? ' active' : '')}
             aria-current={pathname === '/login' ? 'page' : undefined} onClick={() => setMobileOpen(false)}>
-            {localMode.active ? 'This device' : signedIn ? 'Account' : 'Sign in'}
+            {localMode.active ? 'Workspace' : signedIn ? 'Account' : 'Sign in'}
           </Link>
         </nav>
       </header>

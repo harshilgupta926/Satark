@@ -10,6 +10,14 @@ type Report = {
   verdict: string; risk_level: 'low' | 'medium' | 'high' | 'critical'; score: number; signals: Signal[];
   entropy: number; is_apk: boolean; permissions: string[]; archive_entries: string[];
   embedded_urls: { url: string; band: string }[]; hash_intelligence: string;
+  static_model?: StaticModel | null;
+};
+type StaticModel = { score: number; band: 'low' | 'elevated' | 'high'; model: string; version: string };
+
+const STATIC_BAND_TEXT: Record<StaticModel['band'], string> = {
+  high: 'Strong resemblance to malware the model learned from.',
+  elevated: 'Some resemblance to malware the model learned from.',
+  low: 'No strong resemblance found. That does not make it safe.',
 };
 
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -39,8 +47,13 @@ export default function FileGuardPage() {
         import('../../lib/learned-models.mjs'),
       ]);
       const buffer = await file.arrayBuffer();
-      const result = await scanBuffer(buffer, file.name, { scoreHost: models.scoreHost });
-      setReport(result as Report);
+      const result = await scanBuffer(buffer, file.name, { scoreHost: models.scoreHost }) as Report;
+      if (result.detected_type === 'Windows executable') {
+        // Static model for Windows programs; runs here in the browser on the same in-memory bytes.
+        const { scorePe } = await import('../../lib/pe-model.mjs');
+        result.static_model = scorePe(buffer);
+      }
+      setReport(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'This file could not be inspected.');
     } finally {
@@ -103,6 +116,14 @@ export default function FileGuardPage() {
               <div><dt>Randomness</dt><dd>{report.entropy} of 8 bits per byte</dd></div>
               <div><dt>SHA-256</dt><dd><code>{report.sha256}</code></dd></div>
             </dl>
+
+            {report.static_model && (
+              <div className="static-model" data-band={report.static_model.band}>
+                <h3>Windows program model: {report.static_model.band}</h3>
+                <p>{STATIC_BAND_TEXT[report.static_model.band]}</p>
+                <p className="hint">Static signal from the file&apos;s bytes and headers, not a verdict.</p>
+              </div>
+            )}
 
             <h3>Why</h3>
             {report.signals.length === 0 ? <p>No signals fired.</p> : (

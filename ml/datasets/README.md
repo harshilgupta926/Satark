@@ -61,17 +61,23 @@ The raw 391 MB CSV is deleted after successful conversion unless \`--keep-raw\` 
 
 ### Image model
 
-- **Zitacron/real-vs-ai-corpus:** 12,336,207 rows (~1.79 TB), CC BY 4.0 dataset card; each row includes \`label\`, \`source_dataset\` and \`source_license\`. The card identifies 17 upstream sources and row-level licence metadata.
-- **TheKernel01/AIGC-Detection-Benchmark:** 125,026 images, Apache 2.0, but it is a single test split explicitly intended only for external evaluation. Do not train on it.
-- [Community Forensics](https://huggingface.co/datasets/OwensLab/CommunityForensics): 2.7M generated images from 4,803 generators, CC BY 4.0 with a research-purpose restriction in its card and per-generator licences. Do not use it for a commercial model without additional rights.
+`satark-image-v2` uses only sources that passed licence review (details, counts and pinned revisions in
+`provenance/image-v2-sources-2026-12-13.json`; decisions in `catalog.json` and `docs/MODEL_CARDS.md`):
 
-The image preparer streams a bounded subset, allows only CC BY 4.0 / Apache 2.0 / MIT rows, deduplicates image pixels, caps samples per source and stores compact feature rows plus source/licence/hash metadata. It does not download or commit the full 1.79 TB corpus.
+- **Real (label 0):** `common-canvas/commoncatalog-cc-by` Flickr photos, per-image CC BY (attribution list in
+  `provenance/image-v2-flickr-cc-by-attribution.csv`); `Spawning/PD12M` public-domain/CC0 images (external test only).
+- **AI-generated (label 1):** Open Image Preferences v1 SD 3.5 Large and FLUX.1-dev (Apache-2.0; FLUX is test-only),
+  DiffusionDB SD 1.x (CC0-1.0), Rapidata text-2-image (Apache-2.0; external test only).
+- **Rejected:** Zitacron/real-vs-ai-corpus (LAION web images and a mislabelled NC source behind a CC BY claim),
+  TheKernel01/AIGC-Detection-Benchmark (Apache tag over NC/unstated upstream images), Community Forensics
+  (research-only), OpenFake (NC), ELSA D3 (no licence), ProGamerGov DALL-E 3 (images collected from others' posts).
 
-    python -m pip install "datasets[vision]" pillow numpy scikit-learn
-    python ml/datasets/prepare_image_corpus.py --per-class 5000 --per-source-per-class 1000 --max-scan 500000
-    python ml/train_image_model.py --cache ml/.datasets/image_forensics_zitacron.csv --out ml/candidates/image-candidate.json
+    python ml/datasets/fetch_image_sources.py --source all     # ~1.5 GB into ml/.datasets/image-v2/
+    python ml/train_image_model.py --out ml/candidates/image-candidate.json --report evaluation/image_model_report.json
 
-The image trainer uses \`StratifiedGroupKFold\` with upstream source groups kept disjoint across train/validation/test. This is still an experimental low-dimensional ELA/pixel-feature model, not a state-of-the-art forensic detector. The external 125k AIGC benchmark must remain untouched until final evaluation.
+The fetcher pins dataset revisions, resumes interrupted downloads with HTTP Range requests, verifies Hugging Face
+LFS SHA-256 and PD12M MD5 hashes, and re-verifies stored files against the manifest on every run. Images are never
+committed.
 
 ### Optional current PhishTank feed
 

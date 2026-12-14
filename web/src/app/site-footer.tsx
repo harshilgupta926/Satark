@@ -10,6 +10,8 @@ const records = [
   { href: '/cases', label: 'Cases' },
   { href: '/reports', label: 'Reports' },
   { href: '/login', label: 'Sign in' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
 ];
 
 export default function SiteFooter() {

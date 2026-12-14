@@ -1,0 +1,27 @@
+{
+  "shipped": "satark-url-full-v1; no learned link score on the top-1,000 popular registered domains and brands' own domains",
+  "real_deep_links_held_out": {
+    "count": 12689,
+    "shipped_high": 0.0233,
+    "shipped_elevated": 0.0694,
+    "host_v4_high": 0.1562,
+    "host_v4_elevated": 0.2728
+  },
+  "real_sign_in_pages_held_out": {
+    "count": 2072,
+    "shipped_high": 0.0159,
+    "host_v4_high": 0.1762
+  },
+  "popular_homepages_held_out": {
+    "count": 20000,
+    "shipped_high": 0.006,
+    "host_v4_high": 0.0111
+  },
+  "known_sites_flagged": [
+    {
+      "url": "https://www.zomato.com/login",
+      "band": "elevated",
+      "model": "url_full"
+    }
+  ]
+}

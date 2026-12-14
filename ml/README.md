@@ -1,6 +1,6 @@
 # Models
 
-Four learned models ship as plain JSON weight tables in `ml/models/` (copied byte-for-byte to
+Five learned models ship as plain JSON weight tables in `ml/models/` (copied byte-for-byte to
 `web/src/lib/models/`). The browser and Python score identically; `tests/` checks parity to 1e-9. Scores are advisory
 triage signals, never calibrated probabilities or safety verdicts.
 
@@ -10,16 +10,35 @@ triage signals, never calibrated probabilities or safety verdicts.
 | Short message | `satark-message-v2` | 5,145 | 0.9776 | 0.9359 | 0.0046 |
 | E-mail | `satark-email-v2` | 6,160 | 0.9715 | 0.8275 | 0.0206 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |
+| Windows executable (static) | `satark-pe-static-v1` | 279,870 | 0.9969 | 0.9625 | 0.0140 |
+| AI-generated image | `satark-image-v2` | 3,408 (+ recompressed copies) | 0.9845 (unseen generator); external 0.9055 | 0.6140 (external 0.1925) | 0.0040 (external 0.0050) |
 
 Held-out metrics come from each active model file's `metrics` block. Data sources and terms are in `NOTICE.md`.
 The former `satark-url-host-v1/v2`, `satark-message-v1` and `satark-image-v1` artifacts were withdrawn, and the superseded `satark-email-v1` and `satark-pdf-v1` artifacts and the v1 PDF trainer were deleted. The
 active URL v4 weights use PhiUSIIL phishing hosts (CC BY 4.0) against PhiUSIIL and Majestic Million (CC BY 3.0)
 legitimate hosts, balanced within each host label count (61,813 per class, registered-domain-disjoint split). The
 message v2 weights use the privacy-minimized SMS Spam Collection (exact duplicates removed).
-The old Tranco composite and short-email mirror are not used. Image review still uses local metadata, ELA and QR
-signals but emits no learned authenticity score. The candidate workflow uploads review branches; promotion remains
-a separate, tested code change. A future image model still requires approved redistributable data, at least five
-distinct sources per class, an untouched external benchmark and browser/Python parity.
+The old Tranco composite and short-email mirror are not used. The image model (`satark-image-v2`) uses only
+licence-checked CC BY, CC0/public-domain and Apache-2.0 images, with a generator-disjoint test and a separate external
+set; it is weak on unseen generator families and recompressed images (see `docs/MODEL_CARDS.md`). The candidate
+workflow uploads review branches; promotion remains a separate, tested code change.
+
+## Static Windows executable model (EMBER2024)
+
+`satark-pe-static-v1` scores EXE/DLL files in the browser from EMBER2024-defined static features (byte and
+byte-entropy histograms, string statistics, general, header and data-directory fields). Only feature groups that
+JavaScript recomputes exactly are used; `ml/ember_reference.py` (verbatim thrember subset, Apache-2.0) is the parity
+oracle, `ml/pe_features.py` the dependency-free Python extractor and `web/src/lib/pe-features.mjs` the browser port.
+
+    python scripts/download_ember2024.py --output-dir ml/.datasets/ember-win64-test --split test --file-type Win64 --max-download-gb 2 --max-extracted-gb 15
+    python scripts/download_ember2024.py --output-dir ml/.datasets/ember-win32-test --split test --file-type Win32 --max-download-gb 2 --max-extracted-gb 30
+    python -I ml/datasets/prepare_ember_pe.py --input-dir ml/.datasets/ember-win64-test --input-dir ml/.datasets/ember-win32-test --out ml/.datasets/ember-pe-features.npz --provenance ml/datasets/provenance/ember2024-pe-static.json
+    python -I ml/train_pe_model.py --features ml/.datasets/ember-pe-features.npz --provenance ml/datasets/provenance/ember2024-pe-static.json --out ml/candidates/pe-static-v1.json --report evaluation/pe_model/ember2024-pe-static-report.json --benign-dir C:/Windows/System32 --benign-dir C:/Windows/SysWOW64
+    python scripts/generate_pe_parity_fixture.py   # after promotion
+
+The downloader resumes interrupted transfers with HTTP Range requests and backoff, and publishes an archive only
+after its pinned size and SHA-256 match. These scripts need numpy, scikit-learn, lightgbm and pefile; inference does
+not. Training uses a temporal split by EMBER2024 collection week; see `docs/MODEL_CARDS.md`.
 
 ## Additional committed research data
 
@@ -38,7 +57,7 @@ python ml/train_url_model.py --phish <hosts.txt> --benign <hosts.txt> [--per-cla
 python ml/train_message_model.py --data <dataset>
 python ml/train_email_model.py --data <dataset>
 python ml/train_pdf_v2.py --csv <feature-csv>
-python ml/train_image_model.py --cache <feature-csv>
+python ml/train_image_model.py [--out PATH] [--report PATH]
 ```
 
 The active URL v3 model uses only UCI PhiUSIIL (CC BY 4.0), hostname-only preprocessing and registered-domain-disjoint
@@ -78,7 +97,7 @@ Options:
     python ml/datasets/train_candidates.py --skip-email
     python ml/datasets/train_candidates.py --skip-image
 
-The full workflow downloads a ~391 MB Zenodo email corpus and streams a bounded sample from the 1.79 TB Zitacron image dataset. Downloads and derived caches stay under `ml/.datasets/` (gitignored).
+The full workflow downloads a ~391 MB Zenodo email corpus and about 1.5 GB of licence-checked images (`ml/datasets/fetch_image_sources.py`; resumable, hash-checked). Downloads and derived caches stay under `ml/.datasets/` (gitignored).
 
 ## Individual trainers
 
@@ -89,8 +108,8 @@ The full workflow downloads a ~391 MB Zenodo email corpus and streams a bounded 
     python ml/train_email_model.py --data ml/.datasets/email/email_zenodo_sanitized.csv --out ml/candidates/email-candidate.json
     python ml/train_pdf_v2.py --csv ml/datasets/raw/PDFMalware2022.csv --out ml/candidates/pdf-candidate.json
 
-    python ml/datasets/prepare_image_corpus.py --per-class 5000 --per-source-per-class 1000 --max-scan 500000
-    python ml/train_image_model.py --cache ml/.datasets/image_forensics_zitacron.csv --out ml/candidates/image-candidate.json
+    python ml/datasets/fetch_image_sources.py --source all
+    python ml/train_image_model.py --out ml/candidates/image-candidate.json --report evaluation/image_model_report.json
 
 See [datasets/README.md](datasets/README.md) for data provenance, licensing, schemas, caveats and model promotion gates.
 

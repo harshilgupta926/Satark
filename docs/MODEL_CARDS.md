@@ -1,8 +1,9 @@
 # SATARK model cards
 
-SATARK currently ships four local learned models: URL hostname, short-message, email wording and PDF structure.
-They are advisory triage signals, not calibrated probabilities, malware verdicts or proof of compromise. Image learned
-scoring is deliberately withheld because the former image dataset's licence and provenance could not be verified.
+SATARK currently ships seven local learned models: URL hostname, full URL, short-message, email wording, PDF
+structure, static Windows executable (PE) and AI-generated image signal.
+They are advisory triage signals, not calibrated probabilities, malware or authenticity verdicts, or proof of
+compromise. The former `satark-image-v1` stays withdrawn; `satark-image-v2` replaces it with licence-checked data.
 
 The browser and Python inference implementations use the same JSON artifacts and are checked for parity. Candidate
 training is separate from production inference; no workflow promotes a candidate automatically.
@@ -30,6 +31,29 @@ training is separate from production inference; no workflow promotes a candidate
   model leans more on hyphens: on the synthetic stress set it flags 47.5% of `shop.<word>-<word>.<tld>` hosts at the
   high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
   including the brand-impersonation check, and other evidence.
+
+## satark-url-full-v1 — whole-link advisory
+
+- **Task:** score a whole URL (host, path and query) for phishing-style wording. It never opens the link.
+- **Training data:**
+  - phishing: PhiUSIIL URLs (UCI, CC BY 4.0)
+  - benign: PhiUSIIL legitimate homepages, Majestic Million hosts (CC BY 3.0), and real deep links and sign-in/account pages from popular domains, sampled from the Common Crawl URL index (`ml/collect_benign_urls.py`)
+- **Split:** registered-domain disjoint 80/10/10, with half of all Majestic registered domains reserved for evaluation only. Classes are balanced within each (host label count, has path) stratum, so neither host depth nor the mere presence of a path predicts the label. Trailing slashes are ignored.
+- **Test metrics** (domain-disjoint test split): ROC-AUC 0.8996; high band recall 0.3239, false-positive rate 0.0123.
+- **Product rule:** the 1,037 most popular registered domains (Majestic top 1,000 plus brands' own domains from `link-identity.mjs`; user-content hosts such as github.io, blogspot and amazonaws excluded) get no learned link score. The impersonation check covers lookalikes of them. `url-host-v4` is kept for inputs that carry only a host.
+- **False alarms on held-out real data** (`python ml/evaluate_url_full.py`, `evaluation/url-full-shipped.json`):
+
+  | Held-out set | url-host-v4, high band | Shipped, high band |
+  |---|---|---|
+  | 12,689 real deep links | 15.6% | 2.3% |
+  | 2,072 real sign-in/account pages | 17.6% | 1.6% |
+  | 20,000 popular homepages | 1.1% | 0.6% |
+
+  Of 100 URLs for 20 well-known sites, one (`zomato.com/login`) reaches the elevated band and none the high band.
+- **Problems found and fixed during development:**
+  - A trailing slash alone first scored as phishing, because training homepages had none.
+  - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
+- **Limitations:** lexical signal only; it does not visit the page or check reputation, and a phishing page on a popular site is not scored by the model. It is a review signal, not a verdict.
 
 ## satark-message-v2 — short-message advisory
 
@@ -91,17 +115,91 @@ training is separate from production inference; no workflow promotes a candidate
 - **Limitations:** static structural cues only; does not detonate files, execute JavaScript or inspect embedded payloads.
   It does not replace sandboxed analysis.
 
-## Image model withheld — no learned image score
+## satark-pe-static-v1 — static Windows executable advisory
 
-The former `satark-image-v1` artifact (300 samples from `Hemg/AI-vs-Real-images`) was removed from active inference
-and browser assets. Its source had no documented dataset card or verified licence, and its random split provided no
-image-hash, near-duplicate, generator or source holdout. Its reported small-test result is not a basis for a product
-claim.
+- **Task:** score a Windows PE file (EXE/DLL/SYS) from 798 static features computed in the browser from its bytes:
+  file size, entropy and first four bytes; byte histogram; EMBER windowed byte/entropy histogram (2048-byte windows,
+  1024-byte step); printable-string statistics and 77 string-pattern counts; COFF/optional/DOS header fields
+  (without the link timestamp); data-directory sizes and addresses. Imports, sections, Rich header, signatures and
+  behaviour are not used. Files whose PE headers are incomplete get no score.
+- **Feature parity:** definitions follow the EMBER2024 reference extractor (`thrember`, Apache-2.0), vendored as a
+  test oracle in `ml/ember_reference.py`. `ml/pe_features.py` and `web/src/lib/pe-features.mjs` matched it on all
+  798 values (relative 1e-6; integer groups exactly) for 175 System32/SysWOW64 files during development, and
+  `tests/test_pe_feature_parity.py` re-checks 12 system files (Windows only) plus synthetic fixtures (everywhere).
+- **Training data:** EMBER2024 Win32 + Win64 *test* archives (feature records only, Apache-2.0; Hugging Face
+  `joyce8/EMBER2024` revision `8cc201a3…`, pinned SHA-256). 479,839 labelled PE records after filtering
+  (239,859 benign / 239,980 malicious), SHA-256 deduplicated. Provenance:
+  `ml/datasets/provenance/ember2024-pe-static.json`.
+- **Split:** temporal by collection week. Train 2024-09-22..2024-11-03 (279,870), validation 2024-11-10..2024-11-17
+  (79,993; thresholds chosen here), test 2024-11-24..2024-12-08 (119,976).
+- **Models compared (test weeks):** L2 logistic regression on log-scaled features ROC-AUC 0.9818, high-band recall
+  0.7984 at FPR 0.0143. LightGBM (400 trees, 48 leaves) ROC-AUC 0.9969, PR-AUC 0.9972; shipped.
+- **Shipped model, test weeks:** high band (validation FPR 1%): recall 0.9625, FPR 0.0140, precision 0.9856;
+  elevated band (validation FPR 5%): recall 0.9889, FPR 0.0662. FPR drifted above the 1% validation target on later
+  weeks. Test classes are balanced, so precision is not what a real-world mix would see.
+- **Local benign check:** 6,618 unique scoreable PE files (up to 16 MiB) from this machine's System32 and SysWOW64:
+  4 high (0.06%), 27 elevated or high (0.41%). 124 of them also appear in the EMBER2024 training weeks.
+- **Thresholds:** elevated -1.442636; high 0.496809 (raw logit). Report:
+  `evaluation/pe_model/ember2024-pe-static-report.json`.
+- **Limitations:** static statistics only; packed or signed installers, game engines and unusual compilers can look
+  suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
+  the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
 
-Image review continues to calculate local SHA-256, metadata, ELA measurements and QR payloads, but it does not emit a
-learned image-authenticity score. A replacement requires documented redistributable data, at least five distinct
-source datasets per class held out by source, an untouched external benchmark, threshold/false-positive review,
-model-card approval and browser/Python parity.
+## satark-image-v2 — AI-generated image signal
+
+- **Task:** score whether an image looks AI-generated from 67 pixel statistics of a native-resolution
+  centre crop (at most 512 x 512, origin on the 8-pixel grid, no resampling): co-occurrences of truncated first- and
+  second-order pixel differences at full and half scale, residual moments, 2/4/8-pixel residual periodicity, chroma
+  residuals, red/green/blue residual sign agreement, saturation and clipping. Images under 64 pixels on a side get no
+  score. It does not detect edits, face swaps or splicing, and it is not a deepfake or authenticity verdict.
+- **Runs in the browser:** `web/src/lib/image-provenance.mjs` (features) and `learned-models.mjs` (scoring); no network
+  call at inference. Features are integer counts and sums followed by fixed divisions, so `ml/image_features.py` and
+  the browser produce bit-identical features and scores for the same pixels (`tests/test_model_cross_platform.py`
+  on raw pixel arrays, plus `web/tests/fixtures/model-parity.json`). Browser decoding (JPEG IDCT, EXIF rotation) can
+  still differ slightly from Pillow on real files.
+- **Model:** gradient-boosted trees, 150 trees of depth 3, learning rate 0.1 (`ml/train_image_model.py`).
+  A logistic-regression baseline on the same features scored held-out ROC-AUC 0.9811 and external
+  0.8270; the trees were kept for the better external result.
+- **Data (all licence-checked; see NOTICE.md and `ml/datasets/provenance/image-v2-sources-2026-12-13.json`):**
+  real = CommonCatalog CC-BY Flickr photos (YFCC100M, per-image CC BY; 2,800 photos from 1,274 users); AI-generated =
+  Open Image Preferences v1 Stable Diffusion 3.5 Large (Apache-2.0; 1,500) and DiffusionDB Stable Diffusion 1.x
+  (CC0-1.0; 450). Held-out generator = Open Image Preferences FLUX.1-dev (Apache-2.0; 1,000; prompts disjoint from
+  the SD 3.5 sample). External = PD12M public-domain/CC0 images (600, photographs and scans of artworks) vs Rapidata
+  text-2-image images (Apache-2.0; 400, mixed commercial generators). AI-generated images are labelled as such and
+  never presented as real.
+- **Rejected sources:** Zitacron/real-vs-ai-corpus (its "real" side is the LAION-2B URL stream, whose images carry no
+  CC BY grant, and it mislabels CC BY-NC-SA ScienceQA as CC BY), TheKernel01/AIGC-Detection-Benchmark (Apache-2.0 tag
+  over ImageNet/LSUN/GenImage-derived images with non-commercial or unstated terms; not used even for evaluation),
+  OwensLab/CommunityForensics (research-only), ComplexDataLab/OpenFake (CC BY-NC 4.0), elsaEU/ELSA_D3 (no licence),
+  ProGamerGov DALL-E 3 1M (curator MIT over images collected from other people's posts), LuckyCow web images (web
+  images under a CC0 card), Hemg/AI-vs-Real-images (no licence; the withdrawn v1 source).
+- **Splits:** train 1794 real / 1614 AI images (each also added as a 50-100% rescaled,
+  JPEG q60-95 copy); validation 507 / 336 (thresholds: elevated = 95th, high = 99th
+  percentile of validation real scores); held-out test 496 real (unseen Flickr users) / 1000 FLUX.1-dev;
+  external 600 PD12M / 400 Rapidata. The trainer fails if any Flickr user, prompt,
+  DiffusionDB part or image hash crosses splits.
+- **Validation:** ROC-AUC 0.9643; high recall 0.5714 at FPR 0.0118.
+- **Held-out test (unseen generator):** ROC-AUC 0.9845, PR-AUC 0.9922. High band: recall
+  0.6140, FPR 0.0040 (2 of 496 real photos).
+  Elevated band: recall 0.9000, FPR 0.0282.
+  The test set is two-thirds AI images, so its precision (0.9968) is not what a real-world mix would see.
+- **External (different organisations and generators):** ROC-AUC 0.9055, PR-AUC 0.8696. High band: recall
+  0.1925, FPR 0.0050. Elevated band: recall
+  0.6150, FPR 0.0600. Most images from unseen
+  commercial generators score only elevated or low.
+- **After rescale + JPEG recompression:** held-out ROC-AUC 0.9303 (real photos: high 0.0202,
+  elevated or high 0.1431); external ROC-AUC 0.8492. Resized or
+  recompressed real photos are flagged elevated far more often (about 1 in 7).
+- **Leave one generator out** (retrained without it, scored against held-out real photos): without SD 3.5 Large
+  ROC-AUC 0.8748, recall 0.1033 at the 1% validation threshold; without DiffusionDB
+  ROC-AUC 0.6929, recall 0.0200. Generalisation to a truly new generator family is weak.
+- **Thresholds:** elevated 0.301775; high 1.927345 (raw logit). Report:
+  `evaluation/image_model_report.json`.
+- **Video:** the media page scores a centre crop of each of the six sampled frames and shows the highest and median
+  frame score. The model was not trained or evaluated on video frames; video compression lowers reliability.
+- **Limitations:** a few generators, about 2,800 real photos from 2014 Flickr, low-level statistics only. Screenshots,
+  heavy edits, filters, upscaling and recompression move scores; a low band never means an image is genuine and a
+  high band is not proof. The UI shows it as a signal, not a verdict.
 
 ## Withdrawn model history
 
@@ -146,3 +244,9 @@ Two changes made the difference, and neither was fitted to this set:
 - **New rules from public Indian advisories (CERT-In, RBI, cybercrime.gov.in):** task and job scams, electricity disconnection, parcel holds, Hinglish and Hindi account threats, prize wording, and requests for an OTP. Genuine "never share your OTP" advice is excluded.
 
 Scams scoring 40+ remain low (18%), so a missing warning on an Indian SMS is not reassurance.
+
+### Lookalike-domain and SMS sender checks (rules, not models)
+
+- **Lookalike domains** (`web/src/lib/lookalike-domain.mjs`): look-alike characters (Unicode confusables, rn/m, vv/w, 0/o, 1/l), one-letter typos (two for names of 8+ letters), added or dropped hyphens, brand name plus words, and the brand name on another ending. On the Majestic Million top 10,000 (December 2026) it flags 17 domains (0.17%), listed in `evaluation/lookalike-majestic-top10k.json`; most are genuine sites one letter from a brand (kodak.com, kotaku.com, pcloud.com) or a brand's own extra domains (google.org, amazon.jobs, media-amazon.com). Reproduce with `node web/scripts/evaluate-lookalike-false-alarms.mjs <majestic_million.csv> 10000`.
+- **SMS sender** (`web/src/lib/sender-header.mjs`): reads TRAI headers (`AD-HDFCBK-S`) and phone numbers given in the optional Sender field. It warns when an account message comes from a mobile or foreign number, from a -P (promotional) header, or from a header that is not the named brand's. The known-ID table comes from TRAI's 2020 header list and is incomplete, so a header containing the brand's short name also counts as the brand's.
+- On the Indian SMS stress set (no sender column, so only the link check applies) scams scoring 40+ moved from 18.9% to 19.1%; genuine messages were unchanged (48.0% any warning, 0.5% scoring 40+).

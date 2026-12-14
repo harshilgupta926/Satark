@@ -1,7 +1,10 @@
 'use client';
 
 import SiteHeader from '../site-header';
+import ReportIt from '../../components/report-it';
 import { useState } from 'react';
+import { formatInr, inspectUpi, isUpiUri, presetAmount } from '../../lib/upi.mjs';
+import { buildReportSummary, shouldOfferReport } from '../../lib/report-summary.mjs';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_PIXELS = 12_000_000;
@@ -26,6 +29,9 @@ function getDetector(): BarcodeDetectorConstructor | null {
 }
 
 function classifyPayload(value: string) {
+  if (isUpiUri(value)) {
+    return { kind: 'UPI payment', isWebUrl: false, note: 'Read locally. SATARK did not open your UPI app.' };
+  }
   try {
     const parsed = new URL(value);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
@@ -183,6 +189,17 @@ export default function QrPage() {
             {payloads.map((payload, index) => {
               const classification = classifyPayload(payload);
               const analysis = analyses[payload];
+              const upi = classification.kind === 'UPI payment' ? inspectUpi(payload) : null;
+              const upiAmount = upi ? presetAmount(upi.parsed) : null;
+              const reportSummary = upi?.scamSigns
+                ? buildReportSummary({
+                  kind: 'qr', content: payload, verdict: 'Scam signs in UPI QR',
+                  signs: upi.warnings.filter(warning => warning.severity === 'high').map(warning => warning.title),
+                  upi: { address: upi.parsed.vpa?.address, name: upi.parsed.fields.pn, amount: upiAmount !== null ? formatInr(upiAmount) : undefined, note: upi.parsed.fields.tn },
+                })
+                : analysis && shouldOfferReport(analysis.threat_category)
+                  ? buildReportSummary({ kind: 'qr', content: payload, verdict: analysis.threat_category, signs: analysis.key_indicators })
+                  : '';
               return (
                 <article className="workspace-card" key={payload + ':' + index}>
                   <h3>Payload {index + 1} · {classification.kind}</h3>
@@ -192,6 +209,21 @@ export default function QrPage() {
                     <button className="btn btn-secondary" type="button" onClick={() => { void copyPayload(payload); }}>Copy payload</button>
                     {classification.isWebUrl && <button className="btn btn-primary" type="button" disabled={analyzingPayload !== null} onClick={() => { void analyzePayload(payload); }}>{analyzingPayload === payload ? 'Inspecting locally…' : analysis ? 'Run local inspection again' : 'Inspect URL locally'}</button>}
                   </div>
+                  {upi && <section className="analysis-result upi-result" aria-label="UPI payment details">
+                    <dl className="upi-fields">
+                      <dt>Pays to (UPI ID)</dt><dd>{upi.parsed.vpa?.address || upi.parsed.fields.pa || 'Missing'}</dd>
+                      <dt>Payee name</dt><dd>{upi.parsed.fields.pn || 'Not given'}</dd>
+                      <dt>Amount</dt><dd>{upiAmount !== null ? formatInr(upiAmount) : 'Not set'}</dd>
+                      <dt>Note</dt><dd>{upi.parsed.fields.tn || 'None'}</dd>
+                      {upi.parsed.fields.mc && <><dt>Merchant code</dt><dd>{upi.parsed.fields.mc}</dd></>}
+                      {upi.parsed.fields.tr && <><dt>Reference</dt><dd>{upi.parsed.fields.tr}</dd></>}
+                      {upi.parsed.fields.url && <><dt>Link in QR</dt><dd>{upi.parsed.fields.url}</dd></>}
+                    </dl>
+                    <h4>Warning signs</h4>
+                    <ul className="result-list">{upi.warnings.map(warning => <li key={warning.id} data-severity={warning.severity}><strong>{warning.title}</strong><p>{warning.detail}</p></li>)}</ul>
+                    <p className="hint">Fewer warnings does not mean safe. Pay only people you know.</p>
+                  </section>}
+                  {reportSummary && <ReportIt summary={reportSummary} idPrefix={'qr-' + index} />}
                   {copyNotice && <p role="status" className="export-feedback">{copyNotice}</p>}
                   {analysisError && analyzingPayload === null && <p role="alert" className="error-message">{analysisError}</p>}
                   {analysis && <section className="analysis-result" aria-live="polite" aria-label="Local URL inspection result">

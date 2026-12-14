@@ -58,6 +58,10 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements.txt
           python -m pip install -r firstlight-api-requirements.txt
           python -m pip install pytest ruff==0.17.7
+          # The Python reference scorers used by the model parity tests read pixels and PE features with numpy.
+          python -m pip install --only-binary=:all: numpy==2.5.5
+          # File Guard YARA tests skip without this; install it so they run here too.
+          python -m pip install --only-binary=:all: -r requirements-yara.txt
 
       - name: Check dependency consistency
         run: python -m pip check
