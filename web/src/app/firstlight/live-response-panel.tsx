@@ -37,7 +37,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
   const [availableActions, setAvailableActions] = useState<string[]>([]);
   const [rows, setRows] = useState<LiveApproval[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const [chainValid, setChainValid] = useState(false);
+  const [chainValid, setChainValid] = useState<boolean | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<'verified' | 'failed' | 'unknown'>('unknown');
   const [action, setAction] = useState('native.block_ip');
   const [target, setTarget] = useState('');
@@ -93,7 +93,7 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
         setAuditEvents(Array.isArray(audit.events) ? audit.events : []);
         setChainValid(audit.chain_valid === true);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : 'Live response status is unavailable.');
+        if (active) { setChainValid(false); setError(e instanceof Error ? e.message : 'Live response status is unavailable.'); }
       }
     };
     void load();
@@ -228,8 +228,8 @@ export default function LiveResponsePanel({ tenantId, caseId, userId, role }: Pr
     </article>)}</div>}
     <div className="private-upload">
       <strong>Response audit trail</strong>
-      <p className={chainValid ? 'success-message' : 'error-message'} role="status">
-        {chainValid ? 'Stored response audit chain verifies on this backend.' : 'Response audit chain could not be verified.'}
+      <p className={chainValid === null ? 'muted' : chainValid ? 'success-message' : 'error-message'} role="status">
+        {chainValid === null ? 'Checking response audit chain…' : chainValid ? 'Stored response audit chain verifies on this backend.' : 'Response audit chain could not be verified.'}
       </p>
       {auditEvents.length === 0 ? <p className="hint">No response audit events have been recorded for this case.</p> :
         <div className="case-notes-list">{auditEvents.slice().reverse().map(event=><p className="case-note" key={event.sequence}>

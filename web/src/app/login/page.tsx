@@ -67,6 +67,7 @@ export default function LoginPage() {
     try {
       if (mode === 'signin') {
         await signIn(email.trim(), password, mfaCode);
+        setVerificationPending(false);
         await loadWorkspaces();
         setNotice('Signed in. Choose a workspace or create one to continue.');
       } else {
@@ -260,6 +261,7 @@ export default function LoginPage() {
                   </>}
                   <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in securely' : 'Create account'}</button>
                 </form>
+                {mode === 'signin' && <p className="muted"><button type="button" className="text-button" onClick={() => { setRecovering(true); setError(''); setNotice(''); }}>Forgot password?</button></p>}
                 <p className="muted">{mode === 'signin' ? 'New to SATARK?' : 'Already have an account?'} <button type="button" className="text-button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); setNotice(''); }}>{mode === 'signin' ? 'Create an account' : 'Sign in'}</button></p>
                 {verificationPending && mode === 'signin' && <p className="muted"><button type="button" className="text-button" onClick={() => void resendVerification()} disabled={busy}>Resend verification email</button></p>}
               </>}

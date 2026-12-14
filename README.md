@@ -90,6 +90,7 @@ python -m pytest tests                       # Python
 cd web && npm test                           # unit and contract tests
 cd web && npm run test:browser               # Playwright + axe at three viewports (needs Chromium)
 cd web && npm run test:browser:live          # live Vercel route + interaction acceptance after deployment
+cd web && SATARK_WEB_URL=http://localhost:3100 node tests/hosted-journey.mjs   # hosted mode: web + API (env options in the file header)
 cd web && npm run typecheck && npm run build
 ```
 
