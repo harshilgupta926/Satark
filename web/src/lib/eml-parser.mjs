@@ -1,10 +1,25 @@
 /** Bounded, client-local multipart MIME .eml parser for email security triage. */
 
+import { analyzeHeaderSet, listHeaders } from './email-headers.mjs';
+
 const MAX_EML_CHARS = 512 * 1024;
 const MAX_MIME_DEPTH = 4;
 const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 const URL_RE = /https?:\/\/[^\s<>"')]+/gi;
 const RISKY_EXT_RE = /\.(exe|dll|bat|cmd|ps1|vbs|js|jse|hta|iso|img|lnk|scr|msi|docm|xlsm|pptm|apk)$/i;
+
+export function isRiskyAttachmentName(name) {
+  return RISKY_EXT_RE.test(String(name || ''));
+}
+
+export function riskyAttachmentCue(names) {
+  return `Attachment extension cue (not a malware verdict): ${names.join(', ')}.`;
+}
+
+export async function sha256Hex(bytes) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
 
 function unfoldHeaders(rawHeaderBlock) {
   return rawHeaderBlock.replace(/\r?\n[ \t]+/g, ' ');
@@ -124,7 +139,7 @@ function walkMimePart(rawPart, depth, state) {
         filename: name,
         contentType: contentType.split(';')[0].trim(),
         sizeBytes: rawBytes.byteLength,
-        riskyExtension: RISKY_EXT_RE.test(name),
+        riskyExtension: isRiskyAttachmentName(name),
         bytes: rawBytes,
       });
     }
@@ -154,6 +169,7 @@ export function parseEml(rawInput) {
   const subject = headers.get('subject') || '';
   const date = headers.get('date') || '';
   const authResults = parseAuthHeader(headers.get('authentication-results') || '');
+  const headerChecks = analyzeHeaderSet(listHeaders(headerBlock));
 
   const fromDomain = extractAddressDomain(from);
   const replyToDomain = extractAddressDomain(replyTo);
@@ -181,8 +197,9 @@ export function parseEml(rawInput) {
   if (authResults.dmarc === 'fail') cues.push('Parsed Authentication-Results header reports DMARC=fail.');
   const riskyAttachments = mimeState.attachments.filter(a => a.riskyExtension);
   if (riskyAttachments.length) {
-    cues.push(`Attachment extension cue (not a malware verdict): ${riskyAttachments.map(a => a.filename).join(', ')}.`);
+    cues.push(riskyAttachmentCue(riskyAttachments.map(a => a.filename)));
   }
+  for (const item of headerChecks.findings) cues.push(`${item.label} (${item.evidence}).`);
 
   return {
     ok: true,
@@ -198,6 +215,7 @@ export function parseEml(rawInput) {
     returnPathMismatch,
     displaySpoof,
     authResults,
+    headerChecks,
     authBoundaryNote: 'Parsed Authentication-Results headers are self-reported by the receiving relay and are not independently verified by SATARK.',
     attachments: mimeState.attachments.map(({ bytes: _bytes, ...meta }) => meta),
     _attachmentBytes: mimeState.attachments.map(a => a.bytes),
@@ -213,9 +231,7 @@ export async function parseEmlWithHashes(rawInput) {
   const rawList = parsed._attachmentBytes || [];
   const hashedAttachments = await Promise.all(parsed.attachments.map(async (att, i) => {
     const bytes = rawList[i] || new Uint8Array(0);
-    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-    const sha256 = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
-    return { ...att, sha256 };
+    return { ...att, sha256: await sha256Hex(bytes) };
   }));
   const { _attachmentBytes: _unused, ...clean } = parsed;
   return { ...clean, attachments: hashedAttachments };

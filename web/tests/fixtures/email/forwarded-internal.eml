@@ -1,0 +1,28 @@
+Received: from mail.corp.example.test (mail.corp.example.test [10.20.0.5])
+	by mx.corp.example.test (Postfix) with ESMTPS id 4AB12
+	for <priya@corp.example.test>; Mon, 7 Dec 2026 09:15:04 +0530
+Received: from laptop-17.corp.example.test (laptop-17.corp.example.test [10.20.4.17])
+	by mail.corp.example.test (Postfix) with ESMTPSA id 9F3C1;
+	Mon, 7 Dec 2026 09:15:01 +0530
+ARC-Seal: i=1; a=rsa-sha256; d=corp.example.test; s=arc; cv=none; b=SYNTHETIC
+ARC-Authentication-Results: i=1; mx.corp.example.test; spf=pass smtp.mailfrom=corp.example.test; dkim=pass header.d=corp.example.test; dmarc=pass
+Authentication-Results: mx.corp.example.test; spf=pass smtp.mailfrom=corp.example.test; dkim=pass header.d=corp.example.test; dmarc=pass
+From: Rahul Mehta <rahul@corp.example.test>
+Sender: Rahul Mehta <rahul@corp.example.test>
+Reply-To: rahul@corp.example.test
+Return-Path: <rahul@corp.example.test>
+To: Priya Shah <priya@corp.example.test>
+Subject: Fwd: Team lunch on Friday
+Date: Mon, 7 Dec 2026 09:15:00 +0530
+Message-ID: <20261207091500.9F3C1@mail.corp.example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+SYNTHETIC TEST MESSAGE. Forwarding this so you have the details.
+
+---------- Forwarded message ---------
+From: Anita Rao <anita@corp.example.test>
+Date: Fri, 4 Dec 2026
+Subject: Team lunch on Friday
+
+Hi all, lunch is booked for Friday at 1 pm in the cafeteria on floor 3. Reply here if you cannot make it.

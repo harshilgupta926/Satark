@@ -95,3 +95,15 @@ The stress test of Indian-language scam messages uses "Indian Scam SMS (syntheti
 ## Common Crawl URL index
 
 Benign deep-link URLs used to train and evaluate the full-URL model were sampled from the Common Crawl URL index (https://commoncrawl.org, terms of use: https://commoncrawl.org/terms-of-use). Only URLs are used; no page content is stored or redistributed.
+
+## Third-party code for Outlook .msg input
+
+| Package | Use | Licence |
+|---|---|---|
+| `@kenjiuno/msgreader` 1.29.0 (https://github.com/HiraokaHyperTools/msgreader) | Reads Outlook .msg files on Investigate; loaded only when a .msg is chosen | Apache-2.0 (LICENSE file in the package verified) |
+| `@kenjiuno/decompressrtf` (msgreader dependency) | RTF decompression | BSD-2-Clause |
+| `iconv-lite` (msgreader dependency) | Text decoding | MIT |
+
+The Outlook .msg used in `web/tests/email-headers.test.mjs` is built at test time from synthetic values with the CFB
+writer shipped in `@kenjiuno/msgreader` (Apache-2.0). The `.eml` fixtures in `web/tests/fixtures/email/` are synthetic
+and use reserved `.test` domains and documentation IP ranges. No third-party mail samples are included.

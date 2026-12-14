@@ -20,3 +20,10 @@ test('QR fallback decoder is downloaded only when fallback decoding is needed', 
   assert.doesNotMatch(page, /^import jsQR from ['"]jsqr['"]/m);
   assert.match(page, /const \{ default: jsQR \} = await import\('jsqr'\)/);
 });
+
+test('Outlook .msg reader is downloaded only when a .msg file is chosen', async () => {
+  const page = await source('../src/app/investigate/page.tsx');
+  assert.match(page, /await import\('\.\.\/\.\.\/lib\/msg-parser\.mjs'\)/);
+  assert.doesNotMatch(page, /^import .*msg-parser/m);
+  assert.doesNotMatch(page, /msgreader/);
+});

@@ -1,0 +1,18 @@
+Received: from mx.relay.test (mx.relay.test [198.51.100.20])
+	by mx.corp.example.test (Postfix) with ESMTPS id 77AA1
+	for <priya@corp.example.test>; Tue, 8 Dec 2026 10:02:11 +0000
+Received: from mail.corp.example.test (vps-203-0-113-9.cheaphost.test [203.0.113.9])
+	by mx.relay.test with ESMTP id 1Q2W3E;
+	Tue, 8 Dec 2026 10:01:55 +0000
+Authentication-Results: mx.corp.example.test; spf=none smtp.mailfrom=bulk-sender.test; dkim=none
+From: "Payroll Team" <payroll@corp.example.test>
+Reply-To: <hr-desk@payout-help.test>
+Return-Path: <bounce@bulk-sender.test>
+To: priya@corp.example.test
+Subject: Salary account update needed
+Date: Tue, 8 Dec 2026 10:01:50 +0000
+Message-ID: <a81f2c@bulk-sender.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+SYNTHETIC TEST MESSAGE. Please confirm your salary account details by replying to this email before the next payroll run.
