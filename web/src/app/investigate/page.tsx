@@ -322,6 +322,7 @@ export default function InvestigatePage() {
           <p className="field-note">Your text is never sent to an outside AI or reputation service.</p>
           <label htmlFor="content">Suspicious URL or message</label>
           <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
+            onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !busy && input.trim()) { event.preventDefault(); void run(); } }}
             maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
           <label htmlFor="sender">Sender (optional)</label>
           <input id="sender" type="text" value={sender} maxLength={40} autoComplete="off" spellCheck={false}
@@ -342,7 +343,7 @@ export default function InvestigatePage() {
             </div>
           )}
           <div className="form-bottom">
-            <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters</span>
+            <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters · Ctrl+Enter to analyze</span>
             <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setSender(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !sender && !emlInfo)}>
                 Clear
