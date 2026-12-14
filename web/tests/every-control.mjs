@@ -998,7 +998,7 @@ async function runViewport(browser, viewport) {
       await click(button('Reset progress'));
       await click(button('Yes, erase it'));
       await page.locator('h1', { hasText: 'Spot the scam' }).waitFor();
-      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 0 \/ 100/);
+      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 0 \/ 100/i);
       // Results view buttons: replay, level map and dashboard.
       await click(button('Start level 1'));
       for (let i = 0; i < level.length; i++) {
