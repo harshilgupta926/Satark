@@ -6,6 +6,8 @@
  * A clean result means only that none of these checks matched; it is never a safety guarantee.
  */
 
+import { inspectMedia } from './media-guard.mjs';
+
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 export const HEADER_BYTES = 4096;
 
@@ -219,6 +221,10 @@ export function fuseEvidence(signals, hashMatch = null) {
   if (codes.has('APK_HIGH_RISK_PERMISSIONS')) score += 25;
   if (codes.has('EMBEDDED_RISKY_URL')) score += 20;
   if (codes.has('HIGH_ENTROPY_EXECUTABLE')) score += 20;
+  // Image and video findings (media-guard.mjs) count by their own severity, once each.
+  const media = signals.filter(s => /^(MEDIA_|SVG_)/.test(s.code));
+  if (media.some(s => s.severity === 'high')) score += 45;
+  else if (media.some(s => s.severity === 'medium')) score += 20;
   score = Math.min(score, 100);
   if (hashMatch && hashMatch.label === 'malicious') return { score: 100, verdict: 'Known threat', risk: 'critical' };
   if (score >= 40) return { score, verdict: 'Suspicious', risk: 'high' };
@@ -248,9 +254,13 @@ export async function scanBuffer(buffer, filename, { scoreHost = null, intel = n
   const ext = extensionOf(name);
   const sha256 = await sha256Hex(buffer);
   const detected = detectType(bytes.subarray(0, HEADER_BYTES));
-  const type = detected.label;
+  // Images and videos get their own structural checks (media-guard.mjs): hidden files, polyglots, SVG code, bombs.
+  const media = inspectMedia(bytes);
+  const MEDIA_LABELS = { webp: 'WebP image', avi: 'AVI video', mp4: 'MP4/MOV video', matroska: 'Matroska/WebM video', svg: 'SVG image' };
+  const type = detected.label === 'Unknown / unrecognized' && MEDIA_LABELS[media.container] ? MEDIA_LABELS[media.container] : detected.label;
   const signals = [];
   if (type === 'Unknown / unrecognized') signals.push({ code: 'UNKNOWN_SIGNATURE', severity: 'low', detail: 'No supported file signature was recognized.' });
+  for (const finding of media.findings) signals.push({ code: finding.code, severity: finding.severity, detail: finding.detail });
   if (detected.exts.size && !detected.exts.has(ext)) {
     signals.push({ code: 'EXTENSION_SIGNATURE_MISMATCH', severity: 'high', detail: `${ext || '(no extension)'} conflicts with the ${type} signature.` });
   }

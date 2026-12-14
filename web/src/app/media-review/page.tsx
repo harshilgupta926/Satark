@@ -267,7 +267,31 @@ export default function MediaReviewPage() {
       setError('Video files are limited to 50 MiB. Trim the clip or select a smaller segment.');
       return;
     }
-    setFile(next);
+    void checkThenLoad(next);
+  }
+
+  // Check the file's structure before the browser plays it: a "video" that is really something else, or that
+  // carries a hidden archive, program or script, is never handed to the video decoder.
+  async function checkThenLoad(next: File) {
+    setFile(null);
+    try {
+      const { inspectMedia } = await import('../../lib/media-guard.mjs');
+      const checked = inspectMedia(new Uint8Array(await next.arrayBuffer()));
+      if (checked.container !== 'mp4' && checked.container !== 'matroska') {
+        setError('This file is not really an MP4 or WebM video, whatever its name says, so it was not opened. Treat it with suspicion.');
+        return;
+      }
+      const serious = checked.findings.find(item => item.severity === 'high');
+      if (serious) {
+        setError('This video was not opened. ' + serious.detail);
+        return;
+      }
+      const caution = checked.findings.find(item => item.severity === 'medium' || item.severity === 'low');
+      if (caution) setNotice(caution.detail);
+      setFile(next);
+    } catch {
+      setError('The file could not be read. Try selecting it again.');
+    }
   }
 
   function handleMetadata(event: SyntheticEvent<HTMLVideoElement>) {
