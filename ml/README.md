@@ -8,7 +8,7 @@ triage signals, never calibrated probabilities or safety verdicts.
 |---|---|---:|---:|---:|---:|
 | URL hostname | `satark-url-host-v6` | 731,488 | 0.9128 | 0.5732 | 0.0120 |
 | Short message | `satark-message-v2` | 5,145 | 0.9776 | 0.9359 | 0.0046 |
-| E-mail | `satark-email-v2` | 6,160 | 0.9715 | 0.8275 | 0.0206 |
+| E-mail | `satark-email-v3` | 68,052 | 0.9974 | 0.9895 | 0.0163 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |
 | Windows executable (static) | `satark-pe-static-v1` | 279,870 | 0.9969 | 0.9625 | 0.0140 |
 | AI-generated image | `satark-image-v2` | 3,408 (+ recompressed copies) | 0.9845 (unseen generator); external 0.9055 | 0.6140 (external 0.1925) | 0.0040 (external 0.0050) |

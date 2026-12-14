@@ -21,7 +21,7 @@ from ml import pe_features as _pe
 
 MODEL_DIR = Path(__file__).resolve().parent / "models"
 EMAIL_MIN_CHARS = 300
-_FILES = {"url": "url-host-v6.json", "url_full": "url-full-v2.json", "message": "message-v2.json", "email": "email-v2.json",
+_FILES = {"url": "url-host-v6.json", "url_full": "url-full-v2.json", "message": "message-v2.json", "email": "email-v3.json",
           "pdf": "pdf-v2.json", "pe": "pe-static-v1.json",
           "image": "image-v2.json"}
 

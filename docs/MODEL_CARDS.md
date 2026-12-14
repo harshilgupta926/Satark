@@ -121,7 +121,7 @@ training is separate from production inference; no workflow promotes a candidate
 - **Limitations:** historical English SMS benchmark, not modern smishing coverage; no calibration claim and no
   source-disjoint split. Treat as a triage signal, not a probability or verdict.
 
-## satark-email-v2 — email wording advisory
+## satark-email-v2 — email wording advisory (superseded by v3, archived)
 
 - **Task:** score the first 3,000 characters of English email body text.
 - **Training data:** Apache SpamAssassin (Apache-2.0), Dizzzy0x00/LLMGen-Phishing-Email-Dataset (Apache-2.0) and
@@ -149,7 +149,15 @@ training is separate from production inference; no workflow promotes a candidate
 - **Limitations:** English wording signal only; does not validate sender identity, MIME structure, SPF, DKIM or DMARC.
   It is not a probability or verdict. Pair it with header and URL inspection.
 
-## satark-email-v3 — candidate (passes every gate check except the high-score leakage review)
+## satark-email-v3 — email wording (live; replaces v2, which is archived)
+
+- **Promotion:** passed `ml/promote.py`; because ROC-AUC is above 0.995 the gate required a written leakage review,
+  recorded in `ml/models/promotions.jsonl` (the checks are the ones listed below). Metrics in the registry are on
+  the external held-out test, not on a random split.
+- **In the product:** its high band counts as a serious sign (25 points) on its own; a clear alarm (40+) still needs
+  a second, different warning. On the held-out mail through `analyzeLocally`: Nigerian fraud 40+ 29.3%, 25+ 99.5%;
+  Nazario 2019-2022 40+ 9.7%, 25+ 98.0% (the curated set had most links stripped, so link warnings rarely add);
+  Enron genuine 40+ 0.07%, 25+ 1.45%; CEAS genuine 40+ 2.6%, 25+ 9.5%.
 
 - **Trainer:** `python ml/extract_enron_users.py` then `python ml/train_email_v3.py`.
 - **Training data:** from the Zenodo "Phishing Email Curated Datasets" (CC BY 4.0): SpamAssassin, TREC 2006, TREC

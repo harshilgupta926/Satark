@@ -301,7 +301,7 @@ def main() -> int:
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(model, separators=(",", ":"), sort_keys=True), encoding="utf-8")
 
-    live = json.loads(Path("ml/models/email-v2.json").read_text(encoding="utf-8"))
+    live = json.loads(Path("ml/models/archive/email-v2.json").read_text(encoding="utf-8"))
     result = {"test": "same held-out mail for both models; see ml/train_email_v3.py docstring",
               "train_counts": {k: sum(1 for r in fit if r[1] == k) for k in ("legit", "phish", "spam")},
               "results": [report(live, test, "satark-email-v2 (live)"), report(model, test, a.name + " candidate")]}

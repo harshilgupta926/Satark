@@ -24,7 +24,7 @@ redistributed by this repository.
 | satark-url-host-v6 | Phishing.Database `phishing-domains-ACTIVE` snapshot of 2026-12-14 (393,234 phishing hostnames) | MIT; Copyright (c) Phishing Database contributors, https://github.com/Phishing-Database/Phishing.Database |
 | satark-url-host-v6 | Chrome UX Report (CrUX) top-1M origins, November 2026, via github.com/zakird/crux-top-lists; evaluation-reserved half of registered domains removed | CC BY 4.0; "CrUX datasets by Google are licensed under a Creative Commons Attribution 4.0 International License" |
 | satark-message-v2 | UCI SMS Spam Collection, dataset ID 228; privacy-minimized derivative | CC BY 4.0; attribute Almeida and Hidalgo (2011), DOI 10.24432/C5CC84 |
-| satark-email-v2 | Apache SpamAssassin + Dizzzy0x00/LLMGen-Phishing-Email-Dataset + darkknight25/phishing_benign_email_dataset | Apache-2.0 + Apache-2.0 + MIT |
+| satark-email-v3 | "Phishing Email Curated Datasets" (Champa, Rabbi & Zibran, Zenodo 10.5281/zenodo.8339691: SpamAssassin, TREC 2006/2007, Ling, CEAS 2008, Nazario, Nigerian fraud parts) + Dizzzy0x00/LLMGen-Phishing-Email-Dataset + darkknight25/phishing_benign_email_dataset + CMU Enron Email Dataset (FERC release) via SnowZeng/enron_mail | CC BY 4.0 + Apache-2.0 + MIT + Apache-2.0 (mirror; the underlying corpus is a public FERC release) |
 | satark-pdf-v2 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
 | satark-pe-static-v1 | EMBER2024 Win32/Win64 feature records (Joyce et al., KDD 2025, arXiv:2506.05074), Hugging Face `joyce8/EMBER2024` revision `8cc201a3d2a1cb2957123eb5ad996d5a3178bbcc` | Apache-2.0; feature metadata only, no binaries; only derived tree weights are shipped. Provenance: `ml/datasets/provenance/ember2024-pe-static.json` |
 | satark-image-v2 | CommonCatalog CC-BY (Gokaslan et al., 2023), `common-canvas/commoncatalog-cc-by` revision `80f50fe4…`: 2,800 real Flickr YFCC100M photos, each under the Flickr Attribution licence | CC BY (2.0 per photo; card CC BY 4.0). Photographer and photo page per image: `ml/datasets/provenance/image-v2-flickr-cc-by-attribution.csv`. Photos are not redistributed; only derived tree weights ship |
@@ -106,7 +106,7 @@ itself is not bundled; `tests/test_pdf_structure_pdfid.py` compares the port aga
 
 ## Phishing Email Curated Datasets (evaluation only)
 
-The email model's external evaluation uses parts of "Phishing Email Curated Datasets" by Arifa Islam Champa, Md Fazle Rabbi and Minhaz F. Zibran (Zenodo, doi:10.5281/zenodo.8339691), licensed under CC BY 4.0. The data is downloaded at evaluation time and is not redistributed in this repository.
+The email model's external evaluation uses parts of "Phishing Email Curated Datasets" by Arifa Islam Champa, Md Fazle Rabbi and Minhaz F. Zibran (Zenodo, doi:10.5281/zenodo.8339691), licensed under CC BY 4.0. Since satark-email-v3 it is also training data (the parts listed in docs/MODEL_CARDS.md); only learned weights are shipped, and the data is downloaded at training time and is not redistributed in this repository.
 
 ## Indian Scam SMS (synthetic, audited) (evaluation only)
 
