@@ -248,11 +248,14 @@ Two changes made the difference, and neither was fitted to this set:
 | Holdout half | Scams with any warning | Scams scoring 40+ | Genuine with any warning | Genuine scoring 40+ |
 |---|---|---|---|---|
 | Before | 90.2% | 17.7% | 49.6% | 0.8% |
-| After | 91.6% | 33.8% | 48.3% | 0.8% |
+| After round 2 | 91.6% | 33.8% | 48.3% | 0.8% |
+| After round 3 | 92.6% | 45.9% | 48.6% | 1.6% |
 
 New two-part rules, each from public RBI, CERT-In and cybercrime.gov.in advisories: a fee demanded before a loan, prize, refund or parcel is released (high); a ten-digit mobile number offered to fix a bank, power, parcel or KYC problem, skipped for toll-free 1800/1860 numbers and delivery agents (medium); Telegram or WhatsApp plus earnings (medium); no-document instant loans (medium); fixed daily earnings (medium); casual requests to forward a code (high). Noise from older rules was cut: an OTP given with its digits ("Delivery OTP: 834271") and "KYC updated successfully" no longer count as a request or a threat; offers saying "zero processing fee" and EMI or late-fee reminders are excluded from the fee rule. Whole set after: scams 40+ 36.0%, any 90.6%; genuine 40+ 0.5%, any 46.4%.
 
-Scams scoring 40+ are still about a third, so a missing warning on an Indian SMS is not reassurance. The set is LLM-written; real messages will differ.
+**Round 3 (same day).** Misses were again read only on the development half. New: install requests for `.apk` files (high); requests to send bank, card, PAN, Aadhaar or date-of-birth details (high, skipped in sentences with a negation); power-cut threats in Hinglish, Telugu and Marathi wording, excluding scheduled maintenance, and not counted twice with an account threat; fees written after the amount ("sirf Rs 1,650 fee") and deposits to start a job; "send the OTP" in Tamil, Telugu and Bengali; and one combination sign, *Pressure plus an unofficial way to act on it*, when a threat, deadline or prize appears with a personal number, fee, code request, app file, details request, Telegram/WhatsApp earnings or a suspect link. The holdout half was read a second time for this round, so it is now slightly less independent than a fresh set. Trade-off: 12 more points of scams reach 40+, and 3 more of the 383 genuine holdout messages do too (1.6%); in the development half two of these were recruiters asking for PAN, Aadhaar and bank details by SMS, a pattern also used for identity theft. Whole set after round 3: scams 40+ 47.1%, any 92.1%; genuine 40+ 1.0%, any 46.6%.
+
+About half of the scams in this set now score 40+, so a missing warning on an Indian SMS is still not reassurance. The set is LLM-written; real messages will differ. Real accuracy needs real reports: Investigate's "Is this result wrong?" collects them with the person's consent.
 
 ### Lookalike-domain and SMS sender checks (rules, not models)
 

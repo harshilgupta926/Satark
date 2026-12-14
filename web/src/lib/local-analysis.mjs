@@ -27,7 +27,7 @@ const OTP_REQUEST = /\b(?:share|send|tell|forward|bata(?:o|iye|ein|yein|en|de)?|
 // needs two parts together, so a genuine bill, EMI or delivery alert that mentions a fee or a number alone
 // does not match.
 // 1. Advance fee: money must be paid first to receive a loan, prize, refund or parcel.
-const FEE_DEMAND = /\b(?:processing|verification|registration|release|clearance|customs|activation|handling|insurance|transfer|documentation|unlock|claim)\s+(?:fee|fees|charge|charges|duty|amount)\b|\b(?:fee|charge|shulk)\b[^.!?\n]{0,30}\b(?:pay|jama|transfer|bhej\w*|de(?:na|ni|ein)?|diye|dite|pathate|kar(?:o|ein|iye))\b|(?<!(?:amazon|google|samsung|apple|phone|paytm) )\b(?:pay|jama kar\w*|transfer kar\w*)\b[^.!?\n]{0,25}(?:₹|rs\.?|inr|taka)\s?\d|शुल्क[^।!?\n]{0,30}(?:जमा|भुगतान|भेज)|(?:₹|रुपये)[^।!?\n]{0,20}(?:शुल्क|जमा कर)/i;
+const FEE_DEMAND = /(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s*(?:ka\s+|ki\s+|cha\s+)?(?:fee|fees|charges?|shulk)\b|(?:₹|\brs\.?|\binr)\s?\d[\d,.]*\s+deposit\b|\bdeposit\s+(?:kar\w*|now|today)\b|\b(?:processing|verification|registration|release|clearance|customs|activation|handling|insurance|transfer|documentation|unlock|claim)\s+(?:fee|fees|charge|charges|duty|amount)\b|\b(?:fee|charge|shulk)\b[^.!?\n]{0,30}\b(?:pay|jama|transfer|bhej\w*|de(?:na|ni|ein)?|diye|dite|pathate|kar(?:o|ein|iye))\b|(?<!(?:amazon|google|samsung|apple|phone|paytm) )\b(?:pay|jama kar\w*|transfer kar\w*)\b[^.!?\n]{0,25}(?:₹|rs\.?|inr|taka)\s?\d|शुल्क[^।!?\n]{0,30}(?:जमा|भुगतान|भेज)|(?:₹|रुपये)[^।!?\n]{0,20}(?:शुल्क|जमा कर)/i;
 const FEE_BENEFIT = /\b(?:loan|prize|lottery|won|winner|jeet\w*|jeta\w*|jetecho|inaam|reward|bonus|cashback|refund|claim|parcel|package|courier|shipment|delivery|release|job|salary|credit limit|crorepati|kbc)\b|(?:लॉटरी|इनाम|पार्सल|कूरियर|लोन|जीत|पैकेज|डिलीवरी)/i;
 // 2. A personal mobile number given as the way to fix a bank, power, parcel or KYC problem. Official
 //    helplines are toll-free (1800/1860) or short codes, not ten-digit mobile numbers.
@@ -41,7 +41,20 @@ const EARNING = /\b(?:earn\w*|kama\w*|income|salary|payout|profit|per day|daily|
 const LOAN_NO_CHECKS = /\b(?:loan|credit|taka|paisa|rupees?)\b[^.!?\n]{0,90}\b(?:no documents?|without (?:any )?documents?|zero documentation|documents? (?:chara|nahi|ki zaroorat nahi)|bina (?:kisi )?documents?|no cibil|without cibil|no guarantor|guarantor chara|paper ?work chara|konokom papers? lagbe na|instant (?:approval|disbursal))\b/gi;
 // 5. Earnings quoted per day, a hallmark of task scams.
 const DAILY_EARNINGS = /\b(?:daily|per day|roz|rozana|din ke)\b[^.!?\n]{0,25}\d[\d,]{2,}|\d[\d,]{2,}\s*(?:tak\s*)?(?:daily|per day|roz|rozana)\b|\b\d[\d,]{2,}\s*se\s*\d[\d,]{2,}\s*tak\s*kama\w*/gi;
-const CODE_REQUEST = /\b(?:code|otp)\b[^.!?\n]{0,70}\b(?:bhej\s*de|bhej\s*do|send\s+(?:it|me|back)|forward\s+kar\w*)\b|\b(?:provide|give|tell)\s+(?:us\s+|me\s+)?(?:the\s+)?(?:otp|code)\b/gi;
+const CODE_REQUEST = /\b(?:otp|code)\b[^.!?\n]{0,40}\b(?:anuppi\w*|anuppu\w*|sollunga|cheppandi|cheppu|pampandi|pathao|pathan|dao|dijiye|de\s*do)\b|\b(?:code|otp)\b[^.!?\n]{0,70}\b(?:bhej\s*de|bhej\s*do|send\s+(?:it|me|back)|forward\s+kar\w*)\b|\b(?:provide|give|tell)\s+(?:us\s+|me\s+)?(?:the\s+)?(?:otp|code)\b/gi;
+
+// 6. App files sent by message (sideloaded loan and "KYC" apps steal SMS and OTPs).
+const APK_INSTALL = /\b[\w-]+\.apk\b|\bapk (?:file|download)\b|\bdownload\b[^.!?\n]{0,30}\bapk\b/gi;
+// 7. Requests for bank or identity details, in English and Hinglish.
+const DETAILS_REQUEST = /\b(?:send|share|provide|give|submit|reply with|bhej\w*|de\s*do|dijiye|bata\w*|pathao|pathan|anuppu\w*)\b[^.!?\n]{0,35}\b(?:bank (?:account |a\/c )?(?:number|no\.?|details)|account (?:number|details)|card (?:number|details)|cvv|pan(?: card)?(?: number| details)?|aadhaa?r (?:number|details)|dob|date of birth)\b/gi;
+// 8. Power-cut threats in the wording the misses used; scheduled maintenance notices are excluded.
+const POWER_CUT = /\b(?:power|bijli|current|light|line|meter|connection)\b[^.!?\n]{0,30}\b(?:cut|kaat\w*|kat(?:\s?ja\w*)?|disconnect\w*)\b/gi;
+const SCHEDULED_OUTAGE = /\b(?:scheduled|maintenance|planned|shutdown for|work in your area)\b|(?:रखरखाव|अनुरक्षण)/i;
+// Signs that count as pressure, and signs that count as a way to act outside official channels.
+const PRESSURE_SIGNS = ['Urgency or pressure language', 'Threat to block an account, card or service', 'Threat to cut electricity or gas',
+  'Police, court or legal threat', 'Parcel held or address problem', 'Payment, prize, or transfer language'];
+const ACTION_SIGNS = ['Asks you to contact a personal mobile number', 'Asks for a fee before you receive money or a parcel', 'Asks you to share an OTP or PIN',
+  'Asks you to install an app file (.apk)', 'Asks for bank or identity details', 'Moves you to Telegram or WhatsApp to earn money', '#link'];
 
 // Exclusions that keep genuine notices quiet.
 const NO_FEE = /\b(?:late (?:payment )?(?:fee|charge)|emi)\b|\b(?:zero|no|nil|free of|without(?: any)?|waived)\s+(?:processing\s+|joining\s+)?(?:fee|fees|charges?)\b|\b(?:koi|bina)\s+(?:processing\s+)?(?:fee|charge)\b|(?:fee|charge)s?\s+(?:nahi|nahin|waived)\b/i;
@@ -296,6 +309,14 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     'Regulated lenders check identity and credit. "No documents" loans usually come from illegal apps that harvest contacts and harass borrowers. Check the lender on the RBI list.');
   addMatches(input, DAILY_EARNINGS, 'language', 'Promises a fixed daily income', 'medium', signals,
     'Offers of a fixed amount per day for simple online tasks are a common scam.');
+  addMatches(input, APK_INSTALL, 'language', 'Asks you to install an app file (.apk)', 'high', signals,
+    'App files sent by message can read your SMS and OTPs. Install apps only from the Play Store or App Store.');
+  for (const sentence of input.split(/[.!?।\n]+/)) {
+    if (!NEGATION.test(sentence)) addMatches(sentence, DETAILS_REQUEST, 'language', 'Asks for bank or identity details', 'high', signals,
+      'Banks and government offices never ask for your account number, card, PAN, Aadhaar or date of birth by text or call.');
+  }
+  if (!SCHEDULED_OUTAGE.test(input) && !signals.some(item => item.label === 'Threat to cut electricity or gas' || item.label === 'Threat to block an account, card or service')) addMatches(input, POWER_CUT, 'language', 'Threat to cut electricity or gas', 'medium', signals,
+    'Power and gas companies do not disconnect you over a text asking you to call an "officer". Check your bill in the official app.');
   for (const sentence of input.split(/[.!?।\n]+/)) {
     if (!NEGATION.test(sentence)) addMatches(sentence, CODE_REQUEST, 'language', 'Asks you to share an OTP or PIN', 'high', signals,
       'No bank, delivery company or official will ever ask for your OTP or PIN. Sharing it hands over your account.');
@@ -343,6 +364,14 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
       last_successful_sync: match.last_successful_sync,
     });
   }
+
+  // Scam anatomy: a pressure (threat, deadline, prize) together with a way to act on it outside
+  // official channels (a personal number, a fee, a code, an app file, a look-alike link).
+  const has = labels => signals.some(item => labels.includes(item.label) || (labels.includes('#link') && /^Link (?:looks like|imitates|pretends|partly resembles)/.test(item.label)));
+  if (signals.length < 30 && has(PRESSURE_SIGNS) && has(ACTION_SIGNS)) signals.push({
+    category: 'language', label: 'Pressure plus an unofficial way to act on it', severity: 'medium', evidence: excerpt(input, 120),
+    explanation: 'Scam messages pair a threat or reward with a quick way to act outside official channels. Stop, and contact the organisation through its official app or website.',
+  });
 
   const unique = signals.filter((item, index, all) =>
     all.findIndex(other => other.label === item.label && other.evidence === item.evidence) === index

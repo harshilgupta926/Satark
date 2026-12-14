@@ -46,3 +46,23 @@ test('OTP and KYC confirmations are not treated as requests or threats', () => {
   const kyc = labels('Your Kotak KYC has been successfully updated. Thank you.');
   assert.ok(!kyc.has('Threat to block an account, card or service'));
 });
+
+test('app files, identity-detail requests and power-cut threats are flagged; maintenance notices are not', () => {
+  assert.ok(labels('Your loan is ready. Install LoanNow.apk to receive ₹90,000 in 5 minutes.').has('Asks you to install an app file (.apk)'));
+  assert.ok(labels('Prize of ₹1,23,456 is waiting. Kindly send your bank account number and PAN to claim.').has('Asks for bank or identity details'));
+  assert.ok(!labels('Never share your bank account number or PAN with anyone who calls you.').has('Asks for bank or identity details'));
+  assert.ok(labels('Mee current bill pending undi. Eeroju ratri power cut avtundi.').has('Threat to cut electricity or gas'));
+  assert.ok(!labels('Scheduled maintenance: power cut in your area on Sunday 10am to 2pm.').has('Threat to cut electricity or gas'));
+});
+
+test('a pressure plus an unofficial way to act adds the combination sign once', () => {
+  const result = analyzeLocally('Electricity Dept: your connection will be disconnected tonight. Call officer 6294718305 immediately.');
+  assert.equal(result.evidence.filter(e => e.label === 'Pressure plus an unofficial way to act on it').length, 1);
+  assert.ok(result.risk_score >= 40);
+  assert.ok(!labels('URGENT: Your Airtel bill is due on 30 Sep. Pay in the Airtel app.').has('Pressure plus an unofficial way to act on it'));
+});
+
+test('fees written after the amount, and deposits to start a job, count as advance fees', () => {
+  assert.ok(labels('₹48,300 ka loan mil raha hai, sirf Rs 1,650 fee. Call now.').has('Asks for a fee before you receive money or a parcel'));
+  assert.ok(labels('Monthly salary 1 lakh. Sirf Rs 1,200 deposit karein aur job start karein.').has('Asks for a fee before you receive money or a parcel'));
+});
