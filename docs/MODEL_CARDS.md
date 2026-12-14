@@ -32,6 +32,19 @@ training is separate from production inference; no workflow promotes a candidate
   high threshold (v3: 20%). It is an uncalibrated logit score and must be combined with the deterministic URL checks,
   including the brand-impersonation check, and other evidence.
 
+### Candidate satark-url-host-v5 (December 2026, not yet promoted)
+
+- **Change:** phishing hosts from PhiUSIIL plus 393,234 live phishing hostnames from Phishing.Database `phishing-domains-ACTIVE` (MIT, snapshot 2026-12-14); up to 400,000 hosts per class and 60,000 features (v4: 120,000 and 20,000). Benign data, split rule and balancing are unchanged.
+- **Same held-out split for both models** (registered-domain disjoint from v5's training data; v4 may have trained on some of these hosts, which favours v4), `evaluation/url-host-v5-same-split.json`:
+
+  | | ROC-AUC | High band recall | High band FPR | Elevated recall | Elevated FPR |
+  |---|---|---|---|---|---|
+  | v4 (production) | 0.8775 | 35.6% | 1.16% | 53.5% | 5.34% |
+  | v5 candidate | 0.9030 | 46.8% | 1.07% | 61.2% | 4.70% |
+
+- **False alarms on held-out popular sites** (reserved half of Majestic Million, `evaluation/url-host-v5-popular-false-alarms.json`), high band: ranks 1,001–10,000 1.07% → 0.65%; 10,001–100,000 1.08% → 0.67%; 100,001–1,000,000 1.35% → 1.08%; top 1,000 unchanged (3.96%, and these get no learned score in the product).
+- **Status:** the promotion gate compares against v4's recorded metrics from v4's own, easier test split and reports a regression. Promoting needs the owner's override with the same-split evidence above. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
+
 ## satark-url-full-v1 — whole-link advisory
 
 - **Task:** score a whole URL (host, path and query) for phishing-style wording. It never opens the link.
