@@ -14,7 +14,10 @@ type QrDetection = {
   schemeRisk: string | null;
 };
 
+type FileCheck = { code: string; severity: string; detail: string };
+
 type ImageInspection = {
+  fileChecks: FileCheck[];
   name: string;
   mime: string;
   bytes: number;
@@ -333,6 +336,14 @@ export default function ImageReviewPage() {
     try {
       const raw = await file.arrayBuffer();
       const bytes = new Uint8Array(raw);
+      // Check the file's structure before the browser decodes it: hidden files, polyglots and decoder traps
+      // are found without rendering a single pixel.
+      const { inspectMedia } = await import('../../lib/media-guard.mjs');
+      const fileChecks = inspectMedia(bytes).findings as FileCheck[];
+      if (fileChecks.some(item => item.code === 'MEDIA_DECOMPRESSION_BOMB')) {
+        throw new Error('This file claims an enormous picture size and could freeze your device, so it was not opened. ' +
+          'Do not open it in other apps either.');
+      }
       const dimensions = headerDimensions(bytes, file.type);
       if (!dimensions) throw new Error('Could not safely read dimensions from this file header. Use a supported JPEG, PNG, GIF, or WebP image.');
       if (dimensions.width <= 0 || dimensions.height <= 0 || dimensions.width * dimensions.height > MAX_PIXELS) {
@@ -352,6 +363,7 @@ export default function ImageReviewPage() {
         fileRef.current = file;
         setPreview(objectUrl);
         setInspection({
+          fileChecks,
           name: file.name.slice(0, 180),
           mime: file.type,
           bytes: file.size,
@@ -417,6 +429,15 @@ export default function ImageReviewPage() {
               <p><strong>Last modified:</strong> {inspection.lastModified}</p>
             </div>
           </div>
+          <h3>Hidden-content check</h3>
+          {inspection.fileChecks.filter(item => item.severity !== 'info').length > 0 ? (
+            <ul className="result-list">
+              {inspection.fileChecks.map(item => <li key={item.code + item.detail} data-severity={item.severity}>{item.detail}</li>)}
+            </ul>
+          ) : (
+            <p>No hidden files, embedded code or broken structure found in this image file.{inspection.fileChecks.length > 0 && ' ' + inspection.fileChecks[0].detail}</p>
+          )}
+          <p className="hint">Checks the file itself, not the picture: data glued after the image, archives or programs inside it, and damaged structure used to attack image viewers.</p>
           <h3>SHA-256 fingerprint</h3>
           <p className="field-note hash-value">{inspection.sha256}</p>
           <button className="btn btn-secondary" onClick={() => {
