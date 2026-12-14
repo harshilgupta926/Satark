@@ -33,9 +33,12 @@ function ipv6Hextets(address) {
 }
 
 /**
- * Only permit globally routable IP literals for reputation lookups.
- * This avoids spending provider quota on loopback, private, link-local,
- * documentation, benchmarking, multicast, and other non-public ranges.
+ * Only permit globally routable IP literals (reputation lookups and the live link
+ * survey's connection guard). Refuses loopback, private, link-local (including the
+ * 169.254.169.254 cloud metadata address), CGNAT, documentation, benchmarking,
+ * multicast and other non-public ranges. IPv6 is an allowlist of global unicast
+ * 2000::/3, so IPv4-mapped (::ffff:0:0/96), IPv4-compatible, NAT64 (64:ff9b::/96),
+ * loopback, link-local, unique-local and multicast addresses are all refused.
  */
 export function isPublicIpAddress(address) {
   const version = isIP(address);
@@ -43,7 +46,8 @@ export function isPublicIpAddress(address) {
     const blocked = [
       ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
       ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24],
-      ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16],
+      ['192.0.2.0', 24], ['192.31.196.0', 24], ['192.52.193.0', 24],
+      ['192.88.99.0', 24], ['192.168.0.0', 16], ['192.175.48.0', 24],
       ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24],
       ['224.0.0.0', 4], ['240.0.0.0', 4],
     ];
