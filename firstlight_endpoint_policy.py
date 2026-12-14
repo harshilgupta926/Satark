@@ -29,23 +29,45 @@ MAX_PID = 4194304
 MAX_PATH_CHARS = 4096
 MAX_QUARANTINE_BYTES = 512 * 1024 * 1024
 
-# Processes whose loss would take the host, its remote access or FIRSTLIGHT itself down.
+# Executable basenames whose loss would take the host, its remote access or FIRSTLIGHT
+# itself down. The root daemon matches these against the kernel's /proc/PID/exe link,
+# never against the process name (comm), which any process can set for itself.
 PROTECTED_PROCESS_NAMES = frozenset({
     "systemd", "init", "kthreadd", "sshd", "sshd-session", "dbus-daemon", "dbus-broker",
     "systemd-journald", "systemd-logind", "systemd-udevd", "systemd-networkd",
     "systemd-resolved", "systemd-timesyncd", "NetworkManager", "wpa_supplicant",
     "agetty", "login", "polkitd", "auditd", "rsyslogd", "containerd", "dockerd", "kubelet",
 })
-# Executables under these directories belong to FIRSTLIGHT and are never killed.
-PROTECTED_EXECUTABLE_PREFIXES = ("/opt/satark-firstlight/", "/usr/local/libexec/satark-firstlight")
+# Executables (or interpreter scripts) under these directories are never killed.
+PROTECTED_EXECUTABLE_PREFIXES = (
+    "/opt/satark-firstlight/", "/usr/local/libexec/satark-firstlight", "/usr/lib/systemd/", "/lib/systemd/",
+)
 
+# systemd units (services, and for kill decisions also the scope a process runs in).
 PROTECTED_SERVICES = frozenset({
     "ssh.service", "sshd.service", "dbus.service", "dbus-broker.service",
     "NetworkManager.service", "networking.service", "network.service", "wpa_supplicant.service",
     "auditd.service", "rsyslog.service", "cron.service", "crond.service", "polkit.service",
     "getty.target", "init.scope",
 })
-PROTECTED_SERVICE_PREFIXES = ("systemd-", "satark-", "getty@", "serial-getty@", "user@", "user-runtime-dir@")
+PROTECTED_SERVICE_PREFIXES = (
+    "systemd-", "satark-", "ssh", "dbus", "getty", "serial-getty@", "user@", "user-runtime-dir@",
+)
+
+# --- timing budget shared by the root daemon and the sensor agent ---------------------
+# The agent must wait clearly longer than the daemon's slowest possible action, or it
+# reports "unknown" for an action that is still running (finding 5 of the 2026-12-13 review).
+TERM_GRACE_SECONDS = 5.0
+KILL_GRACE_SECONDS = 3.0
+SYSTEMCTL_QUERY_TIMEOUT_SECONDS = 15
+SYSTEMCTL_STOP_TIMEOUT_SECONDS = 90
+QUARANTINE_IO_BUDGET_SECONDS = 60
+LEDGER_IO_SLACK_SECONDS = 10
+KILL_WORST_CASE_SECONDS = TERM_GRACE_SECONDS + KILL_GRACE_SECONDS + 2  # polling and /proc reads
+STOP_WORST_CASE_SECONDS = 2 * SYSTEMCTL_QUERY_TIMEOUT_SECONDS + SYSTEMCTL_STOP_TIMEOUT_SECONDS  # show, stop, is-active
+DAEMON_WORST_CASE_SECONDS = LEDGER_IO_SLACK_SECONDS + max(
+    KILL_WORST_CASE_SECONDS, STOP_WORST_CASE_SECONDS, QUARANTINE_IO_BUDGET_SECONDS)  # 130 s
+AGENT_SOCKET_TIMEOUT_SECONDS = 300  # > 2x the daemon's worst case
 
 # Never quarantined from, whatever the configured roots say.
 FORBIDDEN_PATH_PREFIXES = (
@@ -69,12 +91,12 @@ def _int(value: Any, label: str, low: int, high: int) -> int:
     return value
 
 
-def process_is_protected(name: str, extra: frozenset[str] = frozenset()) -> bool:
-    return name in PROTECTED_PROCESS_NAMES or name in extra
-
-
-def executable_is_protected(executable: str) -> bool:
-    return any(executable.startswith(prefix) for prefix in PROTECTED_EXECUTABLE_PREFIXES)
+def executable_is_protected(executable: str, extra: frozenset[str] = frozenset()) -> bool:
+    """True for a protected executable or script path (as reported by the kernel)."""
+    path = posixpath.normpath(executable) if executable.startswith("/") else executable
+    base = posixpath.basename(path)
+    return (any(path.startswith(prefix) for prefix in PROTECTED_EXECUTABLE_PREFIXES)
+            or base in PROTECTED_PROCESS_NAMES or base in extra or base.startswith("systemd"))
 
 
 def service_is_protected(unit: str, extra: frozenset[str] = frozenset()) -> bool:
@@ -104,8 +126,8 @@ def validate_kill_fields(value: dict[str, Any]) -> dict[str, Any]:
     name = value.get("process_name")
     if not isinstance(name, str) or not _PROCESS_NAME.fullmatch(name):
         raise EndpointPolicyError("Process name must be 1-64 printable characters without '/'.")
-    if process_is_protected(name):
-        raise EndpointPolicyError(f"'{name}' is a protected system or FIRSTLIGHT process.")
+    # No protection decision here: the name is the process's self-chosen comm. The root
+    # daemon decides protection from the process's systemd unit and executable instead.
     return {"pid": pid, "process_name": name, "start_ticks": start_ticks}
 
 
