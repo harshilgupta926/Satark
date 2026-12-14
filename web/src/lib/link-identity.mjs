@@ -11,7 +11,7 @@ const MULTI_PART_SUFFIXES = new Set([
 
 // Brands that scammers impersonate most often, keyed by the word that appears
 // in fake hosts, with the registrable domains the brand really uses.
-const BRANDS = {
+export const BRANDS = {
   sbi: ['sbi.co.in', 'onlinesbi.sbi', 'sbi.bank.in', 'onlinesbi.com', 'sbicard.com'],
   hdfc: ['hdfcbank.com', 'hdfc.com', 'hdfcbank.bank.in'],
   hdfcbank: ['hdfcbank.com', 'hdfcbank.bank.in'],

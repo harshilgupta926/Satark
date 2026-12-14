@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib/satark-auth';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
 import { parseEmlWithHashes } from '../../lib/eml-parser.mjs';
+import ReportIt from '../../components/report-it';
+import { buildReportSummary, shouldOfferReport } from '../../lib/report-summary.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
 
@@ -335,6 +337,7 @@ export default function InvestigatePage() {
               : <p>None of the checks flagged this content. That does not mean it is safe.</p>}
             {result.recommendations.length > 0 && <><h3>What to do</h3>
               <ul>{result.recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
+            {shouldOfferReport(result.threat_category) && <ReportIt idPrefix="investigate" summary={buildReportSummary({ kind: 'message', content: input, verdict: result.threat_category, signs: signs.map(sign => sign.label) })} />}
             {result.limitations.length > 0 && <details className="result-details">
               <summary>About this result</summary>
               <ul>

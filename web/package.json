@@ -39,6 +39,7 @@
     "@types/react-dom": "^19.1.9",
     "axe-core": "^4.10.3",
     "playwright": "^1.58.2",
+    "qrcode-generator": "2.0.4",
     "typescript": "^5.9.2"
   },
   "overrides": {
