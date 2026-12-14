@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib/satark-auth';
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
 import { parseEmlWithHashes } from '../../lib/eml-parser.mjs';
+import ReportIt from '../../components/report-it';
+import { buildReportSummary, shouldOfferReport } from '../../lib/report-summary.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
 
@@ -48,7 +50,28 @@ type Analysis = {
   };
 };
 
+type HeaderFinding = { id: string; label: string; severity: string; evidence: string; note: string };
+type Hop = { index: number; from: string; helo: string; rdns: string; ip: string; by: string; time: string | null; gapSeconds: number | null; heloMismatch: boolean };
+type HeaderChecks = {
+  received: { hops: Hop[]; firstExternal: { index: number; ip: string; host: string } | null; outOfOrder: number[]; largeGaps: number[] };
+  arc: { present: boolean; sets: number; chain: string; results: Array<{ instance: number; spf: string; dkim: string; dmarc: string }> };
+  identity: Array<{ field: string; domain: string; matchesFrom: boolean | null }>;
+  findings: HeaderFinding[];
+};
+
+const MAX_EML_BYTES = 256 * 1024;
+const MAX_MSG_BYTES = 10 * 1024 * 1024;
+
+function formatGap(seconds: number | null) {
+  if (seconds === null) return '';
+  const sign = seconds < 0 ? '-' : '+';
+  const abs = Math.abs(seconds);
+  return sign + (abs < 120 ? abs + 's' : abs < 7200 ? Math.round(abs / 60) + 'm' : Math.round(abs / 3600) + 'h');
+}
+
 type EmlSummary = {
+  sourceFormat: 'eml' | 'msg';
+  headerChecks: HeaderChecks | null;
   from: string;
   replyTo: string;
   subject: string;
@@ -62,6 +85,7 @@ type EmlSummary = {
 
 export default function InvestigatePage() {
   const [input, setInput] = useState('');
+  const [sender, setSender] = useState('');
   const [emlInfo, setEmlInfo] = useState<EmlSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -155,17 +179,31 @@ export default function InvestigatePage() {
     setError('');
     setResult(null);
     setEmlInfo(null);
-    if (file.size > 256 * 1024) {
-      setError('EML files must be 256 KiB or smaller.');
+    const isMsg = /\.msg$/i.test(file.name) || file.type === 'application/vnd.ms-outlook';
+    if (file.size > (isMsg ? MAX_MSG_BYTES : MAX_EML_BYTES)) {
+      setError(isMsg ? 'Outlook .msg files must be 10 MB or smaller.' : 'EML files must be 256 KiB or smaller.');
       return;
     }
-    const text = await file.text();
-    const parsed = await parseEmlWithHashes(text);
-    if (!parsed.ok) {
-      setError(parsed.error || 'Could not parse the .eml file.');
+    let parsed;
+    try {
+      if (isMsg) {
+        // The .msg reader is downloaded only when a .msg file is chosen.
+        const { parseMsgWithHashes } = await import('../../lib/msg-parser.mjs');
+        parsed = await parseMsgWithHashes(await file.arrayBuffer());
+      } else {
+        parsed = await parseEmlWithHashes(await file.text());
+      }
+    } catch {
+      setError('Could not read the email file.');
+      return;
+    }
+    if (!parsed.ok || !('from' in parsed)) {
+      setError(('error' in parsed && parsed.error) || 'Could not parse the email file.');
       return;
     }
     setEmlInfo({
+      sourceFormat: isMsg ? 'msg' : 'eml',
+      headerChecks: (parsed.headerChecks as HeaderChecks | undefined) ?? null,
       from: parsed.from || '',
       replyTo: parsed.replyTo || '',
       subject: parsed.subject || '',
@@ -193,7 +231,7 @@ export default function InvestigatePage() {
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ input: trimmed }),
+        body: JSON.stringify(sender.trim() ? { input: trimmed, sender: sender.trim() } : { input: trimmed }),
       });
       const data: unknown = (response.headers.get('content-type') || '').includes('application/json')
         ? await response.json()
@@ -271,8 +309,16 @@ export default function InvestigatePage() {
         <section className="form-panel" aria-labelledby="investigation-title">
           <h2 id="investigation-title">New investigation</h2>
           <p className="field-note">Your text is never sent to an outside AI or reputation service.</p>
-          <label htmlFor="eml-file">Email file (.eml, optional)</label>
-          <input id="eml-file" type="file" accept=".eml,message/rfc822" disabled={busy} onChange={event => void loadEmlFile(event.target.files?.[0] ?? null)} />
+          <label htmlFor="content">Suspicious URL or message</label>
+          <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
+            maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
+          <label htmlFor="sender">Sender (optional)</label>
+          <input id="sender" type="text" value={sender} maxLength={40} autoComplete="off" spellCheck={false}
+            onChange={event => { setSender(event.target.value); setResult(null); }}
+            placeholder="AD-HDFCBK-S or a phone number" aria-describedby="sender-hint" />
+          <p className="hint" id="sender-hint">For an SMS, copy who it is from as your phone shows it.</p>
+          <label htmlFor="eml-file">Or upload an email (.eml or .msg)</label>
+          <input id="eml-file" type="file" accept=".eml,.msg,message/rfc822,application/vnd.ms-outlook" disabled={busy} onChange={event => void loadEmlFile(event.target.files?.[0] ?? null)} />
           {emlInfo && (
             <div className="notice-panel" aria-label="Parsed email headers">
               <strong>Email headers</strong>
@@ -280,16 +326,14 @@ export default function InvestigatePage() {
               {emlInfo.authBoundaryNote && <p className="hint">{emlInfo.authBoundaryNote}</p>}
               {emlInfo.attachments.length > 0 && <p className="hint">Attachments ({emlInfo.attachments.length}): {emlInfo.attachments.map(a => `${a.filename}${a.riskyExtension ? ' (risky file type)' : ''}${a.sha256 ? ` (${a.sha256.slice(0, 12)}…)` : ''}`).join(', ')}</p>}
               {emlInfo.cues.length > 0 && <ul className="result-list">{emlInfo.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+              {emlInfo.headerChecks && <EmailHeaderDetails checks={emlInfo.headerChecks} />}
               {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
             </div>
           )}
-          <label htmlFor="content">Suspicious URL or message</label>
-          <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
-            maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
           <div className="form-bottom">
             <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters</span>
             <div className="form-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !emlInfo)}>
+              <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setSender(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !sender && !emlInfo)}>
                 Clear
               </button>
               <button type="button" className="btn btn-primary" onClick={run} disabled={busy || !input.trim()}>
@@ -335,6 +379,7 @@ export default function InvestigatePage() {
               : <p>None of the checks flagged this content. That does not mean it is safe.</p>}
             {result.recommendations.length > 0 && <><h3>What to do</h3>
               <ul>{result.recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
+            {shouldOfferReport(result.threat_category) && <ReportIt idPrefix="investigate" summary={buildReportSummary({ kind: 'message', content: input, verdict: result.threat_category, signs: signs.map(sign => sign.label) })} />}
             {result.limitations.length > 0 && <details className="result-details">
               <summary>About this result</summary>
               <ul>
@@ -372,5 +417,41 @@ export default function InvestigatePage() {
         </section>
       </div>
     </main>
+  );
+}
+
+function EmailHeaderDetails({ checks }: { checks: HeaderChecks }) {
+  const { received, arc, identity, findings } = checks;
+  const others = identity.filter(row => row.field !== 'From' && row.domain);
+  return (
+    <>
+      {findings.length > 0 && <>
+        <strong>Header checks</strong>
+        <ul className="result-list">{findings.map((f, i) => <li key={f.id + i}><strong>{f.label}</strong> ({f.severity}) · {f.evidence}<p>{f.note}</p></li>)}</ul>
+        <p className="hint">Review signals, not proof.</p>
+      </>}
+      <p className="hint">
+        Sender match: {others.length ? others.map(row => `${row.field} ${row.matchesFrom === false ? 'differs' : 'matches'}`).join(' · ') : 'only From present'}
+        {' · '}ARC: {arc.present ? `${arc.sets} set(s), chain ${arc.chain}` : 'none'}
+        {received.firstExternal && <> · First outside server: {received.firstExternal.ip}{received.firstExternal.host ? ` (${received.firstExternal.host})` : ''}</>}
+      </p>
+      {received.hops.length > 0 && <details className="result-details">
+        <summary>Mail route ({received.hops.length} hop{received.hops.length === 1 ? '' : 's'}, oldest first)</summary>
+        <table className="hop-table">
+          <thead><tr><th scope="col">#</th><th scope="col">From</th><th scope="col">IP</th><th scope="col">By</th><th scope="col">Time (UTC)</th><th scope="col">Gap</th></tr></thead>
+          <tbody>{received.hops.map(hop => {
+            const flagged = hop.heloMismatch || received.outOfOrder.includes(hop.index) || received.largeGaps.includes(hop.index);
+            return <tr key={hop.index}>
+              <td>{hop.index}{flagged ? ' !' : ''}</td>
+              <td>{hop.helo || hop.from || '?'}{hop.rdns && hop.rdns !== hop.helo ? ` (${hop.rdns})` : ''}</td>
+              <td>{hop.ip || '?'}</td>
+              <td>{hop.by || '?'}</td>
+              <td>{hop.time ? hop.time.replace('T', ' ').slice(0, 19) : '?'}</td>
+              <td>{formatGap(hop.gapSeconds)}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </details>}
+    </>
   );
 }

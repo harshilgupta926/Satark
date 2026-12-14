@@ -30,7 +30,39 @@ type ImageInspection = {
   elaPreview: string;
   qrPayload: string | null;
   qrDetections: QrDetection[];
+  aiSignal: AiSignal;
 };
+
+type AiSignal = { band: 'low' | 'elevated' | 'high' | 'unavailable'; score: number | null; version: string | null };
+
+const AI_SIGNAL_LABELS: Record<AiSignal['band'], string> = {
+  low: 'Low',
+  elevated: 'Elevated',
+  high: 'High',
+  unavailable: 'Unavailable (image too small to score)',
+};
+
+// Score the native-resolution centre crop with the image-provenance model (same pixels and features as ml/).
+async function scoreAiSignal(bitmap: ImageBitmap): Promise<AiSignal> {
+  const unavailable: AiSignal = { band: 'unavailable', score: null, version: null };
+  try {
+    const { provenanceCropBox, extractProvenanceFeatures } = await import('../../lib/image-provenance.mjs');
+    const box = provenanceCropBox(bitmap.width, bitmap.height);
+    if (!box) return unavailable;
+    const canvas = document.createElement('canvas');
+    canvas.width = box.width;
+    canvas.height = box.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return unavailable;
+    context.drawImage(bitmap, box.x, box.y, box.width, box.height, 0, 0, box.width, box.height);
+    const features = extractProvenanceFeatures(context.getImageData(0, 0, box.width, box.height).data, box.width, box.height);
+    const { scoreImage } = await import('../../lib/learned-models.mjs');
+    const result = features ? scoreImage(features) : null;
+    return result ? { band: result.band as AiSignal['band'], score: result.score, version: result.version } : unavailable;
+  } catch {
+    return unavailable;
+  }
+}
 
 async function analyzeImageForensics(bitmap: ImageBitmap, width: number, height: number) {
   const { extractImageFeatureStats } = await import('../../lib/image-forensics.mjs');
@@ -233,6 +265,8 @@ export default function ImageReviewPage() {
   const [ocrError, setOcrError] = useState('');
   const [ocrResult, setOcrResult] = useState<{ text: string; band: string | null; model: string | null; urls: string[] } | null>(null);
   const previewRef = useRef('');
+  // OCR reads the file itself: the CSP (connect-src 'self') blocks fetching a blob: preview URL.
+  const fileRef = useRef<File | null>(null);
 
   useEffect(() => () => {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
@@ -243,16 +277,18 @@ export default function ImageReviewPage() {
     setOcrBusy(true);
     setOcrError('');
     setOcrResult(null);
-    type OcrWorker = { recognize: (src: string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
+    type OcrWorker = { recognize: (src: string | File) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
     let worker: OcrWorker | null = null;
     try {
       const { createWorker } = await import('tesseract.js');
       worker = (await createWorker('eng', 1, {
-        workerPath: '/tesseract/worker.min.js',
-        corePath: '/tesseract/core',
-        langPath: '/tesseract/lang',
+        workerPath: '/satark-ocr/worker.min.js',
+        corePath: '/satark-ocr/core',
+        langPath: '/satark-ocr/lang/4.0.0_best_int',
+        gzip: true,
+        workerBlobURL: false,
       })) as unknown as OcrWorker;
-      const { data } = await worker.recognize(preview);
+      const { data } = await worker.recognize(fileRef.current ?? preview);
       const text = (data?.text || '').trim().slice(0, 6000);
       let band: string | null = null;
       let model: string | null = null;
@@ -302,15 +338,18 @@ export default function ImageReviewPage() {
       if (dimensions.width <= 0 || dimensions.height <= 0 || dimensions.width * dimensions.height > MAX_PIXELS) {
         throw new Error('Image dimensions are invalid or exceed the 40-megapixel safety limit.');
       }
-      const bitmap = await createImageBitmap(file);
+      // No colour-profile conversion, so the model sees the decoded pixels it was trained on.
+      const bitmap = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       try {
         if (bitmap.width <= 0 || bitmap.height <= 0 || bitmap.width * bitmap.height > MAX_PIXELS) {
           throw new Error('Image dimensions exceed the 40-megapixel safety limit.');
         }
         const digest = hex(await crypto.subtle.digest('SHA-256', raw));
         const forensics = await analyzeImageForensics(bitmap, bitmap.width, bitmap.height);
+        const aiSignal = await scoreAiSignal(bitmap);
         const objectUrl = URL.createObjectURL(file);
         previewRef.current = objectUrl;
+        fileRef.current = file;
         setPreview(objectUrl);
         setInspection({
           name: file.name.slice(0, 180),
@@ -328,6 +367,7 @@ export default function ImageReviewPage() {
           elaPreview: forensics?.elaPreview ?? '',
           qrPayload: forensics?.qrPayload ?? null,
           qrDetections: forensics?.qrDetections ?? [],
+          aiSignal,
         });
       } finally {
         bitmap.close();
@@ -348,7 +388,7 @@ export default function ImageReviewPage() {
         <p className="lead">Check an image’s details and fingerprint it, without uploading it.</p>
         <div className="notice-panel">
           <strong>Scope and limits</strong>
-          <p>This is a metadata and integrity review, not a deepfake detector or proof of authenticity. Metadata can be removed, edited, or forged; a matching hash proves only that two byte sequences are identical.</p>
+          <p>Metadata, a fingerprint and an AI-generation signal. None of them prove where an image came from.</p>
         </div>
         <section className="form-panel" aria-labelledby="image-upload-title">
           <h2 id="image-upload-title">Choose an image</h2>
@@ -393,14 +433,18 @@ export default function ImageReviewPage() {
             ? <ul>{inspection.metadataHints.map(hint => <li key={hint}>{hint}</li>)}</ul>
             : <p>No common metadata marker was detected by this lightweight parser. This does not prove the image contains no metadata.</p>}
           <p className="hint">Metadata can be missing or edited, and cannot prove where an image came from.</p>
-          <h3>Forensic &amp; synthetic-artifact advisory</h3>
+          <h3>AI-generation signal</h3>
+          <div className="info-panel ai-signal">
+            <p><strong>{AI_SIGNAL_LABELS[inspection.aiSignal.band]}</strong>{inspection.aiSignal.score !== null && <span className="field-note"> · score {inspection.aiSignal.score.toFixed(2)} · {inspection.aiSignal.version}</span>}</p>
+            <p className="hint">A signal from pixel patterns, not a verdict. Resized, screenshotted or heavily compressed images score less reliably.</p>
+          </div>
+          <h3>Forensic measurements</h3>
           <div className="workspace-grid">
             <div className="info-panel">
-              <p><strong>Learned image score:</strong> Not shipped — awaiting licensed, source-held-out model validation.</p>
               <p><strong>Error Level Analysis (ELA mean / std):</strong> {inspection.elaMean === null || inspection.elaStd === null ? 'Unavailable' : `${inspection.elaMean.toFixed(2)} / ${inspection.elaStd.toFixed(2)}`}</p>
               <p><strong>High-frequency edge residual:</strong> {inspection.lapMean === null ? 'Unavailable' : inspection.lapMean.toFixed(2)}</p>
               <p><strong>Flat-region ratio:</strong> {inspection.flatRatio === null ? 'Unavailable' : `${(inspection.flatRatio * 100).toFixed(1)}%`}</p>
-              <p className="hint">Experimental image-forensic triage signal: a supporting lead to weigh alongside the metadata and any QR or link checks, never a verdict on whether the image is genuine.</p>
+              <p className="hint">Experimental image-forensic triage signal, never a verdict on whether the image is genuine.</p>
             </div>
             {inspection.elaPreview && (
               <div className="info-panel">

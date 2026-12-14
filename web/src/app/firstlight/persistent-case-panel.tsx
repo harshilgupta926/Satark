@@ -6,6 +6,7 @@ import LiveResponsePanel from './live-response-panel';
 import NativeSensorsPanel from './native-sensors-panel';
 import CaseTaskBoard from './case-task-board';
 import { filterCases } from '../../lib/case-search.mjs';
+import { isEventRecord, isOriginalFile } from '../../lib/saved-evidence.mjs';
 import { useLocalMode } from '../local-workspace-panel';
 import {
   authenticatedFetch, createCase, getActiveTenant, getSession, listCases, listMyTenants, setActiveTenant,
@@ -59,13 +60,7 @@ export default function PersistentCasePanel({
     const response = await authenticatedFetch('/api/evidence?' + query);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(payload.evidence)) throw new Error('Original evidence files could not be loaded.');
-    const rows = payload.evidence.filter((row: unknown): row is OriginalEvidenceRow => {
-      if (!row || typeof row !== 'object') return false;
-      const item = row as Partial<OriginalEvidenceRow>;
-      return typeof item.id === 'string' && typeof item.source_sha256 === 'string' &&
-        typeof item.original_filename === 'string' && typeof item.size_bytes === 'number' &&
-        typeof item.content_type === 'string' && !(item.metadata && typeof item.metadata.local_evidence_id === 'string');
-    });
+    const rows = payload.evidence.filter((row: unknown): row is OriginalEvidenceRow => isOriginalFile(row));
     setOriginalFiles(rows);
     setFileChecks({});
     return rows;
@@ -379,7 +374,8 @@ export default function PersistentCasePanel({
       const evidenceResponse = await authenticatedFetch('/api/evidence/records?' + query);
       if (!evidenceResponse.ok) throw new Error('Saved evidence could not be loaded.');
       const evidencePayload = await evidenceResponse.json() as { evidence?: {id:string;observed_at:string;source_label:string;event_kind:string;summary:string;source_sha256:string;metadata:Record<string,unknown>}[] };
-      const rows = evidencePayload.evidence || [];
+      // Uploaded original files are listed and verified separately; they have no browser digest.
+      const rows = (evidencePayload.evidence || []).filter(row => isEventRecord(row));
       const mapped = rows.map(row => ({
         id: typeof row.metadata?.local_evidence_id === 'string' ? row.metadata.local_evidence_id : row.id,
         time: typeof row.metadata?.browser_event_timestamp === "string" ? row.metadata.browser_event_timestamp : row.observed_at, source: row.source_label, kind: row.event_kind, summary: row.summary, details: row.metadata?.source_details && typeof row.metadata.source_details === "object" && !Array.isArray(row.metadata.source_details) ? row.metadata.source_details as Record<string, unknown> : {}, metadata: row.metadata,
@@ -556,7 +552,7 @@ export default function PersistentCasePanel({
       {jobStatus && <p className="hint" role="status">{jobStatus}</p>}
       {tenant.role === 'owner' && !localMode.active && <div className="private-upload" aria-labelledby="workspace-members-heading">
         <strong id="workspace-members-heading">Workspace members & roles</strong>
-        <p className="hint">Add an existing SATARK account by email. Invitations for accounts that have not registered are not enabled yet. Keep at least one owner in the workspace.</p>
+        <p className="hint">Add an existing SATARK account by email. To invite someone new, use <Link href="/login">Account</Link>. Keep at least one owner in the workspace.</p>
         <label className="field-label" htmlFor="workspace-member-email">Account email</label>
         <input id="workspace-member-email" type="email" maxLength={254} value={memberEmail} onChange={e=>setMemberEmail(e.target.value)} disabled={busy} placeholder="teammate@example.com" />
         <label className="field-label" htmlFor="workspace-member-role">Initial role</label>

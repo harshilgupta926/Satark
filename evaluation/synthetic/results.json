@@ -136,9 +136,12 @@
   "disclaimer": "SYNTHETIC maintainer-written stress sets; not real traffic and not an accuracy estimate.",
   "models": {
     "email": "satark-email-v2",
+    "image": "satark-image-v2",
     "message": "satark-message-v2",
     "pdf": "satark-pdf-v2",
-    "url": "satark-url-host-v4"
+    "pe": "satark-pe-static-v1",
+    "url": "satark-url-host-v4",
+    "url_full": "satark-url-full-v1"
   },
   "seed": 20261212
 }

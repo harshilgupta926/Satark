@@ -6,6 +6,7 @@ export const runtime = 'nodejs';
 
 const MAX_BODY_BYTES = 48 * 1024;
 const MAX_INPUT_CHARS = 12_000;
+const MAX_SENDER_CHARS = 40;
 
 function error(message: string, status: number, extraHeaders: Record<string, string> = {}) {
   return NextResponse.json({ error: message }, {
@@ -51,17 +52,21 @@ export async function POST(request: Request) {
   }
 
   let input: unknown;
+  let sender: unknown;
   try {
     const body: unknown = JSON.parse(bodyText);
-    input = body && typeof body === 'object' && !Array.isArray(body)
-      ? (body as Record<string, unknown>).input
-      : undefined;
+    const fields = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {};
+    input = fields.input;
+    sender = fields.sender;
   } catch {
     return error('Send a valid JSON request.', 400);
   }
 
   if (typeof input !== 'string' || !input.trim()) return error('Enter a URL or suspicious message.', 400);
   if (input.length > MAX_INPUT_CHARS) return error('Input must be 12,000 characters or fewer.', 413);
+  if (sender !== undefined && sender !== null && typeof sender !== 'string') return error('Sender must be text.', 400);
+  const senderText = typeof sender === 'string' ? sender.trim() : '';
+  if (senderText.length > MAX_SENDER_CHARS) return error('Sender must be 40 characters or fewer.', 400);
 
   const rateLimit = await checkAnalysisRateLimit(request);
   if (rateLimit.unavailable) {
@@ -72,11 +77,11 @@ export async function POST(request: Request) {
   try {
     // This route has no third-party provider path. The optional Ollama endpoint
     // must be configured to a self-hosted instance; deterministic rules always work.
-    const result = await analyzeWithLocalModel(input.trim());
+    const result = await analyzeWithLocalModel(input.trim(), process.env, fetch, { sender: senderText });
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     // Defensive fallback should remain usable even if an unexpected adapter error occurs.
-    const result = analyzeLocally(input.trim());
+    const result = analyzeLocally(input.trim(), { sender: senderText });
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   }
 }

@@ -19,12 +19,12 @@ Goal: every page shows only what a customer uses. No setup readouts, no explanat
 
 - [x] Theme: readable controls, calm text, single panel frames, arcade background kept.
 - [x] Homepage: hero, mission select, Academy strip.
-- [ ] Investigate: fold the result's limitations list and the "local-only" notice into one collapsed "Details" line.
-- [ ] URL, QR, Document, Image, Video, File Guard: same pass on result panels; drop "Next steps" boxes that repeat advice.
-- [ ] FIRSTLIGHT: trim the hero, empty states and tab intros; keep the investigation flow.
-- [ ] Cases, Reports, Sensor, Academy, Challenge, Classroom, sign-in pages: same pass.
-- [ ] Footer: links only.
-- [ ] Merge the six stacked stylesheets into one theme file with no visual change (screenshot diff at 1440, 1024, 768, 390, 360 and 320 px).
+- [x] Investigate: fold the result's limitations list and the "local-only" notice into one collapsed "Details" line.
+- [x] URL, QR, Document, Image, Video, File Guard: same pass on result panels; drop "Next steps" boxes that repeat advice.
+- [x] FIRSTLIGHT: trim the hero, empty states and tab intros; keep the investigation flow.
+- [x] Cases, Reports, Sensor, Academy, Challenge, Classroom, sign-in pages: same pass.
+- [x] Footer: links only.
+- [x] Merge the six stacked stylesheets into one theme file with no visual change (screenshot diff at 1440, 1024, 768, 390, 360 and 320 px).
 - Check: browser suite on all 20 pages at six widths with axe; screenshots reviewed.
 
 ## 2. Every feature works, or is removed
@@ -51,31 +51,31 @@ Every model change goes through `ml/promote.py`, with a held-out test the model 
 - [x] URL v4: subdomain shortcut removed; false alarms on popular sites cut 2-4x.
 - [x] Message model: checked against real smishing (Mishra & Soni 2022); no gain, not promoted.
 - [x] Rules: brand impersonation, KYC/UPI/legal-threat/remote-access patterns.
-- [ ] URL: add path and query features with a benign URL source that has real paths; target recall back above v3 at v4's false-alarm rate.
-- [ ] Email: external evaluation on the Zenodo 2025 phishing-email set (CC BY 4.0); retrain only if it wins.
-- [ ] PDF: evaluate on a second, independently collected PDF set before any change.
-- [ ] Executables (File Guard): evaluate an EMBER-based static model (licence check first).
-- [ ] Image: stays withdrawn until a redistributable, licensed dataset is found.
-- [ ] Indian scam messages: find a licensed Hindi/Hinglish/English SMS set; the rules cover them until then.
+- [x] URL: add path and query features with a benign URL source that has real paths; target recall back above v3 at v4's false-alarm rate.
+- [x] Email: external evaluation on the Zenodo 2025 phishing-email set (CC BY 4.0); retrain only if it wins.
+- [ ] PDF: blocked. No licensed independent set with matching structural features exists (EMBER2024 PDF records lack them). A PDFiD-style table now ships alongside the model.
+- [x] Executables (File Guard): evaluate an EMBER-based static model (licence check first). Shipped as satark-pe-static-v1.
+- [x] Image: licensed sources found; satark-image-v2 shipped on Image check and Video frames (weak spots in the model card).
+- [ ] Indian scam messages: no real licensed set exists. A synthetic audited set is used only as a stress test; English/Hindi/Hinglish rules, TRAI sender checks and lookalike detection added.
 - Check: model card per model with held-out and external numbers; parity test; promotion log entry.
 
 ## 4. FIRSTLIGHT response actions
 
-- [ ] Process kill: match PID plus start time and executable hash so a reused PID is never hit.
-- [ ] File quarantine: move to a root-only quarantine with the hash recorded; restore command.
-- [ ] Service stop: only units on an operator allowlist; never the sensor or SSH.
+- [x] Process kill: PID plus kernel start time, pinned with a pidfd; protection by systemd unit and executable path.
+- [x] File quarantine: root-only quarantine with hash and manifest; `--restore` and `--restore-to`; directory-fd operations.
+- [x] Service stop: per-host enable plus a protected list checked against every alias; never the sensor or SSH (design changed from an allowlist, see docs/NATIVE_ENDPOINT_SENSOR.md).
 - Each action: off by default, separate enable file, second-person approval, expiry, replay refusal, receipt, UNKNOWN on an unverifiable outcome.
 - Check: helper unit tests on Ubuntu CI; end-to-end on a disposable Linux VM (owner).
 
 ## 5. Code quality
 
-- [ ] Python: ruff lint and format across the repo; fix findings.
-- [ ] Web: ESLint with the Next.js config; fix findings; remove dead CSS left by the stylesheet merge.
+- [x] Python: ruff lint (pyflakes rules) across the repo, enforced in CI. Formatting not applied repo-wide.
+- [x] Web: TypeScript noUnusedLocals/noUnusedParameters enforced instead of ESLint; dead CSS removed in the merge.
 - [ ] Read every changed file once more for naming, dead branches and comments that restate code.
 - Check: lint clean in CI.
 
 ## 6. Release
 
-- [ ] Merge the branches above; CI green on `main`.
+- [ ] Merge the branches above (PR #293); CI green on `main`.
 - [ ] Vercel deploys `main`; production smoke passes against the deployed commit.
 - Owner-only (needs your machines or accounts): signed Android release and phone test; Linux VM run of sensor and response helper; hosted deployment with MFA, worker restart and backup restore; real S3 bucket.

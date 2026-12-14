@@ -1,0 +1,317 @@
+{
+  "model": "satark-pe-static-v1",
+  "generated_at_utc": "2026-12-13T10:52:00Z",
+  "dataset": {
+    "source": "EMBER2024 Win32/Win64 feature records (Apache-2.0), thrember feature version 3",
+    "provenance": {
+      "records_kept": 479839,
+      "benign": 239859,
+      "malicious": 239980,
+      "duplicate_sha256_removed": 13,
+      "skipped": {
+        "unlabelled": 0,
+        "not_pe": 131,
+        "no_pe32_magic": 17,
+        "bad_record": 0
+      },
+      "weeks": {
+        "2024-09-22": {
+          "benign": 19993,
+          "malicious": 19999
+        },
+        "2024-09-29": {
+          "benign": 19984,
+          "malicious": 19999
+        },
+        "2024-10-06": {
+          "benign": 19973,
+          "malicious": 19999
+        },
+        "2024-10-13": {
+          "benign": 19977,
+          "malicious": 19998
+        },
+        "2024-10-20": {
+          "benign": 19973,
+          "malicious": 19994
+        },
+        "2024-10-27": {
+          "benign": 19991,
+          "malicious": 19998
+        },
+        "2024-11-03": {
+          "benign": 19993,
+          "malicious": 19999
+        },
+        "2024-11-10": {
+          "benign": 19998,
+          "malicious": 19999
+        },
+        "2024-11-17": {
+          "benign": 19998,
+          "malicious": 19998
+        },
+        "2024-11-24": {
+          "benign": 19996,
+          "malicious": 19999
+        },
+        "2024-12-01": {
+          "benign": 19985,
+          "malicious": 19999
+        },
+        "2024-12-08": {
+          "benign": 19998,
+          "malicious": 19999
+        }
+      },
+      "download_manifests": [
+        {
+          "dataset": "EMBER2024",
+          "upstream": "https://github.com/FutureComputing4AI/EMBER2024",
+          "dataset_mirror": "https://huggingface.co/datasets/joyce8/EMBER2024",
+          "dataset_revision": "8cc201a3d2a1cb2957123eb5ad996d5a3178bbcc",
+          "dataset_license": "Apache-2.0",
+          "split": "test",
+          "file_type": "Win64",
+          "archives": [
+            {
+              "file": "Win64_test.zip",
+              "sha256": "ba5e5df3a01f232fefeec3aca156781b07a9fabcc6d5627ce75cf9fa61e0f9e4",
+              "bytes": 516091625
+            }
+          ]
+        },
+        {
+          "dataset": "EMBER2024",
+          "upstream": "https://github.com/FutureComputing4AI/EMBER2024",
+          "dataset_mirror": "https://huggingface.co/datasets/joyce8/EMBER2024",
+          "dataset_revision": "8cc201a3d2a1cb2957123eb5ad996d5a3178bbcc",
+          "dataset_license": "Apache-2.0",
+          "split": "test",
+          "file_type": "Win32",
+          "archives": [
+            {
+              "file": "Win32_test.zip",
+              "sha256": "3ff3b81c0a2427e68ad5349fa8e3a6151fa99a2c7404a62774301211d6a724a8",
+              "bytes": 1100969426
+            }
+          ]
+        }
+      ]
+    },
+    "features_sha256": "a6daaeab57f3f33e4145fa3afe9a94ef64829cc7fc7235c8d0124311e235bcb9"
+  },
+  "feature_groups": [
+    "general (size, entropy, start_bytes)",
+    "histogram",
+    "byteentropy",
+    "strings",
+    "header (without coff.timestamp)",
+    "datadirectories (without relocation flags)"
+  ],
+  "feature_dim": 798,
+  "split": {
+    "train": [
+      "2024-09-22",
+      "2024-09-29",
+      "2024-10-06",
+      "2024-10-13",
+      "2024-10-20",
+      "2024-10-27",
+      "2024-11-03"
+    ],
+    "validation": [
+      "2024-11-10",
+      "2024-11-17"
+    ],
+    "test": [
+      "2024-11-24",
+      "2024-12-01",
+      "2024-12-08"
+    ]
+  },
+  "counts": {
+    "train": {
+      "examples": 279870,
+      "malicious": 139986,
+      "benign": 139884
+    },
+    "validation": {
+      "examples": 79993,
+      "malicious": 39997,
+      "benign": 39996
+    },
+    "test": {
+      "examples": 119976,
+      "malicious": 59997,
+      "benign": 59979
+    }
+  },
+  "threshold_policy": "validation weeks; elevated FPR <= 0.05, high FPR <= 0.01",
+  "models": {
+    "logistic_regression": {
+      "params": {
+        "C": 0.1,
+        "transform": "sign(x)*log1p(|x|), standardized"
+      },
+      "train_seconds": 114.0,
+      "thresholds": {
+        "elevated": 0.2777473800876081,
+        "high": 2.031177475070439
+      },
+      "validation": {
+        "examples": 79993,
+        "malicious": 39997,
+        "roc_auc": 0.9835274780572039,
+        "pr_auc": 0.9845279416389258,
+        "at_elevated_threshold": {
+          "threshold": 0.2777473800876081,
+          "tp": 36685,
+          "fp": 1999,
+          "fn": 3312,
+          "tn": 37997,
+          "recall": 0.917193789534215,
+          "false_positive_rate": 0.04997999799979998,
+          "precision": 0.9483248888429324
+        },
+        "at_high_threshold": {
+          "threshold": 2.031177475070439,
+          "tp": 30616,
+          "fp": 399,
+          "fn": 9381,
+          "tn": 39597,
+          "recall": 0.7654574093056979,
+          "false_positive_rate": 0.009975997599759976,
+          "precision": 0.987135257133645
+        }
+      },
+      "test": {
+        "examples": 119976,
+        "malicious": 59997,
+        "roc_auc": 0.9817503246158822,
+        "pr_auc": 0.9829144652996595,
+        "at_elevated_threshold": {
+          "threshold": 0.2777473800876081,
+          "tp": 55431,
+          "fp": 3623,
+          "fn": 4566,
+          "tn": 56356,
+          "recall": 0.9238961948097405,
+          "false_positive_rate": 0.06040447489954817,
+          "precision": 0.9386493717614387
+        },
+        "at_high_threshold": {
+          "threshold": 2.031177475070439,
+          "tp": 47902,
+          "fp": 856,
+          "fn": 12095,
+          "tn": 59123,
+          "recall": 0.7984065869960165,
+          "false_positive_rate": 0.014271661748278564,
+          "precision": 0.9824439066409615
+        }
+      }
+    },
+    "lightgbm": {
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.08,
+        "num_leaves": 48,
+        "min_child_samples": 40,
+        "subsample": 0.8,
+        "subsample_freq": 1,
+        "colsample_bytree": 0.5,
+        "reg_lambda": 1.0,
+        "use_missing": false,
+        "random_state": 20261213
+      },
+      "train_seconds": 336.2,
+      "thresholds": {
+        "elevated": -1.4426362043035634,
+        "high": 0.4968089357358918
+      },
+      "validation": {
+        "examples": 79993,
+        "malicious": 39997,
+        "roc_auc": 0.9977979721616436,
+        "pr_auc": 0.997942788954211,
+        "at_elevated_threshold": {
+          "threshold": -1.4426362043035634,
+          "tp": 39603,
+          "fp": 1999,
+          "fn": 394,
+          "tn": 37997,
+          "recall": 0.9901492611945896,
+          "false_positive_rate": 0.04997999799979998,
+          "precision": 0.951949425508389
+        },
+        "at_high_threshold": {
+          "threshold": 0.4968089357358918,
+          "tp": 38530,
+          "fp": 399,
+          "fn": 1467,
+          "tn": 39597,
+          "recall": 0.9633222491686877,
+          "false_positive_rate": 0.009975997599759976,
+          "precision": 0.9897505715533407
+        }
+      },
+      "test": {
+        "examples": 119976,
+        "malicious": 59997,
+        "roc_auc": 0.996939187395189,
+        "pr_auc": 0.9971813954844044,
+        "at_elevated_threshold": {
+          "threshold": -1.4426362043035634,
+          "tp": 59333,
+          "fp": 3970,
+          "fn": 664,
+          "tn": 56009,
+          "recall": 0.988932779972332,
+          "false_positive_rate": 0.06618983310825456,
+          "precision": 0.9372857526499534
+        },
+        "at_high_threshold": {
+          "threshold": 0.4968089357358918,
+          "tp": 57749,
+          "fp": 842,
+          "fn": 2248,
+          "tn": 59137,
+          "recall": 0.9625314599063286,
+          "false_positive_rate": 0.014038246719685224,
+          "precision": 0.9856291921967538
+        }
+      }
+    }
+  },
+  "chosen": "lightgbm",
+  "export_check": {
+    "rows": 2000,
+    "max_abs_diff_vs_lightgbm": 0.0
+  },
+  "artifact": {
+    "path": "ml/candidates/pe-static-v1.json",
+    "bytes": 1392091,
+    "sha256": "7607da8b6cf86e337b9083d29f75ccfc789172fc21912e71ee3a60e8aaea3e6a"
+  },
+  "local_benign_folder_check": {
+    "folders": [
+      "C:\\Windows\\System32",
+      "C:\\Windows\\SysWOW64"
+    ],
+    "max_file_bytes": 16777216,
+    "files_considered": 6650,
+    "unique_scoreable_pe": 6618,
+    "flagged_high": 4,
+    "flagged_elevated_or_high": 27,
+    "fpr_high": 0.0006044122091266244,
+    "fpr_elevated_or_high": 0.004079782411604714,
+    "sha256_in_ember_training_weeks": 124,
+    "flagged_high_sha256": [
+      "21d99b05f9ceb54f843e8bc21f3994b8acb9af6b90affbe3d35cf9687512d994",
+      "3f32d5007e461e6830ccef32bece9253013fdd3cb0d6296f306bec050fb8c40d",
+      "62b8e323fc7da6b647f8246088cda4b4d174c2916b27f6c08cacb801965d4b39",
+      "c7500509567b44889b449d64f467b77bb7cf3f7ce10ce2073ba8b93b420b58d1"
+    ]
+  }
+}

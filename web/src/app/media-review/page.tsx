@@ -26,16 +26,23 @@ type SampledFrame = {
   height: number;
   sha256: string;
   meanLuminance: number;
-  forensicBand: string;
+  aiBand: string;
+  aiScore: number | null;
   preview: string;
 };
+type FrameSummary = { scored: number; max: number | null; median: number | null; maxBand: string; medianBand: string };
 type MediaReview = {
   fileName: string;
   fileSha256: string;
   metadata: MediaMetadata;
   sampledAt: string;
   frames: SampledFrame[];
+  aiSummary: FrameSummary;
+  aiModel: string | null;
 };
+
+const formatSignal = (band: string, score: number | null) =>
+  band.toUpperCase() + (score === null ? '' : ' · ' + score.toFixed(2));
 
 function sha256(bytes: ArrayBuffer) {
   return crypto.subtle.digest('SHA-256', bytes).then(digest =>
@@ -107,50 +114,31 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The browser could not encode a frame preview.')), 'image/jpeg', 0.8);
   });
 
-  // Compute per-frame forensic features on a 128x128 grid for satark-image-v1
-  let forensicBand = 'unavailable';
+  // AI-generation signal: score a native-resolution centre crop of the frame with the image model.
+  let aiBand = 'unavailable';
+  let aiScore: number | null = null;
   try {
-    const { extractImageFeatureStats } = await import('../../lib/image-forensics.mjs');
-    const grid = 128;
-    const fc = document.createElement('canvas');
-    fc.width = grid;
-    fc.height = grid;
-    const fctx = fc.getContext('2d');
-    if (fctx) {
-      fctx.drawImage(canvas, 0, 0, grid, grid);
-      const orig = fctx.getImageData(0, 0, grid, grid).data;
-      const lum = new Float32Array(grid * grid);
-      for (let i = 0; i < grid * grid; i++) {
-        const idx = i * 4;
-        const r1 = orig[idx], g1 = orig[idx + 1], b1 = orig[idx + 2];
-        lum[i] = 0.299 * r1 + 0.587 * g1 + 0.114 * b1;
-      }
-      const recompressedBlob = await new Promise<Blob>((resolve, reject) => {
-        fc.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not recompress the video frame for advisory features.')), 'image/jpeg', 0.9);
-      });
-      const recompressedBitmap = await createImageBitmap(recompressedBlob);
-      let features;
-      try {
-        const compressedCanvas = document.createElement('canvas');
-        compressedCanvas.width = grid;
-        compressedCanvas.height = grid;
-        const compressedContext = compressedCanvas.getContext('2d');
-        if (!compressedContext) throw new Error('Could not read recompressed frame features.');
-        compressedContext.drawImage(recompressedBitmap, 0, 0, grid, grid);
-        features = extractImageFeatureStats(orig, compressedContext.getImageData(0, 0, grid, grid).data, grid);
-      } finally {
-        recompressedBitmap.close();
-      }
-      if (!features) throw new Error('Frame features were invalid.');
+    const { provenanceCropBox, extractProvenanceFeatures } = await import('../../lib/image-provenance.mjs');
+    const box = provenanceCropBox(video.videoWidth, video.videoHeight);
+    const frameCanvas = document.createElement('canvas');
+    const frameContext = box ? (() => {
+      frameCanvas.width = box.width;
+      frameCanvas.height = box.height;
+      return frameCanvas.getContext('2d', { willReadFrequently: true });
+    })() : null;
+    if (box && frameContext) {
+      frameContext.drawImage(video, box.x, box.y, box.width, box.height, 0, 0, box.width, box.height);
+      const features = extractProvenanceFeatures(frameContext.getImageData(0, 0, box.width, box.height).data, box.width, box.height);
       const { imageFrameAdvisory } = await import('../../lib/image-frame-advisory.mjs');
-      forensicBand = await imageFrameAdvisory({
-        width: video.videoWidth || width,
-        height: video.videoHeight || height,
-        ...features,
-      });
+      const signal = await imageFrameAdvisory(features);
+      aiBand = signal.band;
+      aiScore = signal.score;
     }
+    frameCanvas.width = 0;
+    frameCanvas.height = 0;
   } catch {
-    forensicBand = 'unavailable';
+    aiBand = 'unavailable';
+    aiScore = null;
   }
 
   const preview = await new Promise<string>((resolve, reject) => {
@@ -171,7 +159,8 @@ async function captureFrame(video: HTMLVideoElement, timestamp: number, index: n
     height,
     sha256: digest,
     meanLuminance: samples ? Math.round((luminanceTotal / samples) * 10) / 10 : 0,
-    forensicBand,
+    aiBand,
+    aiScore,
     preview,
   };
 }
@@ -196,8 +185,13 @@ function exportSummary(review: MediaReview) {
       '  Preview dimensions: ' + frame.width + ' × ' + frame.height,
       '  Sampled preview SHA-256: ' + frame.sha256,
       '  Mean preview luminance (0–255): ' + frame.meanLuminance,
-      '  Image-model frame advisory: ' + frame.forensicBand.toUpperCase(),
+      '  AI-generation signal: ' + formatSignal(frame.aiBand, frame.aiScore),
     ].join('\n')),
+    '',
+    'AI-generation signal across frames (' + (review.aiModel ?? 'model unavailable') + '; a signal, not a verdict)',
+    '  Highest frame: ' + formatSignal(review.aiSummary.maxBand, review.aiSummary.max),
+    '  Median frame: ' + formatSignal(review.aiSummary.medianBand, review.aiSummary.median),
+    '  Frames scored: ' + review.aiSummary.scored + ' of ' + review.frames.length,
     '',
     'Limitations',
     '- Only six representative times are sampled. Motion between samples is not inspected.',
@@ -205,6 +199,7 @@ function exportSummary(review: MediaReview) {
     '- Audio is not transcribed or analyzed; container/codec forensic metadata is not extracted.',
     '- Preview hashes identify encoded JPEG previews, not the corresponding original source frame bytes.',
     '- A low-light or unusually bright frame measurement is not evidence of tampering.',
+    '- The AI-generation signal comes from an image model; video compression makes frame scores less reliable.',
     '- No file upload, third-party analysis API, or automatic media destination request is performed by this page.',
   ].join('\n');
 
@@ -346,12 +341,18 @@ export default function MediaReviewPage() {
         frames.push(await captureFrame(video, target, index + 1));
       }
 
+      const [{ combineFrameScores }, { MODELS }] = await Promise.all([
+        import('../../lib/image-frame-advisory.mjs'),
+        import('../../lib/learned-models.mjs'),
+      ]);
       setReview({
         fileName: file.name,
         fileSha256: originalHash,
         metadata,
         sampledAt: new Date().toISOString(),
         frames,
+        aiSummary: combineFrameScores(frames.map(frame => ({ score: frame.aiScore })), MODELS.image.thresholds),
+        aiModel: MODELS.image.name,
       });
       setNotice('Local frame sampling complete. The file was not uploaded or sent to an external analysis service.');
     } catch (cause) {
@@ -405,13 +406,19 @@ export default function MediaReviewPage() {
               <span className="safe-chip"><Activity size={14} /> {review.frames.length} LOCAL SAMPLES</span>
             </div>
             <div className="local-review-hash"><span><Fingerprint size={15} /> Original file SHA-256</span><code>{review.fileSha256}</code></div>
+            <div className="local-review-stats">
+              <article className="local-review-stat"><span>AI signal · highest frame</span><strong>{formatSignal(review.aiSummary.maxBand, review.aiSummary.max)}</strong></article>
+              <article className="local-review-stat"><span>AI signal · median frame</span><strong>{formatSignal(review.aiSummary.medianBand, review.aiSummary.median)}</strong></article>
+              <article className="local-review-stat"><span>Frames scored</span><strong>{review.aiSummary.scored} of {review.frames.length}</strong></article>
+            </div>
+            <p className="hint">A signal from pixel patterns, not a verdict. Video compression makes frame scores less reliable.</p>
             <p className="hint">Each frame has its own fingerprint; it is not a fingerprint of the original video.</p>
             <div className="media-frame-grid">
               {review.frames.map(frame => <article className="media-frame-card" key={frame.index}>
                 <img src={frame.preview} alt={'Locally sampled video frame ' + frame.index + ' at ' + frame.timestampSeconds.toFixed(2) + ' seconds'} loading="lazy" decoding="async" />
                 <div className="media-frame-meta"><span>FRAME {String(frame.index).padStart(2, '0')}</span><strong>{frame.timestampSeconds.toFixed(2)} s</strong></div>
                 <div className="media-luminance"><span>Mean preview luminance</span><strong>{frame.meanLuminance} / 255</strong></div>
-                <div className="media-luminance"><span>Frame advisory (satark-image-v1)</span><strong>{frame.forensicBand.toUpperCase()}</strong></div>
+                <div className="media-luminance"><span>AI signal</span><strong>{formatSignal(frame.aiBand, frame.aiScore)}</strong></div>
                 <code>SHA-256 {frame.sha256}</code>
               </article>)}
             </div>

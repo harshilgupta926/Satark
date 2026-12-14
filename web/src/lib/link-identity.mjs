@@ -11,7 +11,7 @@ const MULTI_PART_SUFFIXES = new Set([
 
 // Brands that scammers impersonate most often, keyed by the word that appears
 // in fake hosts, with the registrable domains the brand really uses.
-const BRANDS = {
+export const BRANDS = {
   sbi: ['sbi.co.in', 'onlinesbi.sbi', 'sbi.bank.in', 'onlinesbi.com', 'sbicard.com'],
   hdfc: ['hdfcbank.com', 'hdfc.com', 'hdfcbank.bank.in'],
   hdfcbank: ['hdfcbank.com', 'hdfcbank.bank.in'],
@@ -119,4 +119,15 @@ export function brandExplanation(found) {
   return found.kind === 'domain'
     ? `The link starts with ${found.borrowed}, but that is only a prefix: the site it really goes to is a different domain. ${found.brand.toUpperCase()} uses ${found.official.join(', ')}.`
     : `The link uses the name “${found.brand}” but does not belong to it. Its real sites are ${found.official.join(', ')}.`;
+}
+
+/** The brand list, for checks that compare a host with each brand's real domains. */
+export function knownBrands() {
+  return Object.entries(BRANDS).map(([brand, domains]) => ({ brand, domains: [...domains] }));
+}
+
+/** True when the registrable domain is one the brand really uses (country sites included for global brands). */
+export function isBrandDomain(registrable, brand) {
+  const domains = BRANDS[brand];
+  return Boolean(domains) && isOfficial(String(registrable).toLowerCase(), domains, brand);
 }

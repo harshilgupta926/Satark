@@ -280,7 +280,8 @@ def _execute_endpoint_action(command: dict, agent_id: str, socket_path: str = EN
     request = canonical_json(endpoint_policy.daemon_request(action, payload, command_id)) + b"\n"
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-            client.settimeout(120)
+            # Clear headroom over the daemon's slowest action (policy.DAEMON_WORST_CASE_SECONDS).
+            client.settimeout(endpoint_policy.AGENT_SOCKET_TIMEOUT_SECONDS)
             try:
                 client.connect(socket_path)
             except (FileNotFoundError, ConnectionRefusedError, PermissionError):
