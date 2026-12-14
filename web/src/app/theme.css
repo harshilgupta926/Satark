@@ -6088,7 +6088,10 @@ html body .skip-link { transition: transform var(--ax-dur-fast) var(--ax-ease-ou
   html body :is(.mini-btn, .text-button) { display: inline-flex; align-items: center; justify-content: center; }
   html body .footer-col a, html body .footer-brand { min-height: 44px; }
   html body :is(select, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; }
-  html body .learn-tab { flex: 1 1 100%; }
+  html body .learn-tabs { gap: var(--ax-s2); }
+  html body .learn-tab { flex: 1 1 0; min-width: 0; padding: var(--ax-s2) !important; text-align: center; }
+  html body .learn-tab-hint { display: none; }
+  html body .learn-tab-label { font-size: 14px; line-height: 1.2; }
 }
 @media (hover: none) {
   html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost, .cart, .learn-tab, a.workspace-card):hover:not(:active) { transform: none !important; }
@@ -6102,4 +6105,43 @@ html body .skip-link { transition: transform var(--ax-dur-fast) var(--ax-ease-ou
   }
   html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .cart, .learn-tab, a.workspace-card, .footer-col a):hover { transform: none !important; }
   html body > .cab-back .cab-floor, html body > .cab-front .cab-scan { animation: none !important; }
+  html body :is(.btn, .sentinel-primary, .sentinel-secondary, .mini-btn, .text-button, .btn-ghost, .mobile-nav-toggle, .nav-links a, .cart, .learn-tab, a.workspace-card, .footer-col a, .footer-brand, .brand-mark, .lesson-card, .text-disclosure, input, textarea, select, label, tr, li),
+  html body .nav-links a::before, html body input[type="file"]::file-selector-button { transition: none !important; }
+}
+
+/* New result surfaces: UPI QR details, Report it, PDF structure, File Guard model signal, severity-tagged signs. */
+html body .upi-fields {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ax-s2) var(--ax-s4);
+  margin: 0 0 var(--ax-s4); padding: var(--ax-s3) var(--ax-s4); background: #05040f; border: 2px solid var(--ax-line);
+}
+html body .upi-fields dt { font-family: var(--ax-body); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--ax-violet); filter: brightness(1.45); align-self: center; }
+html body .upi-fields dd { margin: 0; color: var(--ax-ink); font-family: var(--ax-term); font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+html body .upi-result h4, html body .pdf-structure-list h4 { font-family: var(--ax-body); font-weight: 700; color: var(--ax-yellow); font-size: 16px; margin: var(--ax-s4) 0 var(--ax-s2); }
+html body .result-list li[data-severity="high"], html body .result-list li[data-severity="critical"] { border-left-color: var(--ax-red); }
+html body .result-list li[data-severity="medium"] { border-left-color: var(--ax-orange); }
+html body .result-list li[data-severity="low"], html body .result-list li[data-severity="info"] { border-left-color: var(--ax-cyan); }
+html body .report-it { border-color: var(--ax-pink) !important; }
+html body .report-it pre, html body .code-output { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+html body .pdf-structure { margin-top: var(--ax-s5); padding-top: var(--ax-s4); border-top: 2px solid var(--ax-line); }
+html body .pdf-keyword-table { max-width: 460px; border: var(--ax-frame) solid var(--ax-line); box-shadow: var(--ax-shadow-sm); background: #05040f; font-size: 15px; }
+html body .pdf-keyword-table :is(th, td) { padding: var(--ax-s1) var(--ax-s3); border-bottom: 1px solid #2a2370 !important; }
+html body .pdf-keyword-table tbody th { background: transparent !important; color: var(--ax-ink-2) !important; font-family: var(--ax-term) !important; font-size: 19px !important; text-transform: none; letter-spacing: 0; font-weight: 400; }
+html body .pdf-keyword-table td { color: var(--ax-ink-2); font-family: var(--ax-term); font-size: 19px; }
+html body .pdf-keyword-table tr.is-notable :is(th, td) { color: var(--ax-yellow) !important; background: rgba(255, 210, 63, .07) !important; }
+html body .pdf-structure-list li { border: 2px solid var(--ax-line) !important; background: #05040f !important; padding: var(--ax-s2) var(--ax-s3); color: var(--ax-ink-2); }
+html body .pdf-structure-list li > span:last-child { color: var(--ax-ink-3); }
+html body .pdf-script-text { max-height: 240px; overflow: auto; }
+html body .text-disclosure { min-height: 36px; color: var(--ax-cyan) !important; font-family: var(--ax-body); font-weight: 700; transition: color var(--ax-dur-fast) linear; }
+html body .text-disclosure:hover { color: var(--ax-yellow) !important; }
+html body .static-model { margin: var(--ax-s4) 0; padding: var(--ax-s3) var(--ax-s4); border: 2px solid var(--ax-line); border-left-width: 6px; background: #05040f; }
+html body .static-model[data-band="low"] { border-left-color: var(--ax-green); }
+html body .static-model[data-band="elevated"] { border-left-color: var(--ax-orange); }
+html body .static-model[data-band="high"] { border-left-color: var(--ax-red); }
+html body .static-model h3 { margin: 0 0 var(--ax-s1); text-transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html body :is(.report-it, .static-model, .pdf-structure, .notice-panel[aria-label="Parsed email headers"]) { animation: ax-reveal var(--ax-dur-slow) var(--ax-ease-out) both; }
+}
+@media (max-width: 560px) {
+  html body .upi-fields { grid-template-columns: 1fr; gap: 2px var(--ax-s3); }
+  html body .upi-fields dd { margin-bottom: var(--ax-s2); }
 }
