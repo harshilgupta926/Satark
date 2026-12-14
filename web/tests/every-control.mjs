@@ -1000,13 +1000,21 @@ async function runViewport(browser, viewport) {
       await page.locator('h1', { hasText: 'Spot the scam' }).waitFor();
       assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 0 \/ 100/i);
       // Results view buttons: replay, level map and dashboard.
+      const playLevelOne = async () => {
+        for (let i = 0; i < level.length; i++) {
+          await page.locator('#sc-q').filter({ hasText: level[i].question.slice(0, 40) }).waitFor();
+          await page.locator('.sc-option').nth(level[i].answer).click();
+          await page.getByRole('button', { name: i + 1 < level.length ? 'Next question' : 'Finish level' }).click();
+        }
+        await page.locator('h1', { hasText: 'Level cleared.' }).waitFor();
+      };
       await click(button('Start level 1'));
-      for (let i = 0; i < level.length; i++) {
-        await page.locator('#sc-q').filter({ hasText: level[i].question.slice(0, 40) }).waitFor();
-        await page.locator('.sc-option').nth(level[i].answer).click();
-        await page.getByRole('button', { name: i + 1 < level.length ? 'Next question' : 'Finish level' }).click();
-      }
-      await page.locator('h1', { hasText: 'Level cleared.' }).waitFor();
+      await playLevelOne();
+      await click(button('Dashboard'));
+      await page.locator('h1', { hasText: 'Welcome back, agent.' }).waitFor();
+      await click(button('Level map'));
+      await click(page.locator('.sc-level').first());
+      await playLevelOne();
       await click(button('Replay level 1'));
       await page.locator('#sc-q').waitFor();
       await click(button('Exit level'));
