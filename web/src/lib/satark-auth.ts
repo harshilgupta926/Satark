@@ -9,6 +9,11 @@ export type SatarkSession = {
 
 export type SatarkTenant = { id: string; name: string; role: string };
 let currentSession: SatarkSession | null = null;
+export const SESSION_CHANGE_EVENT = 'satark:session-change';
+
+function notifySessionChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+}
 
 async function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
@@ -47,11 +52,13 @@ export function readStoredSession(): SatarkSession | null {
 export function clearSession() {
   currentSession = null;
   if (typeof window !== 'undefined') localStorage.removeItem(TENANT_KEY);
+  notifySessionChange();
 }
 
 export async function signIn(email: string, password: string, mfaCode = '') {
   const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim(), password, ...(mfaCode ? { mfa_code: mfaCode.trim() } : {}) }) });
   currentSession = sessionFrom(result);
+  notifySessionChange();
   return currentSession;
 }
 
@@ -62,6 +69,7 @@ export async function signUp(email: string, password: string) {
     return { session: null, confirmationRequired: true };
   }
   currentSession = sessionFrom(result);
+  notifySessionChange();
   return { session: currentSession, confirmationRequired: false };
 }
 
