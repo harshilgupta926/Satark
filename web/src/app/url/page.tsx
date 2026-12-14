@@ -30,7 +30,7 @@ export default function UrlReviewPage() {
     setModels(null);
     if (!inspected.ok || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(inspected.hostname)) return;
     // The trained link models are loaded only when a link is inspected, so the page itself stays light.
-    const { scoreUrl, scoreHost } = await import('../../lib/learned-models.mjs');
+    const { scoreUrl, scoreHost, VERY_HIGH_WHOLE_LINK } = await import('../../lib/learned-models.mjs');
     const whole = scoreUrl(inspected.normalized) ?? scoreHost(inspected.hostname);
     const host = scoreHost(inspected.hostname);
     const found: ModelFinding[] = [];
@@ -38,11 +38,15 @@ export default function UrlReviewPage() {
       found.push({ severity: 'info', title: 'Popular site', detail: 'This is one of the most visited sites, so the link models do not score it. Lookalikes of it are caught by the impersonation check.' });
     } else if (whole && whole.band !== 'low') {
       const both = whole.model === 'url_full' && whole.band === 'high' && host?.band === 'high';
-      found.push({ severity: whole.band === 'high' ? (both ? 'high' : 'medium') : 'low',
+      const cutoff = (VERY_HIGH_WHOLE_LINK as Record<string, number>)[whole.version];
+      const veryHigh = !both && whole.model === 'url_full' && cutoff !== undefined && whole.score >= cutoff;
+      found.push({ severity: whole.band === 'high' ? (both || veryHigh ? 'high' : 'medium') : 'low',
         title: whole.band === 'high' ? 'Link looks like known phishing links' : 'Link partly resembles phishing links',
         detail: 'A model trained on public phishing lists scored the link text. It does not open the page and can be wrong either way.' });
       if (both) found.push({ severity: 'high', title: 'Its web address also matches known phishing sites',
         detail: 'A second model that looks only at the web address agrees with the first. Together they are a strong sign; still check the site through the official app or by typing its address.' });
+      if (veryHigh) found.push({ severity: 'high', title: 'Link is very close to known phishing links',
+        detail: 'The link model scored this address far above its usual warning level, which genuine links almost never reach. Check the site through the official app or by typing its address.' });
     }
     setModels(found);
   }
