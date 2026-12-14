@@ -200,3 +200,9 @@ Two changes made the difference, and neither was fitted to this set:
 - **New rules from public Indian advisories (CERT-In, RBI, cybercrime.gov.in):** task and job scams, electricity disconnection, parcel holds, Hinglish and Hindi account threats, prize wording, and requests for an OTP. Genuine "never share your OTP" advice is excluded.
 
 Scams scoring 40+ remain low (18%), so a missing warning on an Indian SMS is not reassurance.
+
+### Lookalike-domain and SMS sender checks (rules, not models)
+
+- **Lookalike domains** (`web/src/lib/lookalike-domain.mjs`): look-alike characters (Unicode confusables, rn/m, vv/w, 0/o, 1/l), one-letter typos (two for names of 8+ letters), added or dropped hyphens, brand name plus words, and the brand name on another ending. On the Majestic Million top 10,000 (December 2026) it flags 17 domains (0.17%), listed in `evaluation/lookalike-majestic-top10k.json`; most are genuine sites one letter from a brand (kodak.com, kotaku.com, pcloud.com) or a brand's own extra domains (google.org, amazon.jobs, media-amazon.com). Reproduce with `node web/scripts/evaluate-lookalike-false-alarms.mjs <majestic_million.csv> 10000`.
+- **SMS sender** (`web/src/lib/sender-header.mjs`): reads TRAI headers (`AD-HDFCBK-S`) and phone numbers given in the optional Sender field. It warns when an account message comes from a mobile or foreign number, from a -P (promotional) header, or from a header that is not the named brand's. The known-ID table comes from TRAI's 2020 header list and is incomplete, so a header containing the brand's short name also counts as the brand's.
+- On the Indian SMS stress set (no sender column, so only the link check applies) scams scoring 40+ moved from 18.9% to 19.1%; genuine messages were unchanged (48.0% any warning, 0.5% scoring 40+).

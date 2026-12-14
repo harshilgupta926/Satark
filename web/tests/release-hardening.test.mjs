@@ -52,7 +52,7 @@ test('CSP keeps browser API connections same-origin', async () => {
 
 
 test('analysis route uses only local analysis and has no third-party provider calls', () => {
-  assert.match(analyze, /analyzeWithLocalModel\(input\.trim\(\)\)/);
+  assert.match(analyze, /analyzeWithLocalModel\(input\.trim\(\)[,)]/);
   assert.doesNotMatch(analyze, /api\.groq\.com|urlhaus-api\.abuse\.ch|api\.abuseipdb\.com/);
   assert.match(homePage, /href=\"\/investigate\"/);
 });

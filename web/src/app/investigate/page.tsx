@@ -64,6 +64,7 @@ type EmlSummary = {
 
 export default function InvestigatePage() {
   const [input, setInput] = useState('');
+  const [sender, setSender] = useState('');
   const [emlInfo, setEmlInfo] = useState<EmlSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -195,7 +196,7 @@ export default function InvestigatePage() {
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ input: trimmed }),
+        body: JSON.stringify(sender.trim() ? { input: trimmed, sender: sender.trim() } : { input: trimmed }),
       });
       const data: unknown = (response.headers.get('content-type') || '').includes('application/json')
         ? await response.json()
@@ -285,13 +286,18 @@ export default function InvestigatePage() {
               {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
             </div>
           )}
+          <label htmlFor="sender">Sender (optional)</label>
+          <input id="sender" type="text" value={sender} maxLength={40} autoComplete="off" spellCheck={false}
+            onChange={event => { setSender(event.target.value); setResult(null); }}
+            placeholder="AD-HDFCBK-S or a phone number" aria-describedby="sender-hint" />
+          <p className="hint" id="sender-hint">For an SMS, copy who it is from as your phone shows it.</p>
           <label htmlFor="content">Suspicious URL or message</label>
           <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
             maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
           <div className="form-bottom">
             <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters</span>
             <div className="form-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !emlInfo)}>
+              <button type="button" className="btn btn-secondary" onClick={() => { setInput(''); setSender(''); setEmlInfo(null); setError(''); setResult(null); }} disabled={busy || (!input && !sender && !emlInfo)}>
                 Clear
               </button>
               <button type="button" className="btn btn-primary" onClick={run} disabled={busy || !input.trim()}>
