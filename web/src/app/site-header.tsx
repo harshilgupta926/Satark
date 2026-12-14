@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Menu, X } from '../components/icons';
-import { getActiveTenant, getSession } from '../lib/satark-auth';
+import { getActiveTenant, getSession, readStoredSession, SESSION_CHANGE_EVENT } from '../lib/satark-auth';
 import { useLocalMode } from './local-workspace-panel';
 
 const links = [
@@ -43,9 +43,14 @@ export default function SiteHeader() {
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    if (!getActiveTenant()) { setSignedIn(false); return; }
-    void getSession().then(session => { if (!cancelled) setSignedIn(Boolean(session)); });
-    return () => { cancelled = true; };
+    const refresh = () => {
+      if (readStoredSession()) { setSignedIn(true); return; }
+      if (!getActiveTenant()) { setSignedIn(false); return; }
+      void getSession().then(session => { if (!cancelled) setSignedIn(Boolean(session)); });
+    };
+    refresh();
+    window.addEventListener(SESSION_CHANGE_EVENT, refresh);
+    return () => { cancelled = true; window.removeEventListener(SESSION_CHANGE_EVENT, refresh); };
   }, [pathname]);
 
   // The S mark tilts like a nudge, then settles and takes you home.
