@@ -11,15 +11,15 @@ triage signals, never calibrated probabilities or safety verdicts.
 | E-mail | `satark-email-v3` | 68,052 | 0.9974 | 0.9895 | 0.0163 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |
 | Windows executable (static) | `satark-pe-static-v1` | 279,870 | 0.9969 | 0.9625 | 0.0140 |
-| AI-generated image | `satark-image-v2` | 3,408 (+ recompressed copies) | 0.9845 (unseen generator); external 0.9055 | 0.6140 (external 0.1925) | 0.0040 (external 0.0050) |
+| AI-generated image | `satark-image-v3` | 15 generator families + 4,378 photos (+ recompressed copies) | 0.9303 (unseen generator families); external 0.9066 | 0.4308 (external 0.3725) | 0.0133 (external 0.0067) |
 
 Held-out metrics come from each active model file's `metrics` block. Data sources and terms are in `NOTICE.md`.
 The former `satark-url-host-v1/v2`, `satark-message-v1` and `satark-image-v1` artifacts were withdrawn, and the superseded `satark-email-v1` and `satark-pdf-v1` artifacts and the v1 PDF trainer were deleted. The
 active URL v4 weights use PhiUSIIL phishing hosts (CC BY 4.0) against PhiUSIIL and Majestic Million (CC BY 3.0)
 legitimate hosts, balanced within each host label count (61,813 per class, registered-domain-disjoint split). The
 message v3 weights use the privacy-minimized SMS Spam Collection, half of Mishra & Soni (2022) and the synthetic Indian SMS dev half; its metrics are on real held-out messages including the Bangladesh 2025 set, so they are not comparable with v2's UCI-only numbers (see docs/MODEL_CARDS.md).
-The old Tranco composite and short-email mirror are not used. The image model (`satark-image-v2`) uses only
-licence-checked CC BY, CC0/public-domain and Apache-2.0 images, with a generator-disjoint test and a separate external
+The old Tranco composite and short-email mirror are not used. The image model (`satark-image-v3`) uses only
+licence-checked CC BY, CC0/public-domain, Apache-2.0 and CDLA-Permissive-2.0 images, with a generator-disjoint test and a separate external
 set; it is weak on unseen generator families and recompressed images (see `docs/MODEL_CARDS.md`). The candidate
 workflow uploads review branches; promotion remains a separate, tested code change.
 

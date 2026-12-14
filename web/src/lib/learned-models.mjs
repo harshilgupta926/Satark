@@ -6,7 +6,7 @@ import popularDomains from './models/popular-domains.json' with { type: 'json' }
 import messageModel from './models/message-v3.json' with { type: 'json' };
 import emailModel from './models/email-v3.json' with { type: 'json' };
 import pdfModel from './models/pdf-v2.json' with { type: 'json' };
-import imageModel from './models/image-v2.json' with { type: 'json' };
+import imageModel from './models/image-v3.json' with { type: 'json' };
 
 export const MODELS = { url: urlModel, url_full: urlFullModel, message: messageModel, email: emailModel, pdf: pdfModel, image: imageModel };
 

@@ -331,7 +331,10 @@ Bare-link results do not change.
   suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
   the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
 
-## satark-image-v3 — candidate (blocked by the gate's comparison rule; see below)
+## satark-image-v3 — AI-generated image signal (live; replaces v2, which is archived)
+
+- **Promotion:** passed `ml/promote.py` with the `--allow-regression` override, granted by the owner and recorded
+  in `ml/models/promotions.jsonl` with the reason below.
 
 - **Trainer:** `python ml/datasets/fetch_rapidata_generators.py`, then `python ml/train_image_v3.py`. It uses the
   same 67 pixel features and tree format as v2: 300 trees of depth 4, 221 KB.
@@ -365,7 +368,7 @@ Bare-link results do not change.
 - **Limitations:** this is still a weak signal. More than half of images from an unseen generator do not reach
   the high band, and resized or screenshotted real photos are flagged more often. It is not a verdict.
 
-## satark-image-v2 — AI-generated image signal
+## satark-image-v2 — AI-generated image signal (superseded by v3, archived)
 
 - **Task:** score whether an image looks AI-generated from 67 pixel statistics of a native-resolution
   centre crop (at most 512 x 512, origin on the 8-pixel grid, no resampling): co-occurrences of truncated first- and

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ModelArtifactTests(unittest.TestCase):
     def test_web_models_are_byte_identical_to_trained_models(self):
-        for name in ("url-host-v6.json", "message-v3.json", "email-v3.json", "pdf-v2.json", "pe-static-v1.json", "image-v2.json"):
+        for name in ("url-host-v6.json", "message-v3.json", "email-v3.json", "pdf-v2.json", "pe-static-v1.json", "image-v3.json"):
             self.assertEqual((ROOT / "ml/models" / name).read_bytes(), (ROOT / "web/src/lib/models" / name).read_bytes(), name)
 
     def test_parity_fixture_is_current(self):
@@ -18,7 +18,7 @@ class ModelArtifactTests(unittest.TestCase):
         self.assertEqual(build(), committed)
 
     def test_models_publish_provenance_and_heldout_metrics(self):
-        for name in ("email-v3.json", "pdf-v2.json", "image-v2.json"):
+        for name in ("email-v3.json", "pdf-v2.json", "image-v3.json"):
             model = json.loads((ROOT / "ml/models" / name).read_text())
             self.assertGreater(model["metrics"]["test_roc_auc"], 0.85)
             self.assertIn("split", model["training"], name)
@@ -27,16 +27,19 @@ class ModelArtifactTests(unittest.TestCase):
             self.assertLessEqual(model["thresholds"]["elevated"], model["thresholds"]["high"], name)
 
     def test_image_model_publishes_external_and_generator_disjoint_evidence(self):
-        model = json.loads((ROOT / "ml/models/image-v2.json").read_text())
-        report = json.loads((ROOT / "evaluation/image_model_report.json").read_text())
+        model = json.loads((ROOT / "ml/models/image-v3.json").read_text())
+        report = json.loads((ROOT / "evaluation/image-v3-same-test.json").read_text())
         from ml.image_features import FEATURE_NAMES
         self.assertEqual(model["feature_names"], FEATURE_NAMES)
-        self.assertGreaterEqual(model["metrics"]["external_roc_auc"], 0.75)
-        self.assertLessEqual(model["metrics"]["external_at_high_threshold"]["false_positive_rate"], 0.05)
-        self.assertEqual(model["metrics"]["test_roc_auc"], report["held_out_test"]["roc_auc"])
         self.assertEqual(model["thresholds"], report["thresholds"])
-        self.assertIn("leave_one_generator_out", report)
-        self.assertLess(len((ROOT / "ml/models/image-v2.json").read_bytes()), 1_000_000)
+        result = report["results"]["satark-image-v3 candidate"]
+        self.assertAlmostEqual(model["metrics"]["test_roc_auc"], result["test/original"]["roc_auc"], places=4)
+        self.assertGreaterEqual(result["external/original"]["roc_auc"], 0.75)
+        self.assertLessEqual(result["external/original"]["real_high"], 0.05)
+        self.assertLessEqual(result["test/original"]["real_high"], 0.05)
+        # The test generator families must not appear among the training families.
+        self.assertFalse(set(result["test/original"]["by_family"]) & set(report["train_families"]))
+        self.assertLess(len((ROOT / "ml/models/image-v3.json").read_bytes()), 1_000_000)
 
     def test_model_registry_matches_production_artifacts(self):
         import hashlib

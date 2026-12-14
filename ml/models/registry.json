@@ -420,8 +420,8 @@
       "name": "satark-image-v2",
       "task": "image-ai-generated",
       "version": "2.0.0",
-      "status": "production",
-      "artifact": "ml/models/image-v2.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "b2cf2b91e4e1a0a6fd4c4eabcf459432fb922e42673b50a1f59b89aee6a4eca4",
       "artifact_bytes": 56069,
       "architecture": "Gradient-boosted trees (150 trees, depth 3) over 67 integer pixel-residual features of a native-resolution centre crop (max 512x512)",
@@ -439,7 +439,8 @@
         }
       },
       "previous_version": null,
-      "limitations": "Advisory signal from low-level pixel statistics; trained on a few generators; weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
+      "limitations": "Advisory signal from low-level pixel statistics; trained on a few generators; weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict.",
+      "archived_artifact": "ml/models/archive/image-v2.json"
     },
     {
       "name": "satark-url-host-v5",
@@ -566,6 +567,31 @@
       },
       "previous_version": "satark-message-v2",
       "limitations": "Advisory signal only; see docs/MODEL_CARDS.md."
+    },
+    {
+      "name": "satark-image-v3",
+      "task": "image-ai-generated",
+      "version": "3.0.0",
+      "status": "production",
+      "artifact": "ml/models/image-v3.json",
+      "sha256": "a3bd37f5ea21e57eedbebcd8afa1f706b2d9e7be24327a50635cf8e57cbb83fb",
+      "artifact_bytes": 220876,
+      "architecture": "Gradient-boosted trees (300 trees, depth 4) over 67 integer pixel-residual features of a native-resolution centre crop (max 512x512)",
+      "training_dataset": "CommonCatalog CC-BY Flickr photos (CC BY) and PD12M (public domain/CC0) vs Open Image Preferences SD 3.5/FLUX.1-dev (Apache-2.0), DiffusionDB (CC0-1.0), Rapidata mixed (Apache-2.0) and Rapidata per-model sets (CDLA-Permissive-2.0)",
+      "thresholds": {
+        "elevated": 1.393485,
+        "high": 2.356397
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.9303,
+          "recall_high": 0.4308176100628931,
+          "fpr_high": 0.013297872340425532
+        }
+      },
+      "previous_version": "satark-image-v2",
+      "limitations": "Advisory signal from low-level pixel statistics. Weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
     }
   ]
 }
