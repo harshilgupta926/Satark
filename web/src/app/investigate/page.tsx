@@ -197,8 +197,8 @@ export default function InvestigatePage() {
       setError('Could not read the email file.');
       return;
     }
-    if (!parsed.ok) {
-      setError(parsed.error || 'Could not parse the email file.');
+    if (!parsed.ok || !('from' in parsed)) {
+      setError(('error' in parsed && parsed.error) || 'Could not parse the email file.');
       return;
     }
     setEmlInfo({
