@@ -23,6 +23,38 @@ def band(model, s):
     return "high" if s >= model["thresholds"]["high"] else "elevated" if s >= model["thresholds"]["elevated"] else "low"
 
 
+def image_pixel_cases():
+    """Seeded generated RGB images (no dataset content) with Python features and scores, for JS parity."""
+    import base64
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    from ml.image_features import crop_box, extract_features
+    from ml.inference import score_image
+
+    rng = np.random.default_rng(20261213)
+    cases = []
+    for i, (w, h, quality) in enumerate([(96, 80, None), (130, 97, 90), (64, 64, 60), (200, 72, 75)]):
+        yy, xx = np.mgrid[0:h, 0:w]
+        base = np.stack([(xx * (3 + i)) % 256, (yy * 5 + xx) % 256, ((xx ^ yy) * 7) % 256], axis=2).astype(np.int64)
+        img = np.clip(base + rng.integers(-12, 13, size=base.shape), 0, 255).astype(np.uint8)
+        if quality:
+            buf = io.BytesIO()
+            Image.fromarray(img).save(buf, format="JPEG", quality=quality)
+            img = np.asarray(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"), dtype=np.uint8)
+        x0, y0, cw, ch = crop_box(w, h)
+        crop = img[y0:y0 + ch, x0:x0 + cw]
+        rgba = np.concatenate([crop, np.full((ch, cw, 1), 255, np.uint8)], axis=2)
+        features = extract_features(img)
+        scored = score_image(features)
+        cases.append({"width": w, "height": h, "crop": [int(x0), int(y0), int(cw), int(ch)],
+                      "rgba_base64": base64.b64encode(rgba.tobytes()).decode("ascii"),
+                      "features": features, "score": scored["score"], "band": scored["band"]})
+    return cases
+
+
 def build():
     url_path = ROOT / "ml/models/url-host-v4.json"
     message_path = ROOT / "ml/models/message-v2.json"
@@ -59,12 +91,7 @@ def build():
         vec = [float(c[k]) for k in pm["feature_names"]]
         s = P2.score_gbdt_json(pm, vec)
         pdfs.append({"stats": c, "score": s, "band": band(pm, s)})
-    img_cases = [
-        {"width": 1024, "height": 1024, "elaMean": 2.1, "elaStd": 2.4, "elaHighRatio": 0.01, "lapMean": 10.0, "lapStd": 12.0, "flatRatio": 0.35, "satMean": 0.45},
-        {"width": 1920, "height": 1080, "elaMean": 6.5, "elaStd": 7.0, "elaHighRatio": 0.12, "lapMean": 28.0, "lapStd": 35.0, "flatRatio": 0.12, "satMean": 0.25},
-    ]
-    # Image feature extraction remains available for research, but no learned image model is shipped.
-    images = [{"stats": c} for c in img_cases]
+    images = image_pixel_cases()
     return {"hosts": hosts, "messages": msgs, "pdfs": pdfs, "images": images}
 
 

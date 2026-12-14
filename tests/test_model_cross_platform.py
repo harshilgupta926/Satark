@@ -52,15 +52,15 @@ def corpus():
         s.update(pdfsizeKb=rnd.choice([3.5, 12, 80, 400, 2000]), pages=rnd.choice([-1, 0, 1, 3, 20]), obj=rnd.randint(0, 800))
         s["endobj"] = s["obj"] + rnd.choice([0, 0, 0, 3]); s["stream"] = rnd.randint(0, 200); s["endstream"] = s["stream"] + rnd.choice([0, 0, 4])
         pdfs.append(s)
+    from ml.image_features import FEATURE_NAMES
     images = []
-    for _ in range(200):
-        images.append({"width": rnd.choice([320, 512, 1024, 1920, 2048, 4096]), "height": rnd.choice([320, 512, 1024, 1080, 2048]),
-                       "elaMean": rnd.uniform(0, 20), "elaStd": rnd.uniform(0, 20), "elaHighRatio": rnd.random() * 0.5,
-                       "lapMean": rnd.uniform(0, 80), "lapStd": rnd.uniform(0, 80), "flatRatio": rnd.random(), "satMean": rnd.random()})
-    images.append({"width": 0, "height": 10, "elaMean": 1, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
-    images.append({"width": 10, "height": 10, "elaMean": 999, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
-    images.append({"width": True, "height": 10, "elaMean": 1, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
-    images.append({"width": 10, "height": 10, "elaMean": True, "elaStd": 1, "elaHighRatio": 0, "lapMean": 1, "lapStd": 1, "flatRatio": 0, "satMean": 0})
+    irnd = random.Random(20261213)  # separate stream so the URL corpus below is unchanged
+    for _ in range(200):  # feature vectors spanning and exceeding the realistic ranges
+        images.append([irnd.choice([0.0, irnd.random(), irnd.uniform(0, 3), irnd.uniform(0, 400)]) for _ in FEATURE_NAMES])
+    images.append([0.1] * (len(FEATURE_NAMES) - 1))
+    images.append([0.1] * (len(FEATURE_NAMES) - 1) + [None])
+    images.append([0.1] * (len(FEATURE_NAMES) - 1) + [True])
+    images.append("not features")
     urls = ["", "bad url", "example.com", "https://www.bbc.co.uk/news/world-123456", "HTTP://User:Pw@Host.Example:8080/A/B?x=1#frag",
             "http://[::1]/x", "http://[bad/x", "https://example.com/%zz%41%e2%82%ac?q=%41%zz&k%65y=v+w&&=&a",
             "https://exämple.com/x", "https://example.com/ünïcode/路径?名=値", "https://example.com//double//slash/",
@@ -110,20 +110,72 @@ class CrossPlatformInference(unittest.TestCase):
                 if j["version"] is not None:
                     self.assertEqual(p["version"], j["version"], label)
                 compared[group] += 1
-        # Image inference is withheld, so both platforms must return None for every image; the active models must
-        # actually be compared on (nearly) the whole corpus rather than skipped.
-        self.assertEqual(compared["images"], 0)
+        # Every active model must actually be compared on (nearly) the whole corpus rather than skipped.
+        self.assertEqual(compared["images"], 200)
         self.assertGreater(compared["hosts"], 250)
         self.assertGreater(compared["urls"], 350)
         self.assertGreater(compared["messages"], 290)
         self.assertEqual(compared["pdfs"], len(data["pdfs"]))
 
-    def test_image_inference_remains_withheld_while_url_and_sms_models_are_active(self):
+    def test_image_features_and_scores_match_from_raw_pixels(self):
+        """Same pixels in, identical features and scores out: covers preprocessing, not just the scorer."""
+        import io
+
+        import numpy as np
+        from PIL import Image
+
+        from ml.image_features import crop_box, extract_features
+        from ml.inference import score_image
+
+        rng = np.random.default_rng(7)
+        cases, expected = [], []
+        for w, h, quality in [(64, 64, None), (700, 300, None), (530, 777, 85), (1024, 600, 55), (90, 500, 95), (63, 400, None)]:
+            img = rng.integers(0, 256, (h, w, 3), dtype=np.uint8)
+            img = (img // 32 * 32 + np.arange(w)[None, :, None] % 32).astype(np.uint8)  # structure plus noise
+            if quality:
+                buf = io.BytesIO()
+                Image.fromarray(img).save(buf, format="JPEG", quality=quality)
+                img = np.asarray(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"), dtype=np.uint8)
+            box = crop_box(w, h)
+            if box is None:
+                cases.append({"w": w, "h": h, "box": None})
+                expected.append(None)
+                continue
+            x0, y0, cw, ch = box
+            rgba = np.concatenate([img[y0:y0 + ch, x0:x0 + cw], np.full((ch, cw, 1), 255, np.uint8)], axis=2)
+            cases.append({"w": w, "h": h, "box": [x0, y0, cw, ch], "rgba": rgba.ravel().tolist()})
+            feats = extract_features(img)
+            expected.append({"features": feats, "score": score_image(feats)["score"]})
+        js = """
+import { extractProvenanceFeatures, provenanceCropBox } from %r;
+import { scoreImage } from %r;
+import { readFileSync } from 'node:fs';
+const c = JSON.parse(readFileSync(0, 'utf8'));
+console.log(JSON.stringify(c.map((k) => {
+  const b = provenanceCropBox(k.w, k.h);
+  if (!b) return { box: null };
+  const f = extractProvenanceFeatures(Uint8ClampedArray.from(k.rgba), b.width, b.height);
+  return { box: [b.x, b.y, b.width, b.height], features: f, score: scoreImage(f).score };
+})));
+""" % ((ROOT / "web/src/lib/image-provenance.mjs").as_uri(), (ROOT / "web/src/lib/learned-models.mjs").as_uri())
+        out = subprocess.run([NODE, "--input-type=module", "-e", js], input=json.dumps(cases), capture_output=True,
+                             text=True, check=True, timeout=300)
+        for case, want, got in zip(cases, expected, json.loads(out.stdout), strict=True):
+            self.assertEqual(case["box"], got["box"])
+            if want is None:
+                continue
+            self.assertEqual(want["features"], got["features"], f"{case['w']}x{case['h']}")
+            self.assertEqual(want["score"], got["score"])
+
+    def test_inference_abstains_on_invalid_input_while_models_are_active(self):
+        from ml.image_features import FEATURE_NAMES
         from ml.inference import score_host, score_image, score_message
-        valid = {"width": 128, "height": 128, "elaMean": 3, "elaStd": 4, "elaHighRatio": 0.03,
-                 "lapMean": 10, "lapStd": 12, "flatRatio": 0.4, "satMean": 0.5}
-        self.assertIsNone(score_image(valid))
-        self.assertIsNone(score_image({**valid, "width": True}))
+        valid = [0.1] * len(FEATURE_NAMES)
+        self.assertIsNotNone(score_image(valid))
+        self.assertIsNotNone(score_image(dict(zip(FEATURE_NAMES, valid))))
+        self.assertIsNone(score_image(valid[:-1]))
+        self.assertIsNone(score_image([*valid[:-1], True]))
+        self.assertIsNone(score_image([*valid[:-1], float("nan")]))
         self.assertIsNotNone(score_host("example.com"))
         self.assertIsNone(score_host("bad host"))
         self.assertIsNotNone(score_message("Verify your account password now"))

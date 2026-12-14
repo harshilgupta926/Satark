@@ -6,8 +6,9 @@ import popularDomains from './models/popular-domains.json' with { type: 'json' }
 import messageModel from './models/message-v2.json' with { type: 'json' };
 import emailModel from './models/email-v2.json' with { type: 'json' };
 import pdfModel from './models/pdf-v2.json' with { type: 'json' };
+import imageModel from './models/image-v2.json' with { type: 'json' };
 
-export const MODELS = { url: urlModel, url_full: urlFullModel, message: messageModel, email: emailModel, pdf: pdfModel };
+export const MODELS = { url: urlModel, url_full: urlFullModel, message: messageModel, email: emailModel, pdf: pdfModel, image: imageModel };
 
 // Messages shorter than this are scored by the SMS model, longer ones by the email model.
 export const EMAIL_MIN_CHARS = 300;
@@ -274,14 +275,14 @@ export function pdfFeatures(stats) {
   return features;
 }
 
-function scorePdfGbdt(model, features) {
+function scoreGbdt(model, features) {
   let score = model.init_logit;
   for (const tree of model.trees) {
     let nodeIndex = 0;
     let steps = 0;
     while (steps++ <= tree.length) {
       const node = tree[nodeIndex];
-      if (!Array.isArray(node) || node.length !== 5) throw new Error('Invalid PDF GBDT tree node.');
+      if (!Array.isArray(node) || node.length !== 5) throw new Error('Invalid GBDT tree node.');
       const [featureIndex, threshold, leftIndex, rightIndex, value] = node;
       if (featureIndex < 0) {
         score += model.learning_rate * value;
@@ -289,11 +290,11 @@ function scorePdfGbdt(model, features) {
       }
       if (!Number.isInteger(featureIndex) || featureIndex >= features.length ||
           !Number.isInteger(leftIndex) || !Number.isInteger(rightIndex)) {
-        throw new Error('Invalid PDF GBDT feature or child index.');
+        throw new Error('Invalid GBDT feature or child index.');
       }
       nodeIndex = features[featureIndex] <= threshold ? leftIndex : rightIndex;
-      if (nodeIndex < 0 || nodeIndex >= tree.length) throw new Error('PDF GBDT child index is out of range.');
-      if (steps === tree.length) throw new Error('PDF GBDT tree traversal exceeded its node bound.');
+      if (nodeIndex < 0 || nodeIndex >= tree.length) throw new Error('GBDT child index is out of range.');
+      if (steps === tree.length) throw new Error('GBDT tree traversal exceeded its node bound.');
     }
   }
   const band = score >= model.thresholds.high ? 'high' : score >= model.thresholds.elevated ? 'elevated' : 'low';
@@ -303,36 +304,21 @@ function scorePdfGbdt(model, features) {
 export function scorePdf(stats) {
   const features = pdfFeatures(stats);
   if (!features) return null;
-  return { ...scorePdfGbdt(MODELS.pdf, features), model: 'pdf', version: MODELS.pdf.name };
+  return { ...scoreGbdt(MODELS.pdf, features), model: 'pdf', version: MODELS.pdf.name };
 }
 
-export function imageTokens(stats) {
-  const out = new Set();
-  if (!stats || typeof stats !== 'object') return out;
-  const { width, height, elaMean, elaStd, elaHighRatio, lapMean, lapStd, flatRatio, satMean } = stats;
-  const finiteIn = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
-  if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1 || width * height > 40_000_000 ||
-      !finiteIn(elaMean, 0, 255) || !finiteIn(elaStd, 0, 255) || !finiteIn(elaHighRatio, 0, 1) ||
-      !finiteIn(lapMean, 0, 1020) || !finiteIn(lapStd, 0, 1020) || !finiteIn(flatRatio, 0, 1) || !finiteIn(satMean, 0, 1)) return out;
-  out.add('@ela_m' + bucket(elaMean, [2.0, 4.5, 8.0, 14.0]));
-  out.add('@ela_s' + bucket(elaStd, [2.5, 5.0, 9.0, 15.0]));
-  out.add('@ela_h' + bucket(elaHighRatio, [0.01, 0.05, 0.15, 0.35]));
-  out.add('@lap_m' + bucket(lapMean, [6.0, 14.0, 26.0, 45.0]));
-  out.add('@lap_s' + bucket(lapStd, [8.0, 18.0, 32.0, 55.0]));
-  out.add('@flat' + bucket(flatRatio, [0.05, 0.18, 0.40, 0.70]));
-  out.add('@sat' + bucket(satMean, [0.15, 0.30, 0.50, 0.72]));
-  if (width > 0 && width === height) out.add('@square');
-  if ([512, 768, 1024, 1536, 2048].includes(width) || [512, 768, 1024, 1536, 2048].includes(height)) out.add('@pow2_dim');
-  if (Math.max(width, height) >= 1600) out.add('@high_res');
-  else if (Math.max(width, height) > 0 && Math.max(width, height) <= 600) out.add('@low_res');
-  return out;
-}
-
-export function scoreImage(_stats) {
-  // No image model is shipped: the previous artifact's dataset provenance and licence
-  // were not documented. Keep the image workflow limited to deterministic measurements
-  // until a licensed, source-held-out candidate passes the promotion gate.
-  return null;
+/**
+ * Score image-provenance features (see image-provenance.mjs; an array in feature order or an object keyed by name).
+ * Returns null, meaning no signal, for missing or non-finite features. A result is a signal, never a verdict.
+ */
+export function scoreImage(features) {
+  const names = MODELS.image.feature_names;
+  let values;
+  if (Array.isArray(features)) values = features;
+  else if (features && typeof features === 'object') values = names.map((name) => features[name]);
+  else return null;
+  if (values.length !== names.length || values.some((v) => typeof v !== 'number' || !Number.isFinite(v))) return null;
+  return { ...scoreGbdt(MODELS.image, values), model: 'image', version: MODELS.image.name };
 }
 
 export function modelSummary() {

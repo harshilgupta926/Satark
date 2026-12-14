@@ -1,8 +1,8 @@
 """Python inference for SATARK's currently approved advisory models.
 
-The active set includes URL-hostname, short-message, email, PDF-structure and static Windows-PE advisory models. Image learned scoring
-abstains until its training-data provenance and licence gates are satisfied. Every abstention is no signal, never a
-safe verdict.
+The active set includes URL-hostname, full-URL, short-message, email, PDF-structure, static Windows-PE and
+image-provenance advisory models. Every abstention is no signal, never a safe verdict, and every score is a signal,
+never a verdict.
 """
 from __future__ import annotations
 
@@ -22,7 +22,8 @@ from ml import pe_features as _pe
 MODEL_DIR = Path(__file__).resolve().parent / "models"
 EMAIL_MIN_CHARS = 300
 _FILES = {"url": "url-host-v4.json", "url_full": "url-full-v1.json", "message": "message-v2.json", "email": "email-v2.json",
-          "pdf": "pdf-v2.json", "pe": "pe-static-v1.json"}
+          "pdf": "pdf-v2.json", "pe": "pe-static-v1.json",
+          "image": "image-v2.json"}
 
 
 @lru_cache(maxsize=None)
@@ -109,6 +110,30 @@ def score_pe(data: bytes) -> dict[str, Any] | None:
     return {"score": score, "band": band, "model": "pe", "version": model["name"]}
 
 
-def score_image(_stats: dict[str, Any]) -> None:
-    """No image model is shipped pending licensed provenance and source-held-out validation."""
-    return None
+def score_image(features: Any) -> dict[str, Any] | None:
+    """Score image-provenance features (ml/image_features.py order, or a dict keyed by feature name).
+
+    Returns None (no signal) for missing, non-numeric or non-finite features.
+    """
+    model = load_model("image")
+    names = model["feature_names"]
+    if isinstance(features, dict):
+        values = [features.get(name) for name in names]
+    elif isinstance(features, (list, tuple)):
+        values = list(features)
+    else:
+        return None
+    if len(values) != len(names) or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+        return None
+    score = _pdf.score_gbdt_json(model, [float(v) for v in values])
+    band = "high" if score >= model["thresholds"]["high"] else "elevated" if score >= model["thresholds"]["elevated"] else "low"
+    return {"score": score, "band": band, "model": "image", "version": model["name"]}
+
+
+def score_image_pixels(rgb: Any) -> dict[str, Any] | None:
+    """Score an H x W x 3 uint8 array using the same centre crop and features as the browser."""
+    from ml.image_features import extract_features
+
+    features = extract_features(rgb)
+    return None if features is None else score_image(features)
