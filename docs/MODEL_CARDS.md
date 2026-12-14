@@ -63,6 +63,8 @@ training is separate from production inference; no workflow promotes a candidate
   | 20,000 popular homepages | 1.1% | 0.6% |
 
   Of 100 URLs for 20 well-known sites, one (`zomato.com/login`) reaches the elevated band and none the high band.
+- **Re-check on fresh real data (2026-12-14), worse than the table above:** a new Common Crawl sample (CC-MAIN-2026-43, shards 40, 120, 200 and 280; held-out domains only) puts 6.8% of 2,745 genuine deep links and 4.3% of 1,057 genuine sign-in/account pages in the high band. The figures above came from the model's own collection run and were optimistic; read about 4–7% as the current estimate. On 20,000 live phishing links from Phishing.Database (`phishing-links-ACTIVE`, 2026-12-14), 56.6% reach the high band and 18.2% the elevated band. In the product a high-band link alone is a medium sign, so a bare phishing link rarely reaches a score of 40; raising its weight waits for a model with fewer false alarms.
+- **Candidate v2 (not shipped):** adding 200,000 live-feed phishing URLs gave ROC-AUC 0.9549 on its domain-disjoint test split, but 6.3% high-band false alarms on the fresh genuine links above, no better than v1. Too few genuine deep links (3,733 with a path after balancing) limit it; a larger Common Crawl collection is the next step.
 - **Problems found and fixed during development:**
   - A trailing slash alone first scored as phishing, because training homepages had none.
   - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
