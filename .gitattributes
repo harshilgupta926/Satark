@@ -11,3 +11,6 @@
 # Raw datasets are stored byte-for-byte as published (some upstream files use
 # CRLF) and recorded in ml/datasets/manifest.json.
 ml/datasets/raw/** -text
+
+# Pickle fixtures are exact byte streams; never convert line endings.
+web/tests/fixtures/pickle/*.bin binary
