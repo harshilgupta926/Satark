@@ -14,6 +14,18 @@ const MAX_OCR_PIXELS_PER_PAGE = 2_500_000;
 
 type LocalSignal = { label: string; detail: string };
 type ModelSignal = { model: string; band: string; score: number; version: string };
+type PdfStructure = {
+  isPdf: boolean;
+  keywords: Array<{ name: string; count: number; obfuscated: number }>;
+  uris: Array<{ object: number; uri: string; truncated: boolean; check: { ok: boolean; summary: string; findings: Array<{ severity: string; title: string }> } }>;
+  launches: Array<{ object: number; targets: Array<{ label: string; text: string; truncated: boolean }> }>;
+  scripts: Array<{ object: number; source: string; text: string; truncated: boolean; note: string }>;
+  objectStreams: number;
+  limited: string[];
+};
+
+// Keywords that point at active content or hidden structure; the rest describe ordinary layout.
+const NOTABLE_KEYWORDS = new Set(['/Encrypt', '/ObjStm', '/JS', '/JavaScript', '/AA', '/OpenAction', '/AcroForm', '/JBIG2Decode', '/RichMedia', '/Launch', '/EmbeddedFile', '/XFA', '/Colors > 2^24']);
 type Extraction = {
   name: string;
   kind: 'PDF' | 'Text document';
@@ -27,6 +39,7 @@ type Extraction = {
   pdfModel: ModelSignal | null;
   textModel: ModelSignal | null;
   structuralFlags: string[];
+  structure: PdfStructure | null;
   ocrAttempted: boolean;
   ocrPages: number;
   ocrPartial: boolean;
@@ -65,6 +78,76 @@ function extractPlainText(text: string) {
   return text.replace(/\u0000/g, '').replace(/\r\n?/g, '\n').trim();
 }
 
+function PdfStructurePanel({ structure, showAll, onToggle }: { structure: PdfStructure; showAll: boolean; onToggle: () => void }) {
+  const rows = showAll ? structure.keywords : structure.keywords.filter(item => item.count > 0);
+  const notable = structure.keywords.filter(item => item.count > 0 && (NOTABLE_KEYWORDS.has(item.name) || item.obfuscated > 0)).length;
+  return (
+    <div className="pdf-structure">
+      <div className="panel-heading document-findings-heading">
+        <div><div className="panel-kicker">PDF structure</div><h3 id="pdf-structure-heading">Keywords, links and scripts</h3></div>
+        <span className="pill">{notable} TO CHECK</span>
+      </div>
+      <p className="hint">These are structural signals, not a verdict. Many safe PDFs have links, forms or scripts.</p>
+      {structure.isPdf ? (
+        <table className="pdf-keyword-table">
+          <caption className="sr-only">PDFiD-style keyword counts from the raw file</caption>
+          <thead><tr><th scope="col">Keyword</th><th scope="col">Count</th><th scope="col">Hex-coded</th></tr></thead>
+          <tbody>
+            {rows.map(item => (
+              <tr key={item.name} className={item.count > 0 && (NOTABLE_KEYWORDS.has(item.name) || item.obfuscated > 0) ? 'is-notable' : undefined}>
+                <th scope="row"><code>{item.name}</code></th>
+                <td>{item.count}</td>
+                <td>{item.obfuscated || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="hint">No PDF header in the first 1 KB, so no keywords were counted.</p>}
+      <button type="button" className="text-disclosure" aria-expanded={showAll} onClick={onToggle}>
+        {showAll ? 'Show only keywords found' : `Show all ${structure.keywords.length} keywords`} <span>{showAll ? '−' : '+'}</span>
+      </button>
+
+      {structure.uris.length > 0 && <div className="pdf-structure-list">
+        <h4>Links ({structure.uris.length})</h4>
+        <ul>
+          {structure.uris.map(item => (
+            <li key={item.object + item.uri}>
+              <code>{item.uri}{item.truncated ? '…' : ''}</code>
+              <span>{!item.check.ok ? item.check.summary : item.check.findings.length ? item.check.findings.map(finding => finding.title).join(' · ') : 'No link warning signs.'}</span>
+            </li>
+          ))}
+        </ul>
+      </div>}
+
+      {structure.launches.length > 0 && <div className="pdf-structure-list">
+        <h4>Launch actions ({structure.launches.length})</h4>
+        <ul>
+          {structure.launches.map(item => (
+            <li key={item.object}>
+              {item.targets.length ? item.targets.map(target => <span key={target.label}>{target.label}: <code>{target.text}{target.truncated ? '…' : ''}</code></span>) : <span>No target named.</span>}
+              <span>Opens a program or file outside the PDF reader.</span>
+            </li>
+          ))}
+        </ul>
+      </div>}
+
+      {structure.scripts.length > 0 && <div className="pdf-structure-list">
+        <h4>JavaScript ({structure.scripts.length})</h4>
+        <p className="hint">Shown as plain text. It is not run.</p>
+        {structure.scripts.map((item, index) => (
+          <div key={item.object + '-' + index}>
+            <span className="hint">Object {item.object}, {item.source === 'stream' ? 'stream' : 'string'}{item.note ? ` · ${item.note}` : ''}{item.truncated ? ' · cut short' : ''}</span>
+            {item.text ? <pre className="pdf-script-text">{item.text}</pre> : null}
+          </div>
+        ))}
+      </div>}
+
+      {structure.objectStreams > 0 && <p className="hint">Also looked inside {structure.objectStreams} compressed object stream{structure.objectStreams === 1 ? '' : 's'}.</p>}
+      {structure.limited.length > 0 && <p className="hint">Limit reached for {structure.limited.join(', ')}. Not everything is listed.</p>}
+    </div>
+  );
+}
+
 export default function PdfReviewPage() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,6 +156,7 @@ export default function PdfReviewPage() {
   const [result, setResult] = useState<Extraction | null>(null);
   const [search, setSearch] = useState('');
   const [showText, setShowText] = useState(false);
+  const [showAllKeywords, setShowAllKeywords] = useState(false);
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<number | null>(null);
   const [ocrProgressLabel, setOcrProgressLabel] = useState('');
@@ -104,6 +188,7 @@ export default function PdfReviewPage() {
     setResult(null);
     setSearch('');
     setShowText(false);
+    setShowAllKeywords(false);
   }
 
   async function extract() {
@@ -149,6 +234,7 @@ export default function PdfReviewPage() {
 
       let pdfModel: ModelSignal | null = null;
       const structuralFlags: string[] = [];
+      let structure: PdfStructure | null = null;
 
       if (isPdf) {
         const bytes = new Uint8Array(buffer);
@@ -158,6 +244,9 @@ export default function PdfReviewPage() {
         // Extract raw-byte statistics before PDF.js can transfer/detach `bytes`.
         const { extractPdfStats, scorePdf } = await import('../../lib/learned-models.mjs');
         const pdfStats = extractPdfStats(bytes);
+        // PDFiD-style keyword counts and action lists, read from the raw bytes as inert data.
+        const { inspectPdfStructure } = await import('../../lib/pdf-structure.mjs');
+        structure = await inspectPdfStructure(bytes) as PdfStructure;
 
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
@@ -231,6 +320,7 @@ export default function PdfReviewPage() {
         pdfModel,
         textModel,
         structuralFlags,
+        structure,
         ocrAttempted: false,
         ocrPages: 0,
         ocrPartial: false,
@@ -407,6 +497,12 @@ export default function PdfReviewPage() {
       'Warning signs found',
       ...(signals.length ? signals.map(item => `- ${item.label}: ${item.detail}`) : ['- No warning signs were found. This does not mean the document is safe.']),
       '',
+      ...(result.structure ? [
+        'PDF structure (structural signals, not a verdict)',
+        ...result.structure.keywords.filter(item => item.count > 0).map(item => `- ${item.name}: ${item.count}${item.obfuscated ? ` (${item.obfuscated} hex-coded)` : ''}`),
+        `- Links: ${result.structure.uris.length}; launch actions: ${result.structure.launches.length}; scripts: ${result.structure.scripts.length}`,
+        '',
+      ] : []),
       'Limitations',
       '- Analysis is a set of local text-pattern indicators, not a trained threat detector or a verdict.',
       '- Text extraction does not render all layout, images, attachments, annotations or active content.',
@@ -493,6 +589,7 @@ export default function PdfReviewPage() {
                   )}
                 </div>
               )}
+              {result.structure && <PdfStructurePanel structure={result.structure} showAll={showAllKeywords} onToggle={() => setShowAllKeywords(value => !value)} />}
               {result.truncated && <p className="notice-panel">The extraction was capped at 300,000 characters to keep processing bounded. Review the source document directly for omitted content.</p>}
               {result.kind === 'PDF' && !result.ocrAttempted && <div className="notice-panel">
                 <strong>Scanned pages?</strong> <span>Optionally run local English OCR on pages with little selectable text. It is capped at {MAX_OCR_PAGES} pages and recognition can be inaccurate.</span>
