@@ -67,6 +67,8 @@ const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|upda
 const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
 // Email models whose high band was validated on mail from unseen senders, years and companies.
 const STRONG_EMAIL_MODELS = new Set(['satark-email-v3']);
+// SMS models whose high band was validated on real messages from a source they never trained on.
+const STRONG_SMS_MODELS = new Set(['satark-message-v3']);
 const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
 
@@ -350,8 +352,11 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   // still needs a second, different warning.
   const ruleFired = signals.some(item => item.category !== 'learned-model');
   const strongEmail = learnedMessage?.model === 'email' && STRONG_EMAIL_MODELS.has(learnedMessage.version);
+  const strongSms = learnedMessage?.model === 'message' && STRONG_SMS_MODELS.has(learnedMessage.version);
   const wordingSeverity = learnedMessage?.band !== 'high' ? 'low'
-    : strongEmail ? 'high' : (ruleFired ? 'medium' : 'low');
+    : strongEmail ? 'high'
+    : strongSms ? (ruleFired ? 'high' : 'medium')
+    : (ruleFired ? 'medium' : 'low');
   if (learnedMessage && (learnedMessage.band === 'high' || (learnedMessage.band === 'elevated' && ruleFired))) signals.push({
     category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),
     severity: wordingSeverity, evidence: excerpt(input, 120),

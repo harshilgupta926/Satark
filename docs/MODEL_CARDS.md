@@ -108,6 +108,40 @@ training is separate from production inference; no workflow promotes a candidate
   - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
 - **Limitations:** lexical signal only; it does not visit the page or check reputation, and a phishing page on a popular site is not scored by the model. It is a review signal, not a verdict.
 
+## satark-message-v3 — candidate (blocked by the gate's recall rule; see below)
+
+- **Trainer:** `python ml/train_message_v3.py --with-synthetic`.
+- **Training data (all CC BY 4.0):** UCI SMS Spam Collection (random 90%); half of Mishra & Soni's SMS Phishing
+  Dataset (rows not already in UCI); the dev half (row_id 0-7) of Ridham115/indian-scam-sms-synthetic-audited,
+  which is LLM-written. Training on synthetic text is disclosed here, and every claim below rests on real messages.
+- **Held-out real test:** the other half of Mishra & Soni (real smishing and spam), and all 523 messages of
+  Ahmed & Islam's 2025 Bangladesh financial scams dataset (Mendeley 10.17632/znsk27yk3h.2, CC BY 4.0). These are
+  real English and Bangla messages, collected with consent, and no model trained on them.
+- **Same real messages, both models** (UCI left out because v2 trained on it; `evaluation/message-v3-matched-fpr.json`):
+
+  | | v2 (live) | v3 |
+  |---|---|---|
+  | ROC-AUC | 0.907 | 0.963 |
+  | Scams caught at 1% genuine false alarms | 51.7% | 63.8% |
+  | Scams caught at 5% genuine false alarms | 62.7% | 76.8% |
+  | Genuine messages at the model's own high band | 9.5% | 0.9% |
+  | Bangladesh set alone: ROC-AUC | 0.613 | 0.857 |
+  | Bangladesh set alone: genuine at high band | 19.6% | 1.0% |
+
+  On the synthetic Indian holdout half, ROC-AUC rises from 0.675 to 0.963, and genuine messages at the high band
+  fall from 47.5% to 9.1%. Per-source detail is in `evaluation/message-v3-same-test.json`.
+- **Why the gate blocks it:** the gate compares the candidate's recall at its own high threshold on its own test
+  (65.3%, a test that now includes the hard Bangladesh set) with v2's recall on v2's own easy UCI test (93.6%).
+  On the same messages v3 is better at every matched false-alarm rate, as shown above. Promotion needs the
+  `--allow-regression` override with that reason.
+- **In the product** (when live): its high band counts as a medium sign alone and a serious sign with a rule.
+  On the Indian synthetic holdout through `analyzeLocally`, scams at 40+ go from 45.1% to 53.8% while genuine
+  stays at 1.0%. Genuine messages with any warning fall from 48.3% to 21.4%. On the Bangladesh set, scams at 25+
+  go from about 13% to 19.4%, and genuine stays at 0.5%.
+- **Limitations:** the real South-Asian test is small (310 scam, 213 genuine) and from Bangladesh, not India. Its
+  messages are short, so rules rarely add to the model. No real labelled Indian SMS corpus with an open licence
+  was found.
+
 ## satark-message-v2 — short-message advisory
 
 - **Task:** score short English SMS-like text.
