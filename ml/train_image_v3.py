@@ -161,7 +161,7 @@ def main() -> int:
     real_va = s_va[y_va == 0]
     thresholds = {"elevated": round(float(np.quantile(real_va, 0.95)), 6), "high": round(float(np.quantile(real_va, 0.99)), 6)}
 
-    live = json.loads((ROOT / "ml" / "models" / "image-v2.json").read_text(encoding="utf-8"))
+    live = json.loads((ROOT / "ml" / "models" / "archive" / "image-v2.json").read_text(encoding="utf-8"))
 
     def block(model: dict, split: str, variant: str) -> dict:
         X, y, sel = mat(split, variant)
