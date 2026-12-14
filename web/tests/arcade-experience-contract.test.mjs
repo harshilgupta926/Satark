@@ -20,10 +20,10 @@ test('SATARK uses the pink-purple synthwave palette and local arcade typography'
 
 test('primary navigation stays compact while detail routes remain reachable', () => {
   const links = [...navigation.matchAll(/\{ href: '([^']+)', label: '([^']+)' \}/g)];
-  assert.equal(links.length, 4);
-  assert.deepEqual(links.map(([, , label]) => label), ['Protect', 'Command', 'Academy', 'Sensor']);
+  assert.equal(links.length, 5);
+  assert.deepEqual(links.map(([, , label]) => label), ['Check', 'FIRSTLIGHT', 'Cases', 'Academy', 'Sensor']);
   assert.match(navigation, /toolDetailRoutes\.has\(pathname\)/);
-  assert.match(navigation, /pathname === '\/cases' \|\| pathname === '\/reports'/);
+  assert.match(navigation, /link\.href === '\/cases' && \(pathname === '\/cases' \|\| pathname === '\/reports'\)/);
 });
 
 test('the arcade background stays decorative, reduced-motion aware and out of the way', () => {

@@ -207,7 +207,6 @@ export default function CasesPage() {
         {localMode.active
           ? <p className="lead">Create and track investigations. Your cases stay in this browser, with a history no one can quietly edit.</p>
           : <p className="lead">Create and track investigations with your team.</p>}
-        <DeviceWorkspacePanel />
 
         {!session ? (
           <section className="form-panel" aria-labelledby="case-access-title">
@@ -229,7 +228,7 @@ export default function CasesPage() {
           <>
             <section className="form-panel" aria-labelledby="case-workspace-heading">
               <div className="panel-heading">
-                <div><div className="panel-kicker">Persistent workspace</div><h2 id="case-workspace-heading">Investigation overview</h2></div>
+                <div><div className="panel-kicker">Your cases</div><h2 id="case-workspace-heading">Investigation overview</h2></div>
                 <span className="safe-chip"><ShieldCheck size={14} /> {localMode.active ? 'Stored on this device' : 'Server-authorized'}</span>
               </div>
               <div className="form-bottom case-toolbar">
@@ -338,6 +337,7 @@ export default function CasesPage() {
             </section>
           </>
         )}
+        <DeviceWorkspacePanel />
       </div>
     </main>
   );

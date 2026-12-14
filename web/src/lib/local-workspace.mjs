@@ -32,6 +32,7 @@ const SEVERITIES = ['unknown', 'info', 'low', 'medium', 'high', 'critical'];
 /** Path prefixes this module answers. Everything else goes to the network. */
 export const LOCAL_ROUTES = [
   '/api/auth/session', '/api/auth/refresh', '/api/auth/logout', '/api/auth/login', '/api/auth/signup', '/api/auth/mfa',
+  '/api/auth/password-reset', '/api/auth/email-verification',
   '/api/workspaces', '/api/cases', '/api/findings', '/api/reports', '/api/evidence', '/api/audit', '/api/firstlight/jobs',
 ];
 
