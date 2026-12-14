@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { RULES } from '../lib/detection-engine.mjs';
 import {
   ScanSearch, ShieldCheck, ScanLine, FileText, Image as ImageIcon, Film, FolderKanban, Terminal,
@@ -56,6 +56,8 @@ const WORLDS: Array<{ id: string; name: string; items: Cartridge[] }> = [
 
 export default function MissionSelect() {
   const root = useRef<HTMLDivElement>(null);
+  const tabs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [active, setActive] = useState(0);
 
   // Arrow keys move between cartridges, like a game-select screen. Tab order still works.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -77,29 +79,53 @@ export default function MissionSelect() {
     items[Math.min(items.length - 1, Math.max(0, next))]?.focus();
   }
 
+  // Left and right arrows on the world tabs switch worlds, as in the ARIA tabs pattern.
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const keys: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: WORLDS.length - 1 };
+    if (!(event.key in keys)) return;
+    event.preventDefault();
+    const next = (keys[event.key] + WORLDS.length) % WORLDS.length;
+    setActive(next);
+    tabs.current[next]?.focus();
+  }
+
+  const world = WORLDS[active];
   return (
     <section className="mission-select" id="missions" aria-labelledby="mission-title">
       <div className="mission-head">
         <div className="sentinel-overline">Mission select</div>
         <h2 id="mission-title">Choose your mission.</h2>
       </div>
-      <div ref={root} onKeyDown={onKeyDown}>
-        {WORLDS.map(world => (
-          <div className="world" key={world.id} aria-labelledby={'world-' + world.id}>
-            <h3 id={'world-' + world.id}><span>{world.name}</span></h3>
-            <div className="cart-row">
-              {world.items.map(({ level, title, text, href, tag, Icon }) => (
-                <a className="cart" href={href} key={title}>
-                  <span className="cart-level" aria-hidden="true">LV {level}</span>
-                  <span className="cart-icon" aria-hidden="true"><Icon size={22} /></span>
-                  <strong>{title}</strong>
-                  <span className="cart-text">{text}</span>
-                  <span className="cart-foot"><em>{tag}</em><span className="cart-go" aria-hidden="true">▶</span></span>
-                </a>
-              ))}
-            </div>
+      <div className="world-deck">
+        <div className="world-tabs" role="tablist" aria-label="Worlds">
+          {WORLDS.map((w, index) => {
+            const [number, name] = w.name.split(' · ');
+            return (
+              <button key={w.id} type="button" role="tab" id={'world-tab-' + w.id} aria-controls={'world-panel-' + w.id}
+                aria-selected={index === active} tabIndex={index === active ? 0 : -1}
+                ref={el => { tabs.current[index] = el; }}
+                className="world-tab" onClick={() => setActive(index)} onKeyDown={event => onTabKey(event, index)}>
+                <span className="world-tab-number">{number.replace('WORLD', 'World')}</span>
+                <span className="world-tab-name">{name.charAt(0) + name.slice(1).toLowerCase()}</span>
+                <span className="world-tab-count">{w.items.length} {w.items.length === 1 ? 'level' : 'levels'}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="world-stage" role="tabpanel" id={'world-panel-' + world.id} aria-labelledby={'world-tab-' + world.id}
+          ref={root} onKeyDown={onKeyDown} key={world.id}>
+          <div className="cart-row">
+            {world.items.map(({ level, title, text, href, tag, Icon }, i) => (
+              <a className="cart" href={href} key={title} style={{ '--deal': i } as CSSProperties}>
+                <span className="cart-level" aria-hidden="true">LV {level}</span>
+                <span className="cart-icon" aria-hidden="true"><Icon size={22} /></span>
+                <strong>{title}</strong>
+                <span className="cart-text">{text}</span>
+                <span className="cart-foot"><em>{tag}</em><span className="cart-go" aria-hidden="true">▶</span></span>
+              </a>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
     </section>
   );
