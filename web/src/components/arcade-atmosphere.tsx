@@ -9,7 +9,8 @@ export default function ArcadeAtmosphere() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduced = motionQuery.matches;
     const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
     if (!gl) return;
 
@@ -89,14 +90,22 @@ export default function ArcadeAtmosphere() {
     if (!reduced) frame = requestAnimationFrame(tick);
     window.addEventListener('resize', resize, { passive: true });
     const onVisibility = () => {
-      if (document.hidden && frame) cancelAnimationFrame(frame);
+      if (document.hidden && frame) { cancelAnimationFrame(frame); frame = 0; }
       else if (!document.hidden && !reduced && !frame) { started = performance.now(); frame = requestAnimationFrame(tick); }
     };
     document.addEventListener('visibilitychange', onVisibility);
+    // Follow the system setting live: calm the background as soon as reduced motion is turned on.
+    const onMotionChange = () => {
+      reduced = motionQuery.matches;
+      if (reduced) { if (frame) cancelAnimationFrame(frame); frame = 0; draw(0); }
+      else if (!frame && !document.hidden) { started = performance.now(); frame = requestAnimationFrame(tick); }
+    };
+    motionQuery.addEventListener('change', onMotionChange);
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
+      motionQuery.removeEventListener('change', onMotionChange);
       gl!.deleteBuffer(buffer);
       gl!.deleteProgram(program);
       gl!.deleteShader(vs); gl!.deleteShader(fs);
