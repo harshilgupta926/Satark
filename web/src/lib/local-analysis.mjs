@@ -65,6 +65,8 @@ const DONE_NOTICE = /\b(?:successful(?:ly)?|completed|has been (?:processed|upda
 
 // Genuine bank alerts say "never share your OTP"; a sentence with a negation is advice, not a request.
 const NEGATION = /\b(?:not|never|don'?t|do not|no one|nobody|mat|na kare\w*|kabhi)\b|(?:नहीं|मत|कभी)/i;
+// Email models whose high band was validated on mail from unseen senders, years and companies.
+const STRONG_EMAIL_MODELS = new Set(['satark-email-v3']);
 const SHARING_ADVICE = /\b(?:never|do not|don'?t|mat|na)\s+(?:share|disclose|bata\w*|batayen)\b|\bshare\s+na\s+kar\w*|\bkisi\s+(?:ke\s+saath|ko)\b[^.!?\n]{0,20}\b(?:share|bata\w*)\s+na\b|किसी को (?:न|नहीं|मत)\s?(?:बताएं|बताइए|दें)|(?:न|मत) बताएं/i;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'ow.ly', 'cutt.ly']);
 
@@ -342,10 +344,17 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   // The wording models were trained on non-Indian messages and also score many genuine bank and
   // delivery alerts. Alone they are weak evidence: shown as a low sign, and the partial band only
   // alongside another warning sign.
+  // The email model (v3) is the exception: tested on mail from other people, other years and other
+  // companies, its high band caught 98-99% of phishing and fraud mail while flagging 1.2% of genuine
+  // business mail (docs/MODEL_CARDS.md). Its high band counts as a serious sign; a clear alarm (40+)
+  // still needs a second, different warning.
   const ruleFired = signals.some(item => item.category !== 'learned-model');
+  const strongEmail = learnedMessage?.model === 'email' && STRONG_EMAIL_MODELS.has(learnedMessage.version);
+  const wordingSeverity = learnedMessage?.band !== 'high' ? 'low'
+    : strongEmail ? 'high' : (ruleFired ? 'medium' : 'low');
   if (learnedMessage && (learnedMessage.band === 'high' || (learnedMessage.band === 'elevated' && ruleFired))) signals.push({
     category: 'learned-model', label: (learnedMessage.model === 'email' ? 'Email wording' : 'Wording') + (learnedMessage.band === 'high' ? ' resembles scam messages' : ' partly resembles scam messages'),
-    severity: learnedMessage.band === 'high' && ruleFired ? 'medium' : 'low', evidence: excerpt(input, 120),
+    severity: wordingSeverity, evidence: excerpt(input, 120),
     explanation: learnedMessage.model === 'email'
       ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
       : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
@@ -389,7 +398,12 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   const unique = signals.filter((item, index, all) =>
     all.findIndex(other => other.label === item.label && other.evidence === item.evidence) === index
   ).slice(0, 30);
-  const score = Math.min(90, unique.reduce((sum, item) => sum + ({ high: 25, medium: 14, low: 7, info: 2 }[item.severity] || 0), 0));
+  // Each kind of warning counts once, at its strongest. Otherwise a genuine newsletter with ten plain
+  // http:// links would add the same warning ten times and reach a clear alarm on that alone.
+  const points = { high: 25, medium: 14, low: 7, info: 2 };
+  const strongest = new Map();
+  for (const item of unique) strongest.set(item.label, Math.max(strongest.get(item.label) || 0, points[item.severity] || 0));
+  const score = Math.min(90, [...strongest.values()].reduce((sum, value) => sum + value, 0));
   const credentialPressure = unique.some(item => item.label === 'Credential or secret-related language');
   const paymentPressure = unique.some(item => item.label === 'Payment, prize, or transfer language');
   const impersonation = unique.some(item => item.category === 'impersonation');

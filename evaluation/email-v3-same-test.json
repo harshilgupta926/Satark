@@ -1,0 +1,92 @@
+{
+  "test": "same held-out mail for both models; see ml/train_email_v3.py docstring",
+  "train_counts": {
+    "legit": 63494,
+    "phish": 4558,
+    "spam": 0
+  },
+  "results": [
+    {
+      "model": "satark-email-v2 (live)",
+      "by_source": {
+        "legit:CEAS_08": {
+          "count": 8163,
+          "elevated_or_high": 0.0845,
+          "high": 0.0213
+        },
+        "spam:CEAS_08": {
+          "count": 4107,
+          "elevated_or_high": 0.7719,
+          "high": 0.2734
+        },
+        "legit:Enron": {
+          "count": 12030,
+          "elevated_or_high": 0.1062,
+          "high": 0.0163
+        },
+        "spam:Enron": {
+          "count": 11430,
+          "elevated_or_high": 0.6587,
+          "high": 0.292
+        },
+        "phish:Nazario 2019-2022": {
+          "count": 505,
+          "elevated_or_high": 0.6059,
+          "high": 0.2337
+        },
+        "phish:Nigerian 2006+": {
+          "count": 1395,
+          "elevated_or_high": 0.843,
+          "high": 0.4953
+        }
+      },
+      "roc_auc_phish_vs_legit": 0.9227,
+      "phish_caught_at_1pct_legit_false_alarms": 0.3147,
+      "phish_caught_at_5pct_legit_false_alarms": 0.6674,
+      "enron_legit_count": 12030,
+      "phish_caught_at_1pct_enron_false_alarms": 0.3326,
+      "phish_caught_at_5pct_enron_false_alarms": 0.6642
+    },
+    {
+      "model": "satark-email-v3 candidate",
+      "by_source": {
+        "legit:CEAS_08": {
+          "count": 8163,
+          "elevated_or_high": 0.0725,
+          "high": 0.0228
+        },
+        "spam:CEAS_08": {
+          "count": 4107,
+          "elevated_or_high": 0.8298,
+          "high": 0.3328
+        },
+        "legit:Enron": {
+          "count": 12030,
+          "elevated_or_high": 0.0709,
+          "high": 0.012
+        },
+        "spam:Enron": {
+          "count": 11430,
+          "elevated_or_high": 0.6039,
+          "high": 0.4051
+        },
+        "phish:Nazario 2019-2022": {
+          "count": 505,
+          "elevated_or_high": 0.9921,
+          "high": 0.9802
+        },
+        "phish:Nigerian 2006+": {
+          "count": 1395,
+          "elevated_or_high": 0.9943,
+          "high": 0.9928
+        }
+      },
+      "roc_auc_phish_vs_legit": 0.9974,
+      "phish_caught_at_1pct_legit_false_alarms": 0.9821,
+      "phish_caught_at_5pct_legit_false_alarms": 0.9932,
+      "enron_legit_count": 12030,
+      "phish_caught_at_1pct_enron_false_alarms": 0.9874,
+      "phish_caught_at_5pct_enron_false_alarms": 0.9932
+    }
+  ]
+}

@@ -149,6 +149,65 @@ training is separate from production inference; no workflow promotes a candidate
 - **Limitations:** English wording signal only; does not validate sender identity, MIME structure, SPF, DKIM or DMARC.
   It is not a probability or verdict. Pair it with header and URL inspection.
 
+## satark-email-v3 — candidate (passes every gate check except the high-score leakage review)
+
+- **Trainer:** `python ml/extract_enron_users.py` then `python ml/train_email_v3.py`.
+- **Training data:** from the Zenodo "Phishing Email Curated Datasets" (CC BY 4.0): SpamAssassin, TREC 2006, TREC
+  2007, Ling, the lower sender-domain half of CEAS 2008, Nazario phishing from 2015-2018 and Nigerian fraud mail
+  from before 2006. Also the LLMGen GPT file (Apache-2.0), darkknight25 (MIT), and 53,593 business emails from 144
+  CMU Enron mailboxes (FERC release, SnowZeng/enron_mail mirror, Apache-2.0). The six Enron-Spam mailboxes are
+  excluded. Spam is not used as phishing. 63,494 genuine and 4,558 phishing emails in the fit set.
+- **Test (never used for training or thresholds):**
+  - all of Enron-Spam (other people's mailboxes)
+  - Nazario phishing from 2019-2022 (later years than training)
+  - Nigerian fraud from 2006 onward
+  - the upper sender-domain half of CEAS 2008
+
+  TREC 2005 is excluded because its genuine mail is Enron mail. Training mail that copies a test email, or opens
+  with the same 60 words, is dropped. Alarm levels are set on TREC 2006 genuine mail, which is kept out of
+  training.
+- **Corpus quirks removed:**
+  - Tokens that describe how a collection was gathered are dropped from the model: the collector's address,
+    years, encoding residue, mailing-list footers, the words "enron", "houston" and the 713 area code, and the
+    link marker (several corpora had their links stripped).
+  - MIME-encoded subject lines are decoded and email addresses removed before training.
+- **Same test, live v2 against v3** (`evaluation/email-v3-same-test.json`):
+
+  | | v2 (live) | v3 |
+  |---|---|---|
+  | ROC-AUC, phishing against genuine | 0.923 | 0.997 |
+  | Phishing caught at 1% genuine false alarms | 31.5% | 98.2% |
+  | Nazario 2019-2022, high band | 23.4% | 98.0% |
+  | Nigerian fraud 2006+, high band | 49.5% | 99.3% |
+  | Enron genuine, elevated or high / high | 10.6% / 1.6% | 7.1% / 1.2% |
+  | CEAS genuine, elevated or high / high | 8.5% / 2.1% | 7.3% / 2.3% |
+
+- **Copy check** (`ml/email_novelty_check.py`, `evaluation/email-v3-novelty.json`): test phishing with no similar
+  training email (word-set similarity below 0.3) is still caught at the high band 97.3% (Nazario, 368 emails) and
+  98.0% (Nigerian, 509 emails). v2 catches 21.7% and 38.3% of the same emails.
+- **Limitations:**
+  - The genuine mail is 2001-2008 business and mailing-list mail. Modern bank, delivery and shopping
+    notifications are not in the test, and those are the likeliest false alarms.
+  - The phishing test comes from one collector (Nazario) and one fraud family, so a modern targeted lure may
+    score lower.
+  - English only.
+
+## Scoring change: each kind of warning counts once
+
+On the CEAS genuine test mail the whole product (`analyzeLocally`) raised a clear alarm (score 40+) on 14.8% of
+emails. Almost all of these were mailing-list posts with several plain `http://` links, and each link added
+"Link is not encrypted" again. The score now counts each kind of warning once, at its strongest. Results after
+the change:
+
+| Test | Before | After |
+|---|---|---|
+| CEAS genuine, score 40+ | 14.8% | 2.6% |
+| Enron genuine, score 40+ | 0.14% | 0.07% |
+| Indian SMS holdout scams, score 40+ | 45.9% | 45.1% |
+| Indian SMS holdout genuine, score 40+ | 1.6% | 1.0% |
+
+Bare-link results do not change.
+
 ## satark-pdf-v2 — PDF structural advisory
 
 - **Task:** score 21 static PDF structural/action features extracted without executing JavaScript or unpacking embedded
