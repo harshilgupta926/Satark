@@ -265,6 +265,8 @@ export default function ImageReviewPage() {
   const [ocrError, setOcrError] = useState('');
   const [ocrResult, setOcrResult] = useState<{ text: string; band: string | null; model: string | null; urls: string[] } | null>(null);
   const previewRef = useRef('');
+  // OCR reads the file itself: the CSP (connect-src 'self') blocks fetching a blob: preview URL.
+  const fileRef = useRef<File | null>(null);
 
   useEffect(() => () => {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
@@ -275,16 +277,18 @@ export default function ImageReviewPage() {
     setOcrBusy(true);
     setOcrError('');
     setOcrResult(null);
-    type OcrWorker = { recognize: (src: string) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
+    type OcrWorker = { recognize: (src: string | File) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
     let worker: OcrWorker | null = null;
     try {
       const { createWorker } = await import('tesseract.js');
       worker = (await createWorker('eng', 1, {
-        workerPath: '/tesseract/worker.min.js',
-        corePath: '/tesseract/core',
-        langPath: '/tesseract/lang',
+        workerPath: '/satark-ocr/worker.min.js',
+        corePath: '/satark-ocr/core',
+        langPath: '/satark-ocr/lang/4.0.0_best_int',
+        gzip: true,
+        workerBlobURL: false,
       })) as unknown as OcrWorker;
-      const { data } = await worker.recognize(preview);
+      const { data } = await worker.recognize(fileRef.current ?? preview);
       const text = (data?.text || '').trim().slice(0, 6000);
       let band: string | null = null;
       let model: string | null = null;
@@ -345,6 +349,7 @@ export default function ImageReviewPage() {
         const aiSignal = await scoreAiSignal(bitmap);
         const objectUrl = URL.createObjectURL(file);
         previewRef.current = objectUrl;
+        fileRef.current = file;
         setPreview(objectUrl);
         setInspection({
           name: file.name.slice(0, 180),

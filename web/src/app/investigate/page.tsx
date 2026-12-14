@@ -309,7 +309,15 @@ export default function InvestigatePage() {
         <section className="form-panel" aria-labelledby="investigation-title">
           <h2 id="investigation-title">New investigation</h2>
           <p className="field-note">Your text is never sent to an outside AI or reputation service.</p>
-          <label htmlFor="eml-file">Email file (.eml or .msg, optional)</label>
+          <label htmlFor="content">Suspicious URL or message</label>
+          <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
+            maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
+          <label htmlFor="sender">Sender (optional)</label>
+          <input id="sender" type="text" value={sender} maxLength={40} autoComplete="off" spellCheck={false}
+            onChange={event => { setSender(event.target.value); setResult(null); }}
+            placeholder="AD-HDFCBK-S or a phone number" aria-describedby="sender-hint" />
+          <p className="hint" id="sender-hint">For an SMS, copy who it is from as your phone shows it.</p>
+          <label htmlFor="eml-file">Or upload an email (.eml or .msg)</label>
           <input id="eml-file" type="file" accept=".eml,.msg,message/rfc822,application/vnd.ms-outlook" disabled={busy} onChange={event => void loadEmlFile(event.target.files?.[0] ?? null)} />
           {emlInfo && (
             <div className="notice-panel" aria-label="Parsed email headers">
@@ -322,14 +330,6 @@ export default function InvestigatePage() {
               {emlInfo.urls.length > 0 && <p className="hint">Extracted URLs ({emlInfo.urls.length}): {emlInfo.urls.slice(0, 5).join(', ')}</p>}
             </div>
           )}
-          <label htmlFor="sender">Sender (optional)</label>
-          <input id="sender" type="text" value={sender} maxLength={40} autoComplete="off" spellCheck={false}
-            onChange={event => { setSender(event.target.value); setResult(null); }}
-            placeholder="AD-HDFCBK-S or a phone number" aria-describedby="sender-hint" />
-          <p className="hint" id="sender-hint">For an SMS, copy who it is from as your phone shows it.</p>
-          <label htmlFor="content">Suspicious URL or message</label>
-          <textarea id="content" value={input} onChange={event => { setInput(event.target.value); setError(''); setResult(null); }}
-            maxLength={12000} placeholder="Paste a suspicious URL or message here…" aria-describedby="content-hint" />
           <div className="form-bottom">
             <span className="hint" id="content-hint" aria-live="polite">{input.length.toLocaleString()} / 12,000 characters</span>
             <div className="form-actions">

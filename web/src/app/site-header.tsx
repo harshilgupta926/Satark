@@ -8,8 +8,9 @@ import { getActiveTenant, getSession, readStoredSession, SESSION_CHANGE_EVENT } 
 import { useLocalMode } from './local-workspace-panel';
 
 const links = [
-  { href: '/investigate', label: 'Protect' },
-  { href: '/firstlight', label: 'Command' },
+  { href: '/investigate', label: 'Check' },
+  { href: '/firstlight', label: 'FIRSTLIGHT' },
+  { href: '/cases', label: 'Cases' },
   { href: '/learn', label: 'Academy' },
   { href: '/native-sensor', label: 'Sensor' },
 ];
@@ -93,7 +94,7 @@ export default function SiteHeader() {
             const active = pathname === link.href
               || (link.href === '/firstlight' && pathname.startsWith('/firstlight/'))
               || (link.href === '/investigate' && toolDetailRoutes.has(pathname))
-              || (link.href === '/firstlight' && (pathname === '/cases' || pathname === '/reports'))
+              || (link.href === '/cases' && (pathname === '/cases' || pathname === '/reports'))
               || (link.href === '/learn' && learningRoutes.has(pathname));
             return (
               <Link key={link.href} href={link.href} className={active ? 'active' : undefined}
@@ -104,7 +105,7 @@ export default function SiteHeader() {
           })}
           <Link href={localMode.active ? '/cases#device-workspace' : '/login'} className={'nav-cta' + (pathname === '/login' ? ' active' : '')}
             aria-current={pathname === '/login' ? 'page' : undefined} onClick={() => setMobileOpen(false)}>
-            {localMode.active ? 'This device' : signedIn ? 'Account' : 'Sign in'}
+            {localMode.active ? 'Workspace' : signedIn ? 'Account' : 'Sign in'}
           </Link>
         </nav>
       </header>
