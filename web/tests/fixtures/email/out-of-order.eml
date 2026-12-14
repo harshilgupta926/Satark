@@ -1,0 +1,17 @@
+Received: from relay2.corp.example.test (relay2.corp.example.test [10.30.0.2])
+	by mx.corp.example.test (Postfix) with ESMTP id C3;
+	Wed, 9 Dec 2026 08:00:30 +0000
+Received: from relay1.corp.example.test (relay1.corp.example.test [10.30.0.1])
+	by relay2.corp.example.test (Postfix) with ESMTP id B2;
+	Wed, 9 Dec 2026 06:00:10 +0000
+Received: from app.corp.example.test (app.corp.example.test [10.30.0.9])
+	by relay1.corp.example.test (Postfix) with ESMTP id A1;
+	Wed, 9 Dec 2026 08:00:00 +0000
+From: alerts@corp.example.test
+To: ops@corp.example.test
+Subject: Nightly job finished
+Message-ID: <job-551@app.corp.example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+SYNTHETIC TEST MESSAGE. The nightly job finished.
