@@ -272,13 +272,30 @@ async function runViewport(browser, viewport) {
       await page.waitForFunction(() => location.hash === '#main-content');
       // Mission cartridges: arrow keys move focus between them.
       const carts = page.locator('a.cart');
-      assert.equal(await carts.count(), 15);
+      assert.equal(await carts.count(), 6, 'World 1 shows its six cartridges');
       await carts.first().focus();
       await page.keyboard.press('ArrowRight');
       assert.equal(await carts.nth(1).evaluate(el => el === document.activeElement), true, 'ArrowRight must move to the next cartridge');
       await page.keyboard.press('End');
       assert.equal(await carts.last().evaluate(el => el === document.activeElement), true, 'End must move to the last cartridge');
+      assert.match(await carts.last().innerText(), /Video frame sampler/);
+      // World tabs: click, and arrow keys between tabs, as in the ARIA tabs pattern.
+      const tab = name => page.getByRole('tab', { name });
+      let total = 6;
+      for (const [name, count] of [[/World 2/, 5], [/World 3/, 3], [/World 4/, 1]]) {
+        await click(tab(name));
+        assert.equal(await tab(name).getAttribute('aria-selected'), 'true');
+        assert.equal(await carts.count(), count);
+        total += count;
+      }
+      assert.equal(total, 15, 'all fifteen cartridges are reachable through the tabs');
       assert.match(await carts.last().innerText(), /File Guard/);
+      await tab(/World 4/).focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await tab(/World 1/).evaluate(el => el === document.activeElement && el.getAttribute('aria-selected') === 'true'), true, 'ArrowRight wraps to World 1');
+      await page.keyboard.press('End');
+      assert.equal(await tab(/World 4/).getAttribute('aria-selected'), 'true');
+      await click(tab(/World 1/));
       // Brand mark on the home page scrolls to the top and stays home.
       await page.evaluate(() => window.scrollTo(0, 600));
       await click(page.getByRole('link', { name: /SATARK\./ }).first());
