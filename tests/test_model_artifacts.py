@@ -33,7 +33,7 @@ class ModelArtifactTests(unittest.TestCase):
         self.assertEqual(reg_ml, reg_web)
         registry = json.loads(reg_ml)
         prod_models = [m for m in registry["models"] if m["status"] == "production"]
-        self.assertEqual(len(prod_models), 4)
+        self.assertEqual(len(prod_models), 5)
         for withdrawn_name in ("satark-url-host-v1", "satark-url-host-v2", "satark-image-v1", "satark-message-v1"):
             withdrawn = next(m for m in registry["models"] if m["name"] == withdrawn_name)
             self.assertEqual(withdrawn["status"], "withdrawn")

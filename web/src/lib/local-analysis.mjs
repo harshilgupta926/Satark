@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { isPublicIpAddress } from './public-ip.mjs';
 import { lookupLocalIocs } from './local-ioc-cache.mjs';
-import { scoreHost, scoreMessage, modelSummary } from './learned-models.mjs';
+import { scoreHost, scoreMessage, scoreUrl, modelSummary } from './learned-models.mjs';
 import { parseEml } from './eml-parser.mjs';
 import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
 
@@ -106,11 +106,12 @@ export function analyzeLocally(input, { includeLearnedModels = true } = {}) {
       signals.push({ category: 'url', label: 'Malformed or unsupported URL', severity: 'low', evidence: '[URL redacted]', explanation: 'The URL could not be parsed safely.' });
       continue;
     }
-    const learnedHost = includeLearnedModels && !parsed.isIpHost ? scoreHost(parsed.hostname) : null;
+    // Score the whole link; fall back to the host-only model when the URL text cannot be split the way the model was trained.
+    const learnedHost = includeLearnedModels && !parsed.isIpHost ? (scoreUrl(raw) ?? scoreHost(parsed.hostname)) : null;
     if (learnedHost && learnedHost.band !== 'low') signals.push({
-      category: 'learned-model', label: learnedHost.band === 'high' ? 'Link name looks like known phishing sites' : 'Link name partly resembles phishing sites',
+      category: 'learned-model', label: learnedHost.band === 'high' ? 'Link looks like known phishing links' : 'Link partly resembles phishing links',
       severity: learnedHost.band === 'high' ? 'medium' : 'low', evidence: parsed.evidence,
-      explanation: 'A model trained on public phishing lists scored the site name. It does not open the page and can be wrong either way.',
+      explanation: 'A model trained on public phishing lists scored the link text. It does not open the page and can be wrong either way.',
     });
     if (parsed.brand) signals.push({
       category: 'impersonation', label: 'Link pretends to belong to ' + parsed.brand.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
