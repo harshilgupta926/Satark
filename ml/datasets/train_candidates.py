@@ -78,11 +78,8 @@ def main() -> None:
             "--source", "Zenodo Phishing-Email-Detection-Dataset 2025, DOI 10.5281/zenodo.17314806, CC BY 4.0; body,label; positive combines spam/scam/phishing")
 
     if not args.skip_image:
-        run(py, "ml/datasets/prepare_image_corpus.py",
-            "--per-class", "5000", "--per-source-per-class", "1000", "--max-scan", "500000")
-        run(py, "ml/train_image_model.py",
-            "--cache", "ml/.datasets/image_forensics_zitacron.csv",
-            "--out", "ml/candidates/image-candidate.json")
+        run(py, "ml/datasets/fetch_image_sources.py", "--source", "all")
+        run(py, "ml/train_image_model.py", "--out", "ml/candidates/image-candidate.json")
 
     print("\nCandidate models created. Do not promote them until source-held-out, external, calibration, false-positive and inference-parity checks pass.")
 
