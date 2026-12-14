@@ -120,3 +120,12 @@ The shared `training_validation.py` rejects empty or single-class train/validati
 The parity fixture checks that JavaScript and Python inference agree for saved feature examples. It does not validate raw-file preprocessing parity, source/campaign leakage or detection quality on current threats.
 
 Never present an advisory score as a calibrated probability or safety verdict.
+
+## Checking SMS detection on your own real messages
+
+`node web/scripts/evaluate-sms-csv.mjs <file.csv>` scores a labelled CSV of messages through the whole product
+(nothing leaves the machine) and reports how often scams and genuine messages reach each score band. The only real
+Indian set found with an open licence, "Spam SMS in Hindi Language" (NIT Silchar, IEEE DataPort DOI
+10.21227/5y8x-n678, CC BY 4.0, 3,894 messages), needs a free IEEE sign-in to download, so it has not been run.
+Its messages are mostly Devanagari, which the current SMS model does not read (it uses Latin letters and digits);
+rules that use Hindi words still apply.
