@@ -102,13 +102,18 @@ def main() -> int:
     meta = {r["sha256"]: r for r in rows}
     feats = build_cache(rows, a.cache, a.workers)
 
-    # A held-out family's image and the training image it was compared with share a prompt; drop the latter.
-    test_prompts = {r["group"] for r in rows if r["source"] == "rapidata-gen" and family(r) in held}
+    # Rapidata sets share one prompt pool. Each prompt goes to one side: test-side prompts keep only held-out
+    # family images (for the test), train-side prompts keep only training-family images. No prompt crosses.
+    def test_side(row: dict) -> bool:
+        return _unit("side" + row["group"]) < 0.4
 
     def split_of(row: dict) -> str:
         fam = family(row)
-        if row["source"] == "rapidata-gen" and fam not in held and row["group"] in test_prompts:
-            return "dropped"
+        if row["source"] == "rapidata-gen":
+            if fam in held:
+                return "test" if test_side(row) else "dropped"
+            if test_side(row):
+                return "dropped"
         if row["source"] == "commoncatalog-cc-by":
             u = _unit("user" + row["group"])
             return "train" if u < 0.70 else "val" if u < 0.85 else "test"

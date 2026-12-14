@@ -331,6 +331,40 @@ Bare-link results do not change.
   suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
   the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
 
+## satark-image-v3 — candidate (blocked by the gate's comparison rule; see below)
+
+- **Trainer:** `python ml/datasets/fetch_rapidata_generators.py`, then `python ml/train_image_v3.py`. It uses the
+  same 67 pixel features and tree format as v2: 300 trees of depth 4, 221 KB.
+- **New data:** 5,116 AI images from Rapidata's per-model preference sets (CDLA-Permissive-2.0), each labelled
+  with the model that made it. They cover 15 generator families, including GPT-4o and DALL-E, Midjourney, Flux,
+  Ideogram, Recraft, HiDream, Lumina, Janus, Reve, Aurora, Runway, Imagen, Seedream and HunyuanImage. Real
+  photos are 4,378 CommonCatalog CC-BY Flickr photos (v2 used 2,800). Each generator family has equal weight in
+  training.
+- **Test:**
+  - AI images come from three generator families the model never saw: Imagen, Seedream and HunyuanImage.
+  - Real photos come from Flickr users kept out of training.
+  - The Rapidata sets share one prompt pool. Each prompt is assigned to the test side or the training side, so
+    no prompt appears on both.
+  - The older external set (PD12M against Rapidata mixed) is reported as for v2.
+- **Same images, both models** (`evaluation/image-v3-same-test.json`):
+
+  | | v2 (live) | v3 |
+  |---|---|---|
+  | Unseen generators: ROC-AUC | 0.833 | 0.930 |
+  | Unseen generators caught at 1% real false alarms | 17.0% | 31.1% |
+  | Unseen generators, high band | 6.0% | 43.1% (HunyuanImage 48%, Imagen 41%, Seedream 46%) |
+  | Real photos (unseen users), high band | 0.27% | 1.33% |
+  | Unseen generators after rescale + JPEG: ROC-AUC | 0.746 | 0.885 |
+  | External: ROC-AUC | 0.906 | 0.907 |
+  | External: AI caught at 1% real false alarms | 29.0% | 38.5% |
+  | External: real high band | 0.50% | 0.67% |
+
+- **Why the gate blocks it:** the gate compares v3 on unseen generator families (ROC-AUC 0.930) with v2 on its
+  own FLUX.1-dev test (0.9845). v3 now trains on FLUX, so it cannot be tested on it. On the same images v3 is
+  better on every row except real-photo false alarms at the high band, which rise to 1.3%.
+- **Limitations:** this is still a weak signal. More than half of images from an unseen generator do not reach
+  the high band, and resized or screenshotted real photos are flagged more often. It is not a verdict.
+
 ## satark-image-v2 — AI-generated image signal
 
 - **Task:** score whether an image looks AI-generated from 67 pixel statistics of a native-resolution
