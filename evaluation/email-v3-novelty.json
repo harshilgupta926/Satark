@@ -1,0 +1,36 @@
+{
+  "Nazario 2019-2022": {
+    "close (>=0.5)": {
+      "count": 40,
+      "high": 1.0,
+      "elevated_or_high": 1.0
+    },
+    "middle": {
+      "count": 97,
+      "high": 1.0,
+      "elevated_or_high": 1.0
+    },
+    "new (<0.3)": {
+      "count": 368,
+      "high": 0.9728,
+      "elevated_or_high": 0.9891
+    }
+  },
+  "Nigerian 2006+": {
+    "close (>=0.5)": {
+      "count": 591,
+      "high": 1.0,
+      "elevated_or_high": 1.0
+    },
+    "middle": {
+      "count": 295,
+      "high": 1.0,
+      "elevated_or_high": 1.0
+    },
+    "new (<0.3)": {
+      "count": 509,
+      "high": 0.9804,
+      "elevated_or_high": 0.9843
+    }
+  }
+}
