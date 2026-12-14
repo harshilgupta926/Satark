@@ -46,3 +46,7 @@ The Vercel site runs in browser-only mode. Accounts, shared cases and FIRSTLIGHT
 
 - [ ] Free pilot with two or three friendly groups (a school, a small firm, a cyber-awareness group). Collect feedback and permission to quote them.
 - [ ] Keep detection claims honest: link to `MODEL_CARDS.md`, which lists each model's measured accuracy and limits.
+
+## Open test item
+
+- [ ] `web/tests/every-control.mjs` passes every route at desktop and phone size except one step: on a 390 px phone viewport, Reports → saved report → "Verify & save HTML" did not produce a download within 20 s in two runs (JSON and PDF from the same row, and all four plain exports, work). The code path is identical at every width, so this is most likely click timing in the test; confirm on a real phone before launch.

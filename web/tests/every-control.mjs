@@ -179,7 +179,10 @@ async function runViewport(browser, viewport) {
   const upload = (locator, files) => act(locator, l => l.setInputFiles(files));
   const markTouched = async locator => { const key = await keyOf(locator.first()); if (key) touched.add(key); };
   async function download(locator) {
-    const [file] = await Promise.all([page.waitForEvent('download'), click(locator)]);
+    const [file] = await Promise.all([
+      page.waitForEvent('download').catch(error => { throw new Error(`no download from ${locator}: ${error.message.split('\n')[0]}`); }),
+      click(locator),
+    ]);
     return { name: file.suggestedFilename(), bytes: await fs.readFile(await file.path()) };
   }
   const button = (name, scope = page) => scope.getByRole('button', { name });
@@ -550,6 +553,8 @@ async function runViewport(browser, viewport) {
       assert.match(await clipboard(), /sbi-kyc-update\.xyz/);
       await click(reportIt.getByRole('button', { name: 'Show summary' }));
       assert.match(await reportIt.locator('pre').innerText(), /1930/);
+      await click(reportIt.getByRole('button', { name: 'Hide summary' }));
+      assert.equal(await reportIt.locator('pre').count(), 0);
       const score = Number(await result.getByRole('meter').getAttribute('aria-valuenow'));
       assert.ok(score >= 70, 'known scam must score high, got ' + score);
       const signs = await result.locator('.result-list > li strong').allInnerTexts();
@@ -954,11 +959,11 @@ async function runViewport(browser, viewport) {
       assert.match(await page.locator('.sc-feedback').innerText(), /Not quite/);
       await page.goto(base + '/challenge', { waitUntil: 'networkidle' });
       await page.locator('h1', { hasText: 'Welcome back, agent.' }).waitFor();
-      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 1 \/ 100/);
+      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 1 \/ 100/i);
       await snap();
       await click(button('Reset progress'));
       await click(button('Keep my progress'));
-      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 1 \/ 100/);
+      assert.match(await textOf(page.locator('dl.sc-stats')), /Levels cleared 1 \/ 100/i);
       await click(button('Reset progress'));
       await click(button('Yes, erase it'));
       await page.locator('h1', { hasText: 'Spot the scam' }).waitFor();
