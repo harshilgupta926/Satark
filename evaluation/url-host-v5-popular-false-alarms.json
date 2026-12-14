@@ -1,0 +1,146 @@
+{
+ "hosts_file": "popular-holdout.txt",
+ "hosts_sha256": "d21385e889ed6e0ed6c26b4879bfc8e58182a009b333d6910819520f90d0814e",
+ "models": {
+  "url-host-v4.json": {
+   "1-1000": {
+    "scored": 480,
+    "elevated_or_high": 47,
+    "high": 19,
+    "examples_high": [
+     "player.vimeo.com",
+     "httpd.apache.org",
+     "godaddy.com",
+     "l.facebook.com",
+     "mp.weixin.qq.com",
+     "outlook.office.com",
+     "baike.baidu.com",
+     "web.facebook.com"
+    ],
+    "high_rate": 0.0396,
+    "elevated_or_high_rate": 0.0979
+   },
+   "1001-10000": {
+    "scored": 4477,
+    "elevated_or_high": 217,
+    "high": 48,
+    "examples_high": [
+     "service-public.gouv.fr",
+     "blog.naver.com",
+     "sns.qzone.qq.com",
+     "work.weixin.qq.com",
+     "disk.yandex.ru",
+     "dyndns.org",
+     "i2.wp.com",
+     "uk.trustpilot.com"
+    ],
+    "high_rate": 0.0107,
+    "elevated_or_high_rate": 0.0485
+   },
+   "10001-100000": {
+    "scored": 45243,
+    "elevated_or_high": 2522,
+    "high": 490,
+    "examples_high": [
+     "internetlivestats.com",
+     "medshop24h.top",
+     "arubanetworks.com",
+     "intesasanpaolo.com",
+     "com",
+     "haide-tech.com",
+     "google.cf",
+     "chainstoreage.com"
+    ],
+    "high_rate": 0.0108,
+    "elevated_or_high_rate": 0.0557
+   },
+   "100001-1000000": {
+    "scored": 450781,
+    "elevated_or_high": 30486,
+    "high": 6088,
+    "examples_high": [
+     "radiofeyalegrianoticias.net",
+     "datasgphariini.cfd",
+     "37486467.xyz",
+     "appt.link",
+     "god123.xyz",
+     "obesityhelp.com",
+     "windowsnetworking.com",
+     "thegunnysack.com"
+    ],
+    "high_rate": 0.0135,
+    "elevated_or_high_rate": 0.0676
+   }
+  },
+  "url-host-v5-candidate.json": {
+   "1-1000": {
+    "scored": 480,
+    "elevated_or_high": 42,
+    "high": 19,
+    "examples_high": [
+     "open.spotify.com",
+     "httpd.apache.org",
+     "amazonaws.com",
+     "paypal.com",
+     "l.facebook.com",
+     "mp.weixin.qq.com",
+     "aws.amazon.com",
+     "outlook.office.com"
+    ],
+    "high_rate": 0.0396,
+    "elevated_or_high_rate": 0.0875
+   },
+   "1001-10000": {
+    "scored": 4477,
+    "elevated_or_high": 132,
+    "high": 29,
+    "examples_high": [
+     "sns.qzone.qq.com",
+     "get.teamviewer.com",
+     "control-webpanel.com",
+     "postimg.cc",
+     "haproxy.com",
+     "s-gift.app",
+     "cts.businesswire.com",
+     "es-es.facebook.com"
+    ],
+    "high_rate": 0.0065,
+    "elevated_or_high_rate": 0.0295
+   },
+   "10001-100000": {
+    "scored": 45243,
+    "elevated_or_high": 1773,
+    "high": 305,
+    "examples_high": [
+     "amazon.ae",
+     "medshop24h.top",
+     "antibact.sbs",
+     "preventionweb.net",
+     "intesasanpaolo.com",
+     "home.barclays",
+     "nbn-resolving.org",
+     "google.cf"
+    ],
+    "high_rate": 0.0067,
+    "elevated_or_high_rate": 0.0392
+   },
+   "100001-1000000": {
+    "scored": 450781,
+    "elevated_or_high": 24629,
+    "high": 4846,
+    "examples_high": [
+     "academictransfer.com",
+     "datasgphariini.cfd",
+     "k9mail.app",
+     "dontwasteyourmoney.com",
+     "darkweb-storelist.com",
+     "secureauth.com",
+     "assistancedogsinternational.org",
+     "airdropalert.com"
+    ],
+    "high_rate": 0.0108,
+    "elevated_or_high_rate": 0.0546
+   }
+  }
+ }
+}
