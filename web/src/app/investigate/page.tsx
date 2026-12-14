@@ -8,6 +8,7 @@ import { getActiveTenant, getSession, listCases, listMyTenants } from '../../lib
 import { SESSION_LOG_KEY, appendEntry, parseLog } from '../../lib/session-log.mjs';
 import { parseEmlWithHashes } from '../../lib/eml-parser.mjs';
 import ReportIt from '../../components/report-it';
+import ResultFeedback from '../../components/result-feedback';
 import { buildReportSummary, shouldOfferReport } from '../../lib/report-summary.mjs';
 
 const LAST_ANALYSIS_KEY = 'satark:last-analysis:v1';
@@ -380,6 +381,8 @@ export default function InvestigatePage() {
             {result.recommendations.length > 0 && <><h3>What to do</h3>
               <ul>{result.recommendations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
             {shouldOfferReport(result.threat_category) && <ReportIt idPrefix="investigate" summary={buildReportSummary({ kind: 'message', content: input, verdict: result.threat_category, signs: signs.map(sign => sign.label) })} />}
+            <ResultFeedback idPrefix="investigate" verdict={result.threat_category} score={result.risk_score}
+              signs={signs.map(sign => sign.label)} text={input} sender={sender} />
             {result.limitations.length > 0 && <details className="result-details">
               <summary>About this result</summary>
               <ul>

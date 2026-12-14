@@ -572,6 +572,20 @@ async function runViewport(browser, viewport) {
       assert.match(await reportIt.locator('pre').innerText(), /1930/);
       await click(reportIt.getByRole('button', { name: 'Hide summary' }));
       assert.equal(await reportIt.locator('pre').count(), 0);
+      // "Is this result wrong?": saved on the device, text only with consent, downloadable and deletable.
+      const feedback = result.locator('.result-feedback');
+      await act(feedback.getByLabel(/Include the message text/), l => l.check());
+      await click(feedback.getByRole('button', { name: 'It is genuine' }));
+      await feedback.getByText('Saved on this device.').waitFor();
+      const reports = await download(feedback.getByRole('button', { name: /Download my reports \(1\)/ }));
+      assert.equal(reports.name, 'satark-result-reports.json');
+      const saved = JSON.parse(reports.bytes.toString('utf8')).reports;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].person_says, 'genuine');
+      assert.match(saved[0].text, /sbi-kyc-update\.xyz/);
+      await click(feedback.getByRole('button', { name: 'Delete my reports' }));
+      await feedback.getByText('Your saved reports were deleted from this device.').waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem('satark-result-feedback-v1')), null);
       const score = Number(await result.getByRole('meter').getAttribute('aria-valuenow'));
       assert.ok(score >= 70, 'known scam must score high, got ' + score);
       const signs = await result.locator('.result-list > li strong').allInnerTexts();
