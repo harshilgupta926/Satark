@@ -12,7 +12,7 @@ import json
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
-import tempfile
+import time
 from urllib.request import Request, urlopen
 import zipfile
 
@@ -48,7 +48,15 @@ def sha256_file(path: Path) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
-def download_archive(filename: str, archive_dir: Path, max_download_bytes: int) -> Path:
+DOWNLOAD_RETRIES = 12
+MAX_BACKOFF_SECONDS = 60
+
+
+def download_archive(filename: str, archive_dir: Path, max_download_bytes: int,
+                     retries: int = DOWNLOAD_RETRIES) -> Path:
+    """Download one pinned archive. Interrupted transfers resume with an HTTP Range request from a ``.partial`` file,
+    with exponential backoff between attempts; the archive is published only after its pinned size and SHA-256
+    match."""
     expected = ARCHIVE_INTEGRITY.get(filename)
     if expected is None:
         raise ValueError("Archive is not part of the pinned EMBER2024 snapshot.")
@@ -63,36 +71,54 @@ def download_archive(filename: str, archive_dir: Path, max_download_bytes: int) 
                 return target
         target.unlink(missing_ok=True)
 
-    request = Request(archive_url(filename), headers={"User-Agent": "SATARK-FileGuard-Dataset-Importer/1.0"})
-    temp_path = None
-    digest = hashlib.sha256()
-    total = 0
-    try:
-        with urlopen(request, timeout=90) as response:
-            length = response.headers.get("Content-Length")
-            if length and int(length) != expected_size:
-                raise ValueError("Archive Content-Length differs from the pinned upstream size.")
-            with tempfile.NamedTemporaryFile(dir=archive_dir, suffix=".download", delete=False) as tmp:
-                temp_path = Path(tmp.name)
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    total += len(chunk)
-                    if total > min(max_download_bytes, expected_size):
-                        raise ValueError("Archive exceeded its pinned size while streaming.")
-                    digest.update(chunk)
-                    tmp.write(chunk)
-        if total != expected_size or digest.hexdigest() != expected_sha256:
-            raise ValueError("Downloaded archive does not match the pinned EMBER2024 SHA-256 and size.")
-        if temp_path is None or not zipfile.is_zipfile(temp_path):
-            raise ValueError("Downloaded payload is not a valid ZIP archive.")
-        temp_path.replace(target)
-        return target
-    except Exception:
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
-        raise
+    partial = archive_dir / (filename + ".partial")
+    if partial.is_symlink():
+        raise ValueError("Partial download path cannot be a symlink.")
+    last_error: Exception | None = None
+    for attempt in range(retries + 1):
+        have = partial.stat().st_size if partial.is_file() else 0
+        if have > expected_size:
+            partial.unlink()
+            have = 0
+        if have == expected_size:
+            break
+        headers = {"User-Agent": "SATARK-FileGuard-Dataset-Importer/1.0"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        try:
+            with urlopen(Request(archive_url(filename), headers=headers), timeout=90) as response:
+                status = getattr(response, "status", 200)
+                if have and status != 206:  # server ignored the range: start again
+                    have = 0
+                length = response.headers.get("Content-Length")
+                if length and int(length) != expected_size - have:
+                    raise ValueError("Archive Content-Length differs from the pinned upstream size.")
+                with partial.open("ab" if have else "wb") as output:
+                    total = have
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > min(max_download_bytes, expected_size):
+                            raise ValueError("Archive exceeded its pinned size while streaming.")
+                        output.write(chunk)
+        except (OSError, ValueError) as exc:
+            last_error = exc
+            if isinstance(exc, ValueError) and "exceeded" in str(exc):
+                partial.unlink(missing_ok=True)
+            if attempt < retries:
+                time.sleep(min(MAX_BACKOFF_SECONDS, 2 ** attempt))
+    if not partial.is_file() or partial.stat().st_size != expected_size:
+        raise last_error or ValueError("Archive download did not complete.")
+    if sha256_file(partial) != expected_sha256:
+        partial.unlink(missing_ok=True)
+        raise ValueError("Downloaded archive does not match the pinned EMBER2024 SHA-256 and size.")
+    if not zipfile.is_zipfile(partial):
+        partial.unlink(missing_ok=True)
+        raise ValueError("Downloaded payload is not a valid ZIP archive.")
+    partial.replace(target)
+    return target
 
 def safe_extract_zip(archive: Path, destination: Path, max_extracted_bytes: int = 20 * 1024**3,
                      max_files: int = 1_000_000) -> list[str]:

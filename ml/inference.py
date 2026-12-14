@@ -1,6 +1,6 @@
 """Python inference for SATARK's currently approved advisory models.
 
-The active set includes URL-hostname, short-message, email and PDF-structure advisory models. Image learned scoring
+The active set includes URL-hostname, short-message, email, PDF-structure and static Windows-PE advisory models. Image learned scoring
 abstains until its training-data provenance and licence gates are satisfied. Every abstention is no signal, never a
 safe verdict.
 """
@@ -17,10 +17,12 @@ from ml import train_message_model as _message
 from ml import train_url_model as _url
 from ml import train_url_full_model as _url_full
 from ml import train_pdf_v2 as _pdf
+from ml import pe_features as _pe
 
 MODEL_DIR = Path(__file__).resolve().parent / "models"
 EMAIL_MIN_CHARS = 300
-_FILES = {"url": "url-host-v4.json", "url_full": "url-full-v1.json", "message": "message-v2.json", "email": "email-v2.json", "pdf": "pdf-v2.json"}
+_FILES = {"url": "url-host-v4.json", "url_full": "url-full-v1.json", "message": "message-v2.json", "email": "email-v2.json",
+          "pdf": "pdf-v2.json", "pe": "pe-static-v1.json"}
 
 
 @lru_cache(maxsize=None)
@@ -29,7 +31,7 @@ def load_model(kind: str) -> dict[str, Any]:
 
 
 def model_versions() -> dict[str, str]:
-    """Return identifiers for the four active learned models."""
+    """Return identifiers for the active learned models."""
     return {kind: load_model(kind)["name"] for kind in _FILES}
 
 
@@ -91,6 +93,20 @@ def score_pdf(stats: dict[str, Any]) -> dict[str, Any] | None:
         return None
     band = "high" if score >= model["thresholds"]["high"] else "elevated" if score >= model["thresholds"]["elevated"] else "low"
     return {"score": score, "band": band, "model": "pdf", "version": model["name"]}
+
+
+def score_pe(data: bytes) -> dict[str, Any] | None:
+    """Static EMBER2024 model for Windows PE bytes; None (no signal) unless the PE headers are complete.
+
+    Mirrors web/src/lib/pe-model.mjs. A "low" band is not a safety verdict.
+    """
+    raw = _pe.raw_features(data)
+    if raw is None:
+        return None
+    model = load_model("pe")
+    score = _pe.score_gbdt(model, _pe.vectorize(raw))
+    band = "high" if score >= model["thresholds"]["high"] else "elevated" if score >= model["thresholds"]["elevated"] else "low"
+    return {"score": score, "band": band, "model": "pe", "version": model["name"]}
 
 
 def score_image(_stats: dict[str, Any]) -> None:

@@ -24,6 +24,16 @@ redistributed by this repository.
 | satark-message-v2 | UCI SMS Spam Collection, dataset ID 228; privacy-minimized derivative | CC BY 4.0; attribute Almeida and Hidalgo (2011), DOI 10.24432/C5CC84 |
 | satark-email-v2 | Apache SpamAssassin + Dizzzy0x00/LLMGen-Phishing-Email-Dataset + darkknight25/phishing_benign_email_dataset | Apache-2.0 + Apache-2.0 + MIT |
 | satark-pdf-v2 | CIC-Evasive-PDFMal2022 (UNB Canadian Institute for Cybersecurity) | CIC permits redistribution with dataset and paper citation; see `ml/datasets/raw/README.md` |
+| satark-pe-static-v1 | EMBER2024 Win32/Win64 feature records (Joyce et al., KDD 2025, arXiv:2506.05074), Hugging Face `joyce8/EMBER2024` revision `8cc201a3d2a1cb2957123eb5ad996d5a3178bbcc` | Apache-2.0; feature metadata only, no binaries; only derived tree weights are shipped. Provenance: `ml/datasets/provenance/ember2024-pe-static.json` |
+
+## EMBER2024 reference feature code
+
+`ml/ember_reference.py` is a verbatim subset of `src/thrember/features.py` from https://github.com/FutureComputing4AI/EMBER2024
+(commit `0ef753e81d98bf209f71b03cd331dfc190b5b54d`), Copyright the EMBER2024 authors, licensed under the Apache
+License, Version 2.0. SATARK kept seven classes unchanged, removed the others and added a small wrapper; it is used only
+as a test oracle. `ml/pe_features.py` and `web/src/lib/pe-features.mjs` re-implement the same feature definitions.
+Dataset citation: R. J. Joyce et al., "EMBER2024 - A Benchmark Dataset for Holistic Evaluation of Malware
+Classifiers", KDD 2025, arXiv:2506.05074.
 
 ## Withdrawn model artifacts
 

@@ -386,6 +386,31 @@
       },
       "previous_version": null,
       "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
+    },
+    {
+      "name": "satark-pe-static-v1",
+      "task": "pe-static-windows",
+      "version": "1.0.0",
+      "status": "production",
+      "artifact": "ml/models/pe-static-v1.json",
+      "sha256": "7607da8b6cf86e337b9083d29f75ccfc789172fc21912e71ee3a60e8aaea3e6a",
+      "artifact_bytes": 1392091,
+      "architecture": "LightGBM gradient-boosted trees (400 trees, up to 48 leaves) on 798 EMBER2024 static PE features",
+      "training_dataset": "EMBER2024 Win32/Win64 feature records (Apache-2.0), thrember feature version 3",
+      "thresholds": {
+        "elevated": -1.442636,
+        "high": 0.496809
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.996939187395189,
+          "recall_high": 0.9625314599063286,
+          "fpr_high": 0.014038246719685224
+        }
+      },
+      "previous_version": null,
+      "limitations": "Static byte, string and header statistics of Windows PE files only; no imports, sections, signatures or behaviour. Trained on 2024 EMBER2024 records; drifts with new malware and packers. Advisory signal, not a probability or verdict; a low score never means safe."
     }
   ]
 }

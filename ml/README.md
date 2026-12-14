@@ -1,6 +1,6 @@
 # Models
 
-Four learned models ship as plain JSON weight tables in `ml/models/` (copied byte-for-byte to
+Five learned models ship as plain JSON weight tables in `ml/models/` (copied byte-for-byte to
 `web/src/lib/models/`). The browser and Python score identically; `tests/` checks parity to 1e-9. Scores are advisory
 triage signals, never calibrated probabilities or safety verdicts.
 
@@ -10,6 +10,7 @@ triage signals, never calibrated probabilities or safety verdicts.
 | Short message | `satark-message-v2` | 5,145 | 0.9776 | 0.9359 | 0.0046 |
 | E-mail | `satark-email-v2` | 6,160 | 0.9715 | 0.8275 | 0.0206 |
 | PDF structure | `satark-pdf-v2` | 7,419 | 0.9965 | 0.8874 | 0.0033 |
+| Windows executable (static) | `satark-pe-static-v1` | 279,870 | 0.9969 | 0.9625 | 0.0140 |
 
 Held-out metrics come from each active model file's `metrics` block. Data sources and terms are in `NOTICE.md`.
 The former `satark-url-host-v1/v2`, `satark-message-v1` and `satark-image-v1` artifacts were withdrawn, and the superseded `satark-email-v1` and `satark-pdf-v1` artifacts and the v1 PDF trainer were deleted. The
@@ -20,6 +21,23 @@ The old Tranco composite and short-email mirror are not used. Image review still
 signals but emits no learned authenticity score. The candidate workflow uploads review branches; promotion remains
 a separate, tested code change. A future image model still requires approved redistributable data, at least five
 distinct sources per class, an untouched external benchmark and browser/Python parity.
+
+## Static Windows executable model (EMBER2024)
+
+`satark-pe-static-v1` scores EXE/DLL files in the browser from EMBER2024-defined static features (byte and
+byte-entropy histograms, string statistics, general, header and data-directory fields). Only feature groups that
+JavaScript recomputes exactly are used; `ml/ember_reference.py` (verbatim thrember subset, Apache-2.0) is the parity
+oracle, `ml/pe_features.py` the dependency-free Python extractor and `web/src/lib/pe-features.mjs` the browser port.
+
+    python scripts/download_ember2024.py --output-dir ml/.datasets/ember-win64-test --split test --file-type Win64 --max-download-gb 2 --max-extracted-gb 15
+    python scripts/download_ember2024.py --output-dir ml/.datasets/ember-win32-test --split test --file-type Win32 --max-download-gb 2 --max-extracted-gb 30
+    python -I ml/datasets/prepare_ember_pe.py --input-dir ml/.datasets/ember-win64-test --input-dir ml/.datasets/ember-win32-test --out ml/.datasets/ember-pe-features.npz --provenance ml/datasets/provenance/ember2024-pe-static.json
+    python -I ml/train_pe_model.py --features ml/.datasets/ember-pe-features.npz --provenance ml/datasets/provenance/ember2024-pe-static.json --out ml/candidates/pe-static-v1.json --report evaluation/pe_model/ember2024-pe-static-report.json --benign-dir C:/Windows/System32 --benign-dir C:/Windows/SysWOW64
+    python scripts/generate_pe_parity_fixture.py   # after promotion
+
+The downloader resumes interrupted transfers with HTTP Range requests and backoff, and publishes an archive only
+after its pinned size and SHA-256 match. These scripts need numpy, scikit-learn, lightgbm and pefile; inference does
+not. Training uses a temporal split by EMBER2024 collection week; see `docs/MODEL_CARDS.md`.
 
 ## Additional committed research data
 

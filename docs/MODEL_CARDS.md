@@ -1,6 +1,7 @@
 # SATARK model cards
 
-SATARK currently ships four local learned models: URL hostname, short-message, email wording and PDF structure.
+SATARK currently ships five local learned models: URL hostname, short-message, email wording, PDF structure and
+static Windows executable (PE).
 They are advisory triage signals, not calibrated probabilities, malware verdicts or proof of compromise. Image learned
 scoring is deliberately withheld because the former image dataset's licence and provenance could not be verified.
 
@@ -113,6 +114,36 @@ training is separate from production inference; no workflow promotes a candidate
   model reads. Fetching live malicious PDFs to extract features is out of scope for this repository.
 - **Limitations:** static structural cues only; does not detonate files, execute JavaScript or inspect embedded payloads.
   It does not replace sandboxed analysis.
+
+## satark-pe-static-v1 — static Windows executable advisory
+
+- **Task:** score a Windows PE file (EXE/DLL/SYS) from 798 static features computed in the browser from its bytes:
+  file size, entropy and first four bytes; byte histogram; EMBER windowed byte/entropy histogram (2048-byte windows,
+  1024-byte step); printable-string statistics and 77 string-pattern counts; COFF/optional/DOS header fields
+  (without the link timestamp); data-directory sizes and addresses. Imports, sections, Rich header, signatures and
+  behaviour are not used. Files whose PE headers are incomplete get no score.
+- **Feature parity:** definitions follow the EMBER2024 reference extractor (`thrember`, Apache-2.0), vendored as a
+  test oracle in `ml/ember_reference.py`. `ml/pe_features.py` and `web/src/lib/pe-features.mjs` matched it on all
+  798 values (relative 1e-6; integer groups exactly) for 175 System32/SysWOW64 files during development, and
+  `tests/test_pe_feature_parity.py` re-checks 12 system files (Windows only) plus synthetic fixtures (everywhere).
+- **Training data:** EMBER2024 Win32 + Win64 *test* archives (feature records only, Apache-2.0; Hugging Face
+  `joyce8/EMBER2024` revision `8cc201a3…`, pinned SHA-256). 479,839 labelled PE records after filtering
+  (239,859 benign / 239,980 malicious), SHA-256 deduplicated. Provenance:
+  `ml/datasets/provenance/ember2024-pe-static.json`.
+- **Split:** temporal by collection week. Train 2024-09-22..2024-11-03 (279,870), validation 2024-11-10..2024-11-17
+  (79,993; thresholds chosen here), test 2024-11-24..2024-12-08 (119,976).
+- **Models compared (test weeks):** L2 logistic regression on log-scaled features ROC-AUC 0.9818, high-band recall
+  0.7984 at FPR 0.0143. LightGBM (400 trees, 48 leaves) ROC-AUC 0.9969, PR-AUC 0.9972; shipped.
+- **Shipped model, test weeks:** high band (validation FPR 1%): recall 0.9625, FPR 0.0140, precision 0.9856;
+  elevated band (validation FPR 5%): recall 0.9889, FPR 0.0662. FPR drifted above the 1% validation target on later
+  weeks. Test classes are balanced, so precision is not what a real-world mix would see.
+- **Local benign check:** 6,618 unique scoreable PE files (up to 16 MiB) from this machine's System32 and SysWOW64:
+  4 high (0.06%), 27 elevated or high (0.41%). 124 of them also appear in the EMBER2024 training weeks.
+- **Thresholds:** elevated -1.442636; high 0.496809 (raw logit). Report:
+  `evaluation/pe_model/ember2024-pe-static-report.json`.
+- **Limitations:** static statistics only; packed or signed installers, game engines and unusual compilers can look
+  suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
+  the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
 
 ## Image model withheld — no learned image score
 
