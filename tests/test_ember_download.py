@@ -51,10 +51,59 @@ class EmberDownloadTests(unittest.TestCase):
             target.write_bytes(payload + b"tampered")
             with patch("scripts.download_ember2024.ARCHIVE_INTEGRITY",
                        {"APK_train.zip": (test_digest, len(payload))}), \
-                 patch("scripts.download_ember2024.urlopen", side_effect=OSError("offline")):
+                 patch("scripts.download_ember2024.urlopen", side_effect=OSError("offline")), \
+                 patch("scripts.download_ember2024.time.sleep"):
                 with self.assertRaises(OSError):
                     download_archive("APK_train.zip", Path(tmp), len(payload))
             self.assertFalse(target.exists())
+
+    def test_interrupted_download_resumes_with_range_request(self):
+        payload = bytes(range(256)) * 64
+        import zipfile
+        archive_bytes = BytesIO()
+        with zipfile.ZipFile(archive_bytes, "w") as archive:
+            archive.writestr("x.jsonl", payload.hex())
+        payload = archive_bytes.getvalue()
+        digest = hashlib.sha256(payload).hexdigest()
+        requests = []
+
+        class Response(BytesIO):
+            def __init__(self, data, status, length):
+                super().__init__(data)
+                self.status = status
+                self.headers = {"Content-Length": str(length)}
+                self.fail_after = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return None
+
+        def fake_urlopen(request, timeout):
+            requests.append(request.headers.get("Range"))
+            if len(requests) == 1:  # first connection drops half way
+                response = Response(payload[:1000], 200, len(payload))
+                original = response.read
+
+                def read(size=-1):
+                    data = original(size)
+                    if not data:
+                        raise OSError("connection reset")
+                    return data
+                response.read = read
+                return response
+            start = int(request.headers["Range"].split("=")[1].rstrip("-"))
+            return Response(payload[start:], 206, len(payload) - start)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("scripts.download_ember2024.ARCHIVE_INTEGRITY", {"APK_train.zip": (digest, len(payload))}), \
+                 patch("scripts.download_ember2024.urlopen", side_effect=fake_urlopen), \
+                 patch("scripts.download_ember2024.time.sleep"):
+                target = download_archive("APK_train.zip", Path(tmp), len(payload))
+            self.assertEqual(target.read_bytes(), payload)
+            self.assertEqual(requests, [None, "bytes=1000-"])
+            self.assertFalse((Path(tmp) / "APK_train.zip.partial").exists())
 
     def test_selected_archive_expansion(self):
         self.assertEqual(selected_archives("train", "APK"), ["APK_train.zip"])

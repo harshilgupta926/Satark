@@ -138,6 +138,7 @@
     "email": "satark-email-v2",
     "message": "satark-message-v2",
     "pdf": "satark-pdf-v2",
+    "pe": "satark-pe-static-v1",
     "url": "satark-url-host-v4",
     "url_full": "satark-url-full-v1"
   },
