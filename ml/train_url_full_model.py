@@ -170,7 +170,7 @@ def main() -> int:
     ap.add_argument("--deeplinks-holdout", default="ml/.datasets/commoncrawl/benign_deeplinks_holdout.tsv")
     ap.add_argument("--live-model", default="ml/models/url-host-v6.json")
     ap.add_argument("--out", default="ml/candidates/url-full-candidate.json")
-    ap.add_argument("--name", default="satark-url-full-v1")
+    ap.add_argument("--name", default="satark-url-full-v2")
     ap.add_argument("--report", default="evaluation/url-full-candidate.json")
     ap.add_argument("--extra-phishing", default="",
                     help="Plain list of phishing URLs, one per line (e.g. Phishing.Database phishing-links-ACTIVE.txt, MIT)")

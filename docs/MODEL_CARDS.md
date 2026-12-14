@@ -69,7 +69,21 @@ training is separate from production inference; no workflow promotes a candidate
 - **False alarms on held-out popular sites** (reserved half of Majestic Million, `evaluation/url-host-v5-popular-false-alarms.json`), high band: ranks 1,001–10,000 1.07% → 0.65%; 10,001–100,000 1.08% → 0.67%; 100,001–1,000,000 1.35% → 1.08%; top 1,000 unchanged (3.96%, and these get no learned score in the product).
 - **Status:** promoted on 2026-12-14 with the owner's approval. The gate's regression check compares against v4's recorded metrics from v4's own, easier test split, so it was overridden with the same-split evidence above (recorded in `ml/models/promotions.jsonl`). v5's own test metrics (0.9030 / 46.8% / 1.07%) are lower than v4's recorded 0.9261 / 63.0% / 0.94% only because v5's test split includes live-feed hosts. The v4 section above is kept as history; v4 is archived in `ml/models/archive/` for rollback. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
 
-## satark-url-full-v1 — whole-link advisory
+## satark-url-full-v2 — whole-link advisory (December 2026, in production; replaces v1)
+
+- **Change:** phishing URLs from PhiUSIIL plus 200,000 live phishing URLs from Phishing.Database `phishing-links-ACTIVE` (MIT, 2026-12-14), with every URL on a registered domain in the hostname model's test split removed so those stay held out; genuine deep links and sign-in pages from ten Common Crawl CDX shards (CC-MAIN-2026-43; 12,583 with a path after balancing, v1 about 3,700 in its latest re-collection). 70,123 URLs per class.
+- **Same held-out sets for v1 and v2:**
+
+  | | Genuine deep and sign-in links flagged high (12,569, reserved domains) | Elevated | Held-out live phishing links flagged high (15,000) | Elevated |
+  |---|---|---|---|---|
+  | v1 | 3.95% | 13.34% | 73.4% | 85.7% |
+  | v2 | 2.23% | 7.57% | 80.5% | 90.5% |
+
+  v2's own domain-disjoint test split: ROC-AUC 0.9551, high band recall 59.7% at FPR 0.63%.
+- **Bare links in the product** (with hostname v6 and the two-model rule): held-out live phishing scoring 40+ 48.2%; genuine deep links 0.05%, CrUX subdomain homepages 0.75%, Majestic homepages 0.13%.
+- **Promoted** through the gate with no override on 2026-12-14. v1 below is kept as history and archived for rollback.
+
+## satark-url-full-v1 — whole-link advisory (replaced by v2)
 
 - **Task:** score a whole URL (host, path and query) for phishing-style wording. It never opens the link.
 - **Training data:**
