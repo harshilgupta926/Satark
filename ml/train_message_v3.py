@@ -159,7 +159,7 @@ def main() -> int:
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(model, separators=(",", ":"), sort_keys=True), encoding="utf-8")
 
-    live = json.loads(Path("ml/models/message-v2.json").read_text(encoding="utf-8"))
+    live = json.loads(Path("ml/models/archive/message-v2.json").read_text(encoding="utf-8"))
     result = {"test": "same held-out messages for both models; see ml/train_message_v3.py docstring",
               "results": [report(live, rows, "satark-message-v2 (live)"), report(model, rows, a.name + " candidate")]}
     Path(a.report).parent.mkdir(parents=True, exist_ok=True)

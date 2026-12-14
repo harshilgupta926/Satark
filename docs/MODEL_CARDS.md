@@ -108,7 +108,10 @@ training is separate from production inference; no workflow promotes a candidate
   - "/login" on genuine sites first scored high, because real sign-in pages were missing from the benign data.
 - **Limitations:** lexical signal only; it does not visit the page or check reputation, and a phishing page on a popular site is not scored by the model. It is a review signal, not a verdict.
 
-## satark-message-v3 — candidate (blocked by the gate's recall rule; see below)
+## satark-message-v3 — short-message model (live; replaces v2, which is archived)
+
+- **Promotion:** passed `ml/promote.py` with the `--allow-regression` override, granted by the owner and recorded
+  in `ml/models/promotions.jsonl` with the reason below.
 
 - **Trainer:** `python ml/train_message_v3.py --with-synthetic`.
 - **Training data (all CC BY 4.0):** UCI SMS Spam Collection (random 90%); half of Mishra & Soni's SMS Phishing
@@ -142,7 +145,7 @@ training is separate from production inference; no workflow promotes a candidate
   messages are short, so rules rarely add to the model. No real labelled Indian SMS corpus with an open licence
   was found.
 
-## satark-message-v2 — short-message advisory
+## satark-message-v2 — short-message advisory (superseded by v3, archived)
 
 - **Task:** score short English SMS-like text.
 - **Training data:** UCI SMS Spam Collection, dataset ID 228, CC BY 4.0. The committed derivative redacts phone-like

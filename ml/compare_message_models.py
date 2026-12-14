@@ -42,7 +42,7 @@ def evaluate(model: dict, rows: list[dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--candidate", required=True)
-    ap.add_argument("--production", default=str(ROOT / "ml/models/message-v2.json"))
+    ap.add_argument("--production", default=str(ROOT / "ml/models/message-v3.json"))
     ap.add_argument("--holdout", default=str(ROOT / "ml/candidates/message-external-holdout.jsonl"))
     a = ap.parse_args()
     rows = [json.loads(line) for line in Path(a.holdout).read_text(encoding="utf-8").splitlines() if line.strip()]
