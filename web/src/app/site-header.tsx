@@ -11,6 +11,7 @@ const links = [
   { href: '/investigate', label: 'Check' },
   { href: '/firstlight', label: 'FIRSTLIGHT' },
   { href: '/cases', label: 'Cases' },
+  { href: '/evidence-assistant', label: 'Evidence' },
   { href: '/learn', label: 'Academy' },
   { href: '/native-sensor', label: 'Sensor' },
 ];
