@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { isPublicIpAddress } from './public-ip.mjs';
 import { lookupLocalIocs } from './local-ioc-cache.mjs';
-import { scoreHost, scoreMessage, scoreUrl, modelSummary, VERY_HIGH_WHOLE_LINK } from './learned-models.mjs';
+import { scoreHost, scoreMessage, scoreUrl, modelSummary, VERY_HIGH_WHOLE_LINK, VERY_HIGH_EMAIL } from './learned-models.mjs';
 import { parseEml } from './eml-parser.mjs';
 import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
 import { lookalikeDomain, lookalikeExplanation } from './lookalike-domain.mjs';
@@ -406,6 +406,12 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     explanation: learnedMessage.model === 'email'
       ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
       : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
+  });
+  // An email-model score far above its high band is a strong sign on its own (cut-off per model version).
+  const veryHighEmail = learnedMessage?.model === 'email' ? VERY_HIGH_EMAIL[learnedMessage.version] : undefined;
+  if (signals.length < 30 && veryHighEmail !== undefined && learnedMessage.score >= veryHighEmail) signals.push({
+    category: 'learned-model', label: 'Email wording is very close to known phishing and fraud emails', severity: 'high', evidence: excerpt(input, 120),
+    explanation: 'The email model scored this message far above its usual warning level, which genuine email almost never reaches. Do not click its links, open its attachments or reply with personal details.',
   });
   // Rules that genuine safety advice also triggers ("do not share your OTP", "urgent") do not count here.
   const ADVICE_PRONE = ['Credential or secret-related language', 'Urgency or pressure language'];

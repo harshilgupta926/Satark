@@ -254,6 +254,23 @@ The whole-link model puts 80.5% of held-out live phishing links in its high band
     score lower.
   - English only.
 
+## Very-high email rule (product change, 2026-12-15; email model unchanged)
+
+satark-email-v3 catches 98% of phishing at 1% genuine false alarms, but its high band alone adds 25 points, so most phishing emails stopped at "be careful" (25+) and only 13% (Nazario) and 30% (Nigerian) reached a clear alarm (40+). An email-model score far above the high band (0.75 for satark-email-v3, `VERY_HIGH_EMAIL` in `web/src/lib/learned-models.mjs`) now adds a second serious sign. Links are removed before scoring, exactly as the product does.
+
+- **Cut-off:** held-out email split by a hash of the text into a tuning half and a reporting half; 0.734 was the lowest score that kept each genuine set at or below 0.2% on the tuning half; rounded up to 0.75.
+- **Reporting half, through the whole product (score 40+):**
+
+  | Set | Before | After |
+  |---|---|---|
+  | Nazario phishing 2019-2022 | 13.5% | 80.4% |
+  | Nigerian fraud 2006+ | 30.4% | 97.5% |
+  | CEAS genuine | 2.79% | 2.95% |
+  | Enron genuine | 0.08% | 0.12% |
+
+- **Independent genuine mail never used for training, testing or tuning:** 25,162 TREC 2005 genuine emails, 0.86% before and 0.88% after.
+- Real SMS sets are unaffected (messages under 300 characters use the SMS model): Mishra & Soni and Bangladesh genuine stay at 0%.
+
 ## Indian SMS rules round 4
 
 New rules, each from the dev half of the synthetic Indian set only:
