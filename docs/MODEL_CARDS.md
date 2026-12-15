@@ -69,7 +69,25 @@ training is separate from production inference; no workflow promotes a candidate
 - **False alarms on held-out popular sites** (reserved half of Majestic Million, `evaluation/url-host-v5-popular-false-alarms.json`), high band: ranks 1,001–10,000 1.07% → 0.65%; 10,001–100,000 1.08% → 0.67%; 100,001–1,000,000 1.35% → 1.08%; top 1,000 unchanged (3.96%, and these get no learned score in the product).
 - **Status:** promoted on 2026-12-14 with the owner's approval. The gate's regression check compares against v4's recorded metrics from v4's own, easier test split, so it was overridden with the same-split evidence above (recorded in `ml/models/promotions.jsonl`). v5's own test metrics (0.9030 / 46.8% / 1.07%) are lower than v4's recorded 0.9261 / 63.0% / 0.94% only because v5's test split includes live-feed hosts. The v4 section above is kept as history; v4 is archived in `ml/models/archive/` for rollback. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
 
-## satark-url-full-v2 — whole-link advisory (December 2026, in production; replaces v1)
+## satark-url-full-v3 — whole-link advisory (2026-12-15, in production; replaces v2)
+
+- **Change:** 93,047 more genuine deep links and 31,778 sign-in/account pages from 19 further Common Crawl CDX shards (CC-MAIN-2026-43), now sampling domains from Majestic ranks up to 300,000 instead of 100,000, so less-popular genuine sites are represented. Split by registered domain with the same `reserved_for_evaluation` rule; reserved domains are only used to measure false alarms. 60,000 features (v2: 30,000). Phishing data, test split rule and model type unchanged. Retrain: `python ml/train_url_full_model.py --deeplinks <commoncrawl, commoncrawl2, commoncrawl3 train deep-link and sign-in files> --extra-phishing <Phishing.Database links, test-split domains removed> --exclude-hosts <reserved CrUX hosts> --max-features 60000`.
+- **Own test split:** ROC-AUC 0.959, high band recall 70.7% at 1.24% false alarms.
+- **Very-high rule cut-off for v3:** 6.7 (lowest score keeping each genuine set at or below 0.2% on the tuning half: 6.65, rounded up). v2 keeps its 7.0 for rollback.
+- **Same held-out sets, each model with its own very-high rule** (tuning half / reporting half, split by registered domain):
+
+  | Bare link reaching a clear alarm | v2 | v3 |
+  |---|---|---|
+  | Held-out live phishing (15,000) | 46.5% / 72.3% | 53.6% / 75.6% |
+  | Genuine popular deep and sign-in links (12,569) | 0.21% / 0.15% | 0.12% / 0.27% |
+  | Genuine CrUX subdomain homepages | 0.70% / 0.68% | 0.60% / 0.58% |
+  | Genuine Majestic homepages | 0.22% / 0.19% | 0.32% / 0.30% |
+  | 64,081 genuine links from less-popular reserved sites (never in training or tuning) | 0.42% | 0.22% |
+
+- **Through the whole product** (all sets together): live phishing 40+ 61.7% → 66.2%; less-popular genuine links 0.71% → 0.21%; CrUX homepages 0.68% → 0.58%; popular deep links 0.22% → 0.23%; Majestic homepages 0.21% → 0.31%.
+- **Promoted** through the gate with no override on 2026-12-15 (audit record in `ml/models/promotions.jsonl`); v2 archived for rollback.
+
+## satark-url-full-v2 — whole-link advisory (December 2026, replaced by v3; replaced v1)
 
 - **Change:** phishing URLs from PhiUSIIL plus 200,000 live phishing URLs from Phishing.Database `phishing-links-ACTIVE` (MIT, 2026-12-14), with every URL on a registered domain in the hostname model's test split removed so those stay held out; genuine deep links and sign-in pages from ten Common Crawl CDX shards (CC-MAIN-2026-43; 12,583 with a path after balancing, v1 about 3,700 in its latest re-collection). 70,123 URLs per class.
 - **Same held-out sets for v1 and v2:**

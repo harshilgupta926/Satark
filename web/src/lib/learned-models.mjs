@@ -1,7 +1,7 @@
 // Inference for SATARK's trained models (see ml/; each model file carries its held-out metrics). Dependency-free and
 // bit-for-bit compatible with the Python reference (ml/train_*.py); parity is enforced by tests.
 import urlModel from './models/url-host-v6.json' with { type: 'json' };
-import urlFullModel from './models/url-full-v2.json' with { type: 'json' };
+import urlFullModel from './models/url-full-v3.json' with { type: 'json' };
 import popularDomains from './models/popular-domains.json' with { type: 'json' };
 import messageModel from './models/message-v2.json' with { type: 'json' };
 import emailModel from './models/email-v3.json' with { type: 'json' };
@@ -15,7 +15,7 @@ export const EMAIL_MIN_CHARS = 300;
 
 // Whole-link score at which the link model alone counts as a strong sign, per model version. Chosen on one half of the
 // held-out sites and checked on the other half and on unseen genuine links (docs/MODEL_CARDS.md, "very-high whole-link rule").
-export const VERY_HIGH_WHOLE_LINK = { 'satark-url-full-v2': 7.0 };
+export const VERY_HIGH_WHOLE_LINK = { 'satark-url-full-v2': 7.0, 'satark-url-full-v3': 6.7 };
 
 const bucket = (n, edges) => { for (let i = 0; i < edges.length; i += 1) if (n <= edges[i]) return i; return edges.length; };
 const codePoints = (s) => Array.from(s);
