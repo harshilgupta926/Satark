@@ -298,16 +298,16 @@ def merge(models: list[dict]) -> dict:
             "trees": [t for m in models for t in m["trees"]]}
 
 
-def train(a) -> int:
+def train(a, recs: list[dict] | None = None, extra: dict | None = None) -> int:
     import numpy as np
     from sklearn.ensemble import GradientBoostingClassifier
     from sklearn.metrics import roc_auc_score
 
     from ml.train_image_model import _score, _to_json
 
-    rows = load_rows()
-    feats = build_cache(rows, a.cache, a.workers)
-    recs = []
+    rows = [] if recs is not None else load_rows()
+    feats = build_cache(rows, a.cache, a.workers) if recs is None else {}
+    recs = [] if recs is None else recs
     for row in rows:
         split = split_of(row)
         if split == "dropped":
@@ -395,6 +395,7 @@ def train(a) -> int:
                        "test real photos; external = PD12M vs Rapidata mixed"),
               "config": {"seeds": seeds, "trees": a.trees, "depth": a.depth, "bench_weight": a.bench_weight,
                          "real_weight": a.real_weight},
+              **(extra or {}),
               "train_images_original": {"real": sum(1 for r in train_recs if r["y"] == 0 and r["variant"] == "original"),
                                         "ai_by_family": dict(sorted(fam_n.items()))},
               "thresholds": thresholds, "results": {}}
@@ -415,7 +416,9 @@ def train(a) -> int:
         "split": "Flickr-user-disjoint real photos; generator-family-disjoint test (" + ", ".join(HELD)
                  + "); prompt-disjoint train/validation/test; exact duplicate bytes removed",
         "dataset_sha256": hasher.hexdigest(), "seeds": seeds, "train_families": dict(sorted(fam_n.items())),
-        "augmentation": "each image also as a 50-100% rescaled, JPEG q60-95 recompressed copy",
+        "augmentation": "each image also as a 50-100% rescaled, JPEG q60-95 recompressed copy"
+                        + ("; training/validation images also as two 0-8% cropped, 50-90% rescaled, JPEG q60-95 copies"
+                           if extra and extra.get("augmented_copies") else ""),
     }
     model["metrics"] = {"test_roc_auc": test["roc_auc"], "test_real_high": test["real_high"],
                         "test_ai_high": test["ai_high"],
@@ -433,6 +436,195 @@ def train(a) -> int:
               f"{o['real_high']:.4f} | v4 auc {c['roc_auc']:.4f} caught {c['ai_caught_at_1pct_real_false_alarms']:.4f} "
               f"real_high {c['real_high']:.4f} ai_high {c['ai_high']:.4f}", flush=True)
     return 0
+
+
+# ---------------------------------------------------------------------------------------------------- v5: recompression
+# v5 adds AUG_COPIES extra recompressed copies of every training and validation image (real and AI). Each copy is
+# keyed by the image hash, so it always sits in its source image's split. Held-out test and external images get no
+# extra copies: they are scored exactly as for v3/v4 (original, and the v2 "perturbed" copy).
+AUG_COPIES = ("aug1", "aug2")
+# Training families split into four leave-family-out folds (held-out test families never appear).
+LOFO_FOLDS = (("flux", "ideogram", "reve", "gemini", "wan", "minimax"),
+              ("stable-diffusion", "aurora", "janus", "qwen", "ernie", "muse"),
+              ("openai", "lumina", "runway", "pruna", "fibo", "kling-image-4-0"),
+              ("midjourney", "recraft", "hidream", "mai", "luma", "sensenova-u1-5-lite"))
+V5_CONFIGS = {  # name -> (augmented copies, benchmark AI, extra real photos, bench weight, real weight)
+    "v3data": (False, False, False, 1.0, 1.0),
+    "v3data+aug": (True, False, False, 1.0, 1.0),
+    "all": (False, True, True, 1.0, 1.0),
+    "all+aug": (True, True, True, 1.0, 1.0),
+    "all+aug-b05": (True, True, True, 0.5, 1.0),
+    "all+aug-r2": (True, True, True, 1.0, 2.0),
+    "all+aug-b05-r2": (True, True, True, 0.5, 2.0),
+    "v3data+real+aug": (True, False, True, 1.0, 1.0),
+}
+
+
+def _augment(img, key: str):
+    """Deterministic mild crop (0-8% per side), rescale to 50-90% and JPEG re-save at quality 60-95."""
+    import io
+
+    from PIL import Image
+
+    w, h = img.size
+    l, t = int(w * 0.08 * _unit("cl" + key)), int(h * 0.08 * _unit("ct" + key))
+    r, b = w - int(w * 0.08 * _unit("cr" + key)), h - int(h * 0.08 * _unit("cb" + key))
+    img = img.crop((l, t, r, b))
+    scale = 0.5 + 0.4 * _unit("ascale" + key)
+    nw, nh = max(64, round(img.size[0] * scale)), max(64, round(img.size[1] * scale))
+    img = img.resize((nw, nh), Image.Resampling.BICUBIC)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=60 + int(36 * _unit("aquality" + key)))
+    buf.seek(0)
+    with Image.open(buf) as out:
+        return out.convert("RGB")
+
+
+def _aug_features_for(row: dict) -> list[list]:
+    import numpy as np
+    from PIL import Image
+
+    from ml.image_features import extract_features
+
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    warnings.simplefilter("error", Image.DecompressionBombWarning)
+    try:
+        with Image.open(Path(row["_root"]) / row["path"]) as im:
+            img = im.convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombWarning, Image.DecompressionBombError):
+        return []
+    out = []
+    for variant in AUG_COPIES:
+        pic = _augment(img, variant + row["sha256"])
+        f = extract_features(np.asarray(pic, dtype=np.uint8))
+        if f is not None:
+            out.append([row["sha256"], variant, pic.size[0], pic.size[1], *f])
+    return out
+
+
+def v5_records(a) -> list[dict]:
+    rows = load_rows()
+    feats = build_cache(rows, a.cache, a.workers)
+    need = [r for r in rows if split_of(r) in ("train", "val")]
+    aug: dict[tuple[str, str], list[float]] = {}
+    if a.aug_cache.is_file():
+        with a.aug_cache.open(encoding="utf-8", newline="") as fh:
+            for rec in csv.DictReader(fh):
+                aug[(rec["sha256"], rec["variant"])] = [float(rec[k]) for k in FEATURE_NAMES]
+    done = {k[0] for k in aug}
+    todo = [r for r in need if r["sha256"] not in done]
+    print(f"augmented cache: {len(done)} images cached, {len(todo)} to compute", flush=True)
+    if todo:
+        new = not a.aug_cache.is_file()
+        with a.aug_cache.open("a", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh)
+            if new:
+                w.writerow(["sha256", "variant", "width", "height", *FEATURE_NAMES])
+            with ProcessPoolExecutor(max_workers=a.workers) as pool:
+                for i, recs in enumerate(pool.map(_aug_features_for, todo, chunksize=8)):
+                    w.writerows(recs)
+                    for rec in recs:
+                        aug[(rec[0], rec[1])] = [float(v) for v in rec[4:]]
+                    if i % 2000 == 0:
+                        print(f"  {i}/{len(todo)}", flush=True)
+    feats.update(aug)
+    recs = []
+    for row in rows:
+        split = split_of(row)
+        if split == "dropped":
+            continue
+        for variant in ("original", "perturbed", *AUG_COPIES):
+            x = feats.get((row["sha256"], variant))
+            if x is not None:
+                recs.append({"x": x, "y": int(row["label"]), "variant": variant, "split": split, "family": family(row),
+                             "source": row["source"], "group": row["group"], "sha": row["sha256"]})
+    return recs
+
+
+def _select(recs, aug: bool, bench: bool, real: bool) -> list[dict]:
+    return [r for r in recs if (aug or r["variant"] in ("original", "perturbed"))
+            and (bench or r["source"] != "rapidata-bench" or r["split"] == "test2")
+            and (real or r["source"] != "cc-by-extra")]
+
+
+def _fit_seed(X, y, w, seed: int, trees: int, depth: int):
+    from sklearn.ensemble import GradientBoostingClassifier
+
+    return GradientBoostingClassifier(n_estimators=trees, max_depth=depth, learning_rate=0.1, subsample=0.8,
+                                      random_state=seed).fit(X, y, sample_weight=w)
+
+
+def _caught(s, y) -> float:
+    import numpy as np
+
+    real = np.sort(s[y == 0]); cut = real[min(int(.99 * len(real)), len(real) - 1)]
+    return float((s[y == 1] > cut).mean())
+
+
+def _lofo_job(X, y, w, ev, trees, depth):
+    """Fit on one fold's training data; score the fold's held-out families against validation real photos."""
+    from sklearn.metrics import roc_auc_score
+
+    clf = _fit_seed(X, y, w, SEED, trees, depth)
+    out = {}
+    for name, (Xe, ye) in ev.items():
+        s = clf.decision_function(Xe)
+        out[name] = (float(roc_auc_score(ye, s)), _caught(s, ye))
+    return out
+
+
+def lofo(a) -> int:
+    """Leave-family-out validation over training families only. Evaluation images are identical for every config:
+    the fold's families from ALL sources (train and validation splits) and validation real photos, each scored as
+    original and as recompressed copies (v2 'perturbed' plus the v5 augmented copies)."""
+    import numpy as np
+    from joblib import Parallel, delayed
+
+    recs = v5_records(a)
+    names = a.configs.split(",") if a.configs else list(V5_CONFIGS)
+    jobs, keys = [], []
+    for name in names:
+        aug, bench, real, bw, rw = V5_CONFIGS[name]
+        pool = _select(recs, aug, bench, real)
+        for fi, fold in enumerate(LOFO_FOLDS):
+            tr = [r for r in pool if r["split"] == "train" and r["family"] not in fold]
+            ev = {}
+            for vname, variants in (("original", ("original",)), ("recompressed", ("perturbed", *AUG_COPIES))):
+                sel = [r for r in recs if r["variant"] in variants and (
+                    (r["y"] == 1 and r["family"] in fold and r["split"] in ("train", "val"))
+                    or (r["y"] == 0 and r["split"] == "val"))]
+                ev[vname] = (np.asarray([r["x"] for r in sel]), np.asarray([r["y"] for r in sel]))
+            jobs.append(delayed(_lofo_job)(np.asarray([r["x"] for r in tr]), np.asarray([r["y"] for r in tr]),
+                                           sample_weights(tr, bw, rw), ev, a.trees, a.depth))
+            keys.append((name, fi))
+    res = Parallel(n_jobs=a.jobs)(jobs)
+    table = {}
+    for name in names:
+        per = [r for (n, _), r in zip(keys, res) if n == name]
+        m = {v: {"roc_auc": round(float(np.mean([p[v][0] for p in per])), 4),
+                 "caught_at_1pct": round(float(np.mean([p[v][1] for p in per])), 4),
+                 "caught_by_fold": [round(p[v][1], 4) for p in per]} for v in ("original", "recompressed")}
+        m["score"] = round((m["original"]["caught_at_1pct"] + m["recompressed"]["caught_at_1pct"]) / 2, 4)
+        table[name] = {"config": dict(zip(("aug", "bench", "extra_real", "bench_weight", "real_weight"), V5_CONFIGS[name])), **m}
+        print(f"{name:18s} score {m['score']:.4f} | orig auc {m['original']['roc_auc']:.4f} caught "
+              f"{m['original']['caught_at_1pct']:.4f} | recompressed auc {m['recompressed']['roc_auc']:.4f} caught "
+              f"{m['recompressed']['caught_at_1pct']:.4f}", flush=True)
+    best = max(table, key=lambda n: table[n]["score"])
+    out = {"criterion": "mean of LOFO caught-at-1%-real-false-alarms on original and recompressed copies",
+           "folds": [list(f) for f in LOFO_FOLDS], "trees": a.trees, "depth": a.depth, "configs": table, "selected": best}
+    a.lofo_report.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print("selected", best)
+    return 0
+
+
+def train_v5(a) -> int:
+    """Train the configuration chosen by lofo (read from its report) and score the held-out sets once."""
+    sel = json.loads(a.lofo_report.read_text(encoding="utf-8"))["selected"]
+    aug, bench, real, bw, rw = V5_CONFIGS[sel]
+    a.bench_weight, a.real_weight = bw, rw
+    recs = _select(v5_records(a), aug, bench, real)
+    print(f"training selected config {sel}", flush=True)
+    return train(a, recs=recs, extra={"lofo_selected_config": sel, "augmented_copies": list(AUG_COPIES) if aug else []})
 
 
 def main() -> int:
@@ -455,8 +647,24 @@ def main() -> int:
     tr.add_argument("--name", default="satark-image-v4")
     tr.add_argument("--out", type=Path, default=ROOT / "ml" / "candidates" / "image-v4-candidate.json")
     tr.add_argument("--report", type=Path, default=ROOT / "evaluation" / "image-v4-same-test.json")
+    for name, fn in (("lofo", None), ("train-v5", None)):
+        p = sub.add_parser(name)
+        p.add_argument("--cache", type=Path, default=V4 / "features-v4.csv")
+        p.add_argument("--aug-cache", type=Path, default=V4 / "features-v5-aug.csv")
+        p.add_argument("--lofo-report", type=Path, default=ROOT / "evaluation" / "image-v5-lofo.json")
+        p.add_argument("--trees", type=int, default=300)
+        p.add_argument("--depth", type=int, default=4)
+        p.add_argument("--workers", type=int, default=12)
+        if name == "lofo":
+            p.add_argument("--configs", default="")
+            p.add_argument("--jobs", type=int, default=14)
+        else:
+            p.add_argument("--seeds", default="1,2,3")
+            p.add_argument("--name", default="satark-image-v5")
+            p.add_argument("--out", type=Path, default=ROOT / "ml" / "candidates" / "image-v5-candidate.json")
+            p.add_argument("--report", type=Path, default=ROOT / "evaluation" / "image-v5-same-test.json")
     a = ap.parse_args()
-    return {"fetch-bench": fetch_bench, "fetch-real": fetch_real, "train": train}.get(a.cmd or "", lambda _: ap.print_help() or 2)(a)
+    return {"fetch-bench": fetch_bench, "fetch-real": fetch_real, "train": train, "lofo": lofo, "train-v5": train_v5}.get(a.cmd or "", lambda _: ap.print_help() or 2)(a)
 
 
 if __name__ == "__main__":

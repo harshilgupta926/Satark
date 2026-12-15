@@ -1,0 +1,282 @@
+{
+ "criterion": "mean of LOFO caught-at-1%-real-false-alarms on original and recompressed copies",
+ "folds": [
+  [
+   "flux",
+   "ideogram",
+   "reve",
+   "gemini",
+   "wan",
+   "minimax"
+  ],
+  [
+   "stable-diffusion",
+   "aurora",
+   "janus",
+   "qwen",
+   "ernie",
+   "muse"
+  ],
+  [
+   "openai",
+   "lumina",
+   "runway",
+   "pruna",
+   "fibo",
+   "kling-image-4-0"
+  ],
+  [
+   "midjourney",
+   "recraft",
+   "hidream",
+   "mai",
+   "luma",
+   "sensenova-u1-5-lite"
+  ]
+ ],
+ "trees": 300,
+ "depth": 4,
+ "configs": {
+  "v3data": {
+   "config": {
+    "aug": false,
+    "bench": false,
+    "extra_real": false,
+    "bench_weight": 1.0,
+    "real_weight": 1.0
+   },
+   "original": {
+    "roc_auc": 0.938,
+    "caught_at_1pct": 0.5524,
+    "caught_by_fold": [
+     0.6595,
+     0.4624,
+     0.5398,
+     0.548
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8186,
+    "caught_at_1pct": 0.1522,
+    "caught_by_fold": [
+     0.2326,
+     0.1369,
+     0.1066,
+     0.1329
+    ]
+   },
+   "score": 0.3523
+  },
+  "v3data+aug": {
+   "config": {
+    "aug": true,
+    "bench": false,
+    "extra_real": false,
+    "bench_weight": 1.0,
+    "real_weight": 1.0
+   },
+   "original": {
+    "roc_auc": 0.9258,
+    "caught_at_1pct": 0.4744,
+    "caught_by_fold": [
+     0.6232,
+     0.3695,
+     0.4399,
+     0.465
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8286,
+    "caught_at_1pct": 0.1992,
+    "caught_by_fold": [
+     0.3035,
+     0.1922,
+     0.1277,
+     0.1732
+    ]
+   },
+   "score": 0.3368
+  },
+  "all": {
+   "config": {
+    "aug": false,
+    "bench": true,
+    "extra_real": true,
+    "bench_weight": 1.0,
+    "real_weight": 1.0
+   },
+   "original": {
+    "roc_auc": 0.9543,
+    "caught_at_1pct": 0.6368,
+    "caught_by_fold": [
+     0.7128,
+     0.4791,
+     0.742,
+     0.6133
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8464,
+    "caught_at_1pct": 0.1714,
+    "caught_by_fold": [
+     0.2377,
+     0.1198,
+     0.1681,
+     0.1601
+    ]
+   },
+   "score": 0.4041
+  },
+  "all+aug": {
+   "config": {
+    "aug": true,
+    "bench": true,
+    "extra_real": true,
+    "bench_weight": 1.0,
+    "real_weight": 1.0
+   },
+   "original": {
+    "roc_auc": 0.9436,
+    "caught_at_1pct": 0.5489,
+    "caught_by_fold": [
+     0.5918,
+     0.3522,
+     0.6777,
+     0.5741
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8564,
+    "caught_at_1pct": 0.2088,
+    "caught_by_fold": [
+     0.2786,
+     0.1409,
+     0.2205,
+     0.1953
+    ]
+   },
+   "score": 0.3789
+  },
+  "all+aug-b05": {
+   "config": {
+    "aug": true,
+    "bench": true,
+    "extra_real": true,
+    "bench_weight": 0.5,
+    "real_weight": 1.0
+   },
+   "original": {
+    "roc_auc": 0.9462,
+    "caught_at_1pct": 0.5853,
+    "caught_by_fold": [
+     0.6682,
+     0.3954,
+     0.6751,
+     0.6026
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8574,
+    "caught_at_1pct": 0.2183,
+    "caught_by_fold": [
+     0.2566,
+     0.176,
+     0.2138,
+     0.227
+    ]
+   },
+   "score": 0.4018
+  },
+  "all+aug-r2": {
+   "config": {
+    "aug": true,
+    "bench": true,
+    "extra_real": true,
+    "bench_weight": 1.0,
+    "real_weight": 2.0
+   },
+   "original": {
+    "roc_auc": 0.9437,
+    "caught_at_1pct": 0.5481,
+    "caught_by_fold": [
+     0.6257,
+     0.3222,
+     0.6751,
+     0.5694
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8556,
+    "caught_at_1pct": 0.2424,
+    "caught_by_fold": [
+     0.309,
+     0.1667,
+     0.2437,
+     0.2503
+    ]
+   },
+   "score": 0.3952
+  },
+  "all+aug-b05-r2": {
+   "config": {
+    "aug": true,
+    "bench": true,
+    "extra_real": true,
+    "bench_weight": 0.5,
+    "real_weight": 2.0
+   },
+   "original": {
+    "roc_auc": 0.9469,
+    "caught_at_1pct": 0.5942,
+    "caught_by_fold": [
+     0.6917,
+     0.3886,
+     0.6878,
+     0.6085
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8579,
+    "caught_at_1pct": 0.2359,
+    "caught_by_fold": [
+     0.2933,
+     0.1691,
+     0.2338,
+     0.2475
+    ]
+   },
+   "score": 0.415
+  },
+  "v3data+real+aug": {
+   "config": {
+    "aug": true,
+    "bench": false,
+    "extra_real": true,
+    "bench_weight": 1.0,
+    "real_weight": 1.0
+   },
+   "original": {
+    "roc_auc": 0.9288,
+    "caught_at_1pct": 0.4765,
+    "caught_by_fold": [
+     0.6368,
+     0.3539,
+     0.4289,
+     0.4864
+    ]
+   },
+   "recompressed": {
+    "roc_auc": 0.8379,
+    "caught_at_1pct": 0.2116,
+    "caught_by_fold": [
+     0.3214,
+     0.175,
+     0.1588,
+     0.1914
+    ]
+   },
+   "score": 0.344
+  }
+ },
+ "selected": "all+aug-b05-r2"
+}
