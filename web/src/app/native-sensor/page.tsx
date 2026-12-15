@@ -85,6 +85,12 @@ export default function NativeSensorPage() {
       setAlerts([]);
       return;
     }
+    if (new TextEncoder().encode(text).length > MAX_LOG_BYTES) {
+      setLogError('Log text exceeds the 2 MiB browser limit.');
+      setParsedEvents([]);
+      setAlerts([]);
+      return;
+    }
     const events = parseSensorText(text);
     const found = analyzeLogText(text).alerts;
     setParsedEvents(events);
@@ -101,8 +107,10 @@ export default function NativeSensorPage() {
       setLogError('Log file exceeds the 2 MiB browser limit.');
       return;
     }
-    const text = await file.text();
-    setLogText(text.slice(0, 100_000));
+    let text: string;
+    try { text = await file.text(); } catch { setLogError('The log file could not be read.'); return; }
+    // Show and analyze the same text, so "Analyze logs" later gives the same result as the upload.
+    setLogText(text);
     analyzeLog(text);
   }
 
@@ -113,7 +121,10 @@ export default function NativeSensorPage() {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'firstlight-sensor-events.json';
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -124,7 +135,10 @@ export default function NativeSensorPage() {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'satark-detection-alerts.json';
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -158,8 +172,8 @@ export default function NativeSensorPage() {
               <table className="evidence-table">
                 <thead><tr><th>Severity</th><th>Rule</th><th>What it means</th><th>Lines</th></tr></thead>
                 <tbody>
-                  {alerts.slice(0, 50).map(a => (
-                    <tr key={a.alert_id}>
+                  {alerts.slice(0, 50).map((a, index) => (
+                    <tr key={a.alert_id + ':' + index}>
                       <td><strong>{a.severity}</strong></td>
                       <td>{a.title}<br /><small>{a.rule_id} · {a.attack_techniques.join(', ')}</small></td>
                       <td>{a.explanation}<br /><small>{a.limitation}</small></td>
@@ -175,8 +189,8 @@ export default function NativeSensorPage() {
               <table className="evidence-table">
                 <thead><tr><th>ID</th><th>Kind</th><th>Timestamp</th><th>Summary</th></tr></thead>
                 <tbody>
-                  {parsedEvents.slice(0, 50).map(ev => (
-                    <tr key={ev.id}><td><strong>{ev.id}</strong></td><td>{ev.kind}</td><td><small>{ev.timestamp}</small></td><td>{ev.summary}</td></tr>
+                  {parsedEvents.slice(0, 50).map((ev, index) => (
+                    <tr key={ev.id + ':' + index}><td><strong>{ev.id}</strong></td><td>{ev.kind}</td><td><small>{ev.timestamp}</small></td><td>{ev.summary}</td></tr>
                   ))}
                 </tbody>
               </table>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import SiteHeader from '../site-header';
 import { completePasswordReset } from '../../lib/satark-auth';
 
@@ -14,7 +14,11 @@ export default function ResetPasswordPage() {
   const [notice, setNotice] = useState('');
   const [linkReady, setLinkReady] = useState(false);
 
+  const started = useRef(false);
   useEffect(() => {
+    // React dev StrictMode runs effects twice; a one-time token must be read and spent once.
+    if (started.current) return;
+    started.current = true;
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token') || '';
     if (token && token.length <= 256) {
@@ -76,7 +80,7 @@ export default function ResetPasswordPage() {
               <label className="field-label" htmlFor="password">New password</label>
               <input id="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} disabled={!linkReady || busy} />
               <label className="field-label" htmlFor="confirm-password">Confirm new password</label>
-              <input id="confirm-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} disabled={!linkReady || busy} />
+              <input id="confirm-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} disabled={!linkReady || busy} />
               <button className="btn btn-primary" type="submit" disabled={!linkReady || busy}>{busy ? 'Updating…' : 'Update password'}</button>
             </form>
             {error && <p className="error-message" role="alert">{error}</p>}

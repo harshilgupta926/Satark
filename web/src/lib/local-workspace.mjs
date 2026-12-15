@@ -119,6 +119,8 @@ export async function verifyAuditChain(state) {
 const ok = (json, status = 200) => ({ status, json });
 const fail = (status, message) => ({ status, json: { error: message } });
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Keep only a plain file name: no path parts, control characters or header-breaking characters.
+export const safeFilename = name => (String(name ?? '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f"<>:*?|]/g, '_').trim().slice(0, 200)) || 'evidence.bin';
 
 function caseJson(row) {
   return { id: row.id, tenant_id: row.tenant_id, title: row.title, status: row.status, severity: row.severity,
@@ -171,7 +173,7 @@ export async function handleLocalRequest(store, request) {
     if (dirty || result.write) await commit();
     return result.response ?? result;
   } catch (error) {
-    return fail(500, error instanceof Error ? error.message : 'Local workspace error.');
+    return fail(500, 'The browser workspace could not complete this request.');
   }
 
   async function route() {
@@ -230,7 +232,7 @@ export async function handleLocalRequest(store, request) {
   async function cases() {
     if (method === 'GET') {
       const denied = requireTenant(state, query.get('tenant_id')); if (denied) return wrap(denied);
-      const rows = [...state.cases].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 100);
+      const rows = state.cases.filter(c => c.tenant_id === state.tenant.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 100);
       return wrap(ok({ cases: rows.map(caseJson) }));
     }
     if (method === 'POST') {
@@ -239,6 +241,7 @@ export async function handleLocalRequest(store, request) {
       if (!title || title.length > 240) return wrap(fail(400, 'Case title must be 1-240 characters.'));
       const status = body.status ?? 'open'; const severity = body.severity ?? 'unknown';
       if (!STATUSES.includes(status) || !SEVERITIES.includes(severity)) return wrap(fail(400, 'Invalid case status or severity.'));
+      if (body.metadata !== undefined && (!isObject(body.metadata) || JSON.stringify(body.metadata).length > 16 * 1024)) return wrap(fail(400, 'Case metadata is invalid or oversized.'));
       const stamp = nowIso();
       const row = { id: uuid(), tenant_id: state.tenant.id, title, status, severity, assigned_to: null, created_by: state.user.id, created_at: stamp, updated_at: stamp, metadata: isObject(body.metadata) ? body.metadata : {} };
       state.cases.push(row);
@@ -351,7 +354,7 @@ export async function handleLocalRequest(store, request) {
       const denied = requireTenant(state, query.get('tenant_id')); if (denied) return wrap(denied);
       const jobId = query.get('job_id'); const caseId = query.get('case_id');
       if (jobId) {
-        const job = state.jobs.find(j => j.id === jobId);
+        const job = state.jobs.find(j => j.id === jobId && j.tenant_id === state.tenant.id);
         return job ? wrap(ok({ job: publicJob(job, true) })) : wrap(fail(404, 'Investigation job not found.'));
       }
       if (!caseId) return wrap(fail(400, 'A case_id or job_id is required.'));
@@ -428,7 +431,7 @@ export async function handleLocalRequest(store, request) {
     const id = decodeURIComponent(path.split('/')[3] || '');
     if (method === 'GET') {
       const denied = requireTenant(state, query.get('tenant_id')); if (denied) return wrap(denied);
-      const row = state.reports.find(r => r.id === id);
+      const row = state.reports.find(r => r.id === id && r.tenant_id === state.tenant.id);
       if (!row) return wrap(fail(404, 'Report not found.'));
       const actual = await sha256Hex(canonicalJson(row.snapshot));
       const matched = actual === row.snapshot_sha256;
@@ -455,7 +458,7 @@ export async function handleLocalRequest(store, request) {
       const row = { id, tenant_id: state.tenant.id, case_id: found.row.id, source_label: String(form.get('source_label') || 'Uploaded evidence').slice(0, 160),
         event_kind: String(form.get('event_kind') || 'file').slice(0, 100), observed_at: observed, summary: String(form.get('summary') || 'Evidence file uploaded.').slice(0, 8192),
         source_sha256: digest, size_bytes: bytes.length, content_type: 'application/octet-stream',
-        original_filename: String(file.name || 'evidence.bin').slice(0, 200), blob: true, metadata: {}, created_by: state.user.id, created_at: nowIso() };
+        original_filename: safeFilename(file.name), blob: true, metadata: {}, created_by: state.user.id, created_at: nowIso() };
       state.evidence.push(row);
       await appendAudit(state, 'evidence.uploaded', { evidence_id: id, case_id: found.row.id, sha256: digest });
       return { response: ok({ evidence: evidenceJson(row) }, 201), write: true };
@@ -493,7 +496,7 @@ export async function handleLocalRequest(store, request) {
     const evidenceId = decodeURIComponent(parts[3] || ''); const action = parts[4];
     if (method === 'GET' && (action === 'verify' || action === 'download')) {
       const denied = requireTenant(state, query.get('tenant_id')); if (denied) return wrap(denied);
-      const row = state.evidence.find(e => e.id === evidenceId);
+      const row = state.evidence.find(e => e.id === evidenceId && e.tenant_id === state.tenant.id);
       if (!row) return wrap(fail(404, 'Evidence not found.'));
       const bytes = row.blob ? await store.getBlob(row.id) : new TextEncoder().encode(canonicalJson(row.metadata ?? {}));
       if (!bytes) return wrap(fail(409, 'Evidence bytes are missing from this browser.'));
@@ -530,6 +533,10 @@ export async function importWorkspace(store, backup) {
   const state = backup.state;
   for (const key of ['cases', 'notes', 'findings', 'evidence', 'reports', 'audit']) if (!Array.isArray(state[key])) throw new Error('The backup is missing "' + key + '".');
   if (!isObject(state.user) || !isObject(state.tenant) || typeof state.tenant.id !== 'string') throw new Error('The backup is missing its workspace identity.');
+  // A backup is one workspace. Rows tagged for another workspace would be cross-tenant data smuggled in.
+  for (const key of ['cases', 'notes', 'findings', 'evidence', 'reports']) {
+    if (state[key].some(row => !isObject(row) || row.tenant_id !== state.tenant.id)) throw new Error('The backup contains records from another workspace. Nothing was imported.');
+  }
   const chain = await verifyAuditChain(state);
   if (!chain.chain_valid) throw new Error('The backup\'s audit chain does not verify. Nothing was imported.');
   const blobs = new Map();
