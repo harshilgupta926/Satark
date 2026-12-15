@@ -16,7 +16,7 @@
       "name": "Valid Accounts",
       "tactics": [
         "initial-access",
-        "defense-evasion",
+        "stealth",
         "persistence",
         "privilege-escalation"
       ],
@@ -82,8 +82,7 @@
       "id": "T1548.003",
       "name": "Sudo and Sudo Caching",
       "tactics": [
-        "privilege-escalation",
-        "defense-evasion"
+        "privilege-escalation"
       ],
       "description": "Adversaries may abuse sudo or its credential-caching behavior to execute commands with elevated privileges. Validate the actor, command, host, and authorization context.",
       "url": "https://attack.mitre.org/techniques/T1548/003/"
@@ -96,6 +95,26 @@
       ],
       "description": "Adversaries may repeatedly attempt to guess credentials. Failed authentication bursts can also arise from misconfiguration, stale clients, or legitimate recovery activity.",
       "url": "https://attack.mitre.org/techniques/T1110/"
+    },
+    {
+      "id": "T1556.006",
+      "name": "Multi-Factor Authentication",
+      "tactics": [
+        "defense-impairment",
+        "persistence",
+        "credential-access"
+      ],
+      "description": "Adversaries may disable or modify multi-factor authentication so that stolen credentials remain usable. An MFA change event alone does not show who made it or whether it was authorized.",
+      "url": "https://attack.mitre.org/techniques/T1556/006/"
+    },
+    {
+      "id": "T1571",
+      "name": "Non-Standard Port",
+      "tactics": [
+        "command-and-control"
+      ],
+      "description": "Adversaries may communicate over a port that does not match the expected protocol to blend in or bypass filtering. A connection to an unusual port is a lead to check the process and destination, not proof of command and control.",
+      "url": "https://attack.mitre.org/techniques/T1571/"
     }
   ]
 }
