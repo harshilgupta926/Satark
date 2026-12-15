@@ -29,7 +29,8 @@ test('parseEmlWithHashes parses multipart MIME, base64 attachment SHA-256, and h
 
   const res = await parseEmlWithHashes(sample);
   assert.equal(res.ok, true);
-  assert.equal(res.fromDomain, 'bank.example');
+  // The display name claims bank.example, but the real sender is the address inside <>.
+  assert.equal(res.fromDomain, 'attacker-relay.test');
   assert.equal(res.replyToDomain, 'evil-domain.test');
   assert.equal(res.replyToMismatch, true);
   assert.equal(res.returnPathMismatch, true);
