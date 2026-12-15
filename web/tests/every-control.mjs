@@ -128,15 +128,17 @@ async function runViewport(browser, viewport) {
   let route = '';
   let issues = [];
   const dialogs = [];
+  // A step may declare that the server is expected to refuse with HTTP 422 (for example the link survey on a private address).
+  let expectRefusal = false;
   const watch = (p, label) => {
-    p.on('console', msg => { if (msg.type() === 'error') issues.push(`${label} console error: ${msg.text()}`); });
+    p.on('console', msg => { if (msg.type() === 'error' && !(expectRefusal && /status of 422/.test(msg.text()))) issues.push(`${label} console error: ${msg.text()}`); });
     p.on('pageerror', error => issues.push(`${label} uncaught: ${error.message}`));
     p.on('requestfailed', request => {
       const failure = request.failure()?.errorText || '';
       if (request.url().startsWith(origin) && !failure.includes('ERR_ABORTED')) issues.push(`${label} request failed: ${request.url()} ${failure}`);
     });
     p.on('response', response => {
-      if (response.url().startsWith(origin) && response.status() >= 400) issues.push(`${label} HTTP ${response.status()} ${response.url()}`);
+      if (response.url().startsWith(origin) && response.status() >= 400 && !(expectRefusal && response.status() === 422)) issues.push(`${label} HTTP ${response.status()} ${response.url()}`);
     });
   };
   watch(page, 'page');
@@ -163,7 +165,9 @@ async function runViewport(browser, viewport) {
       if (item.href) hrefs.add(item.href);
     }
   };
-  const keyOf = locator => locator.evaluate(el => window.__ecKey(el)).catch(() => null);
+  // A click often removes the control it clicked (Next question, Level map...), so the lookup after the action must not
+  // wait for it: one second is enough for a control that is still there, and keeps the suite from idling 20 s per click.
+  const keyOf = locator => locator.evaluate(el => window.__ecKey(el), undefined, { timeout: 1000 }).catch(() => null);
   async function act(locator, action) {
     const first = locator.first();
     const before = await keyOf(first);
@@ -519,7 +523,8 @@ async function runViewport(browser, viewport) {
       assert.equal(await restored.locator('select[id^=case-status-]').inputValue(), 'contained');
       // Open in FIRSTLIGHT loads that exact case with its evidence and notes.
       await click(page.locator('.case-register-card').filter({ has: page.locator('h3', { hasText: state.flCaseTitle }) }).getByRole('link', { name: /Open in FIRSTLIGHT/ }));
-      await page.waitForURL(/\/firstlight\?case_id=/);
+      // The page reads ?case_id= and then removes it from the address bar, so wait for the page and the loaded case instead.
+      await page.waitForURL(url => url.pathname === '/firstlight');
       await page.getByText('Persistent case loaded from workspace storage.').first().waitFor();
       await page.locator('.case-note').filter({ hasText: 'Every-control note' }).waitFor();
       await page.locator('.case-note').filter({ hasText: 'auth-events.csv' }).waitFor();
@@ -695,7 +700,7 @@ async function runViewport(browser, viewport) {
       await alert('Only HTTP and HTTPS URLs can be inspected').waitFor();
       await fill(input, 'paypal.com.secure-login.example.xyz:8443/verify/account?user=alice&token=abc#step2');
       await click(button('Inspect URL locally'));
-      const result = page.locator('section.notice-panel');
+      const result = page.locator('section.notice-panel[aria-labelledby="url-result-heading"]');
       await result.waitFor();
       const facts = await textOf(result.locator('dl'));
       assert.match(facts, /Hostname paypal\.com\.secure-login\.example\.xyz/);
@@ -706,6 +711,13 @@ async function runViewport(browser, viewport) {
       assert.match(await result.innerText(), /Pretends to belong to PAYPAL/);
       assert.match(await result.innerText(), /Non-standard port/);
       assert.ok(!(await result.innerText()).includes('alice'), 'query values must not be shown');
+      // The optional live survey refuses private addresses before any connection is made (no outside network needed).
+      await fill(input, 'http://169.254.169.254/latest/meta-data/');
+      await click(button('Inspect URL locally'));
+      expectRefusal = true;
+      await click(button('Open and inspect the page'));
+      await alert(/does not open addresses on private, local or reserved networks/).waitFor();
+      expectRefusal = false;
       await click(button('Clear'));
       assert.equal(await input.inputValue(), '');
       assert.equal(await result.count(), 0);
@@ -775,6 +787,11 @@ async function runViewport(browser, viewport) {
       await button('Fingerprint copied').waitFor();
       await markTouched(button('Fingerprint copied'));
       assert.equal(await clipboard(), sha256(jpeg));
+      // Pixel tricks run on the decoded pixels, on this device. A plain photo must finish without an error.
+      await click(button('Check for pixel tricks'));
+      await page.waitForFunction(() => !document.body.innerText.includes('Checking pixels…'), null, { timeout: 60_000 });
+      await button('Check for pixel tricks').waitFor();
+      assert.equal(await page.getByRole('alert').filter({ hasText: /pixel/i }).count(), 0, 'pixel check must not report an error on a plain photo');
       await click(button('Extract screenshot text (local OCR)'));
       await result.getByText('Local screenshot OCR').waitFor({ timeout: 60_000 });
       assert.match(await textOf(result.locator('.notice-panel').filter({ hasText: 'Local screenshot OCR' })), /No readable English text detected|\w+/);
@@ -1091,6 +1108,8 @@ async function runViewport(browser, viewport) {
 const startedAt = Date.now();
 const browser = await chromium.launch({
   headless: true,
+  // On a machine short of memory, pass e.g. EVERY_CONTROL_CHROMIUM_ARGS="--disable-gpu" to keep the renderer from being killed.
+  args: (process.env.EVERY_CONTROL_CHROMIUM_ARGS || '').split(' ').filter(Boolean),
   ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
 });
 try {
