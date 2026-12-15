@@ -17,6 +17,10 @@ export const EMAIL_MIN_CHARS = 300;
 // held-out sites and checked on the other half and on unseen genuine links (docs/MODEL_CARDS.md, "very-high whole-link rule").
 export const VERY_HIGH_WHOLE_LINK = { 'satark-url-full-v2': 7.0, 'satark-url-full-v3': 6.7 };
 
+// Email-model score at which the wording alone counts as a strong sign, per model version; chosen the same way on
+// held-out email (docs/MODEL_CARDS.md, "very-high email rule").
+export const VERY_HIGH_EMAIL = { 'satark-email-v3': 0.75 };
+
 const bucket = (n, edges) => { for (let i = 0; i < edges.length; i += 1) if (n <= edges[i]) return i; return edges.length; };
 const codePoints = (s) => Array.from(s);
 
