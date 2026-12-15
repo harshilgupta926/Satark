@@ -391,6 +391,35 @@ def append_audit(entries: list[dict[str, Any]], action: str, actor: str, payload
 
 _PACKAGE_BUILD_PREFIXES = ("/tmp/pip-", "/var/tmp/pip-", "/tmp/npm-", "/tmp/yarn--", "/tmp/cargo-install")
 _PACKAGE_MANAGERS = ("pip", "npm", "yarn", "cargo", "python", "node", "apt", "dpkg", "make", "setuptools")
+_FAILED_RESULTS = {"failure", "failed", "fail", "denied", "blocked", "error", "unsuccessful"}
+_MFA_TERMS = ("mfa", "multi-factor", "multifactor", "2fa", "two-factor")
+_CHANGE_WORDS = (
+    "changed", "change", "disabled", "disable", "removed", "remove", "reset", "registered", "enrolled",
+    "added", "deleted", "updated", "modified", "replaced", "turned off", "turned on",
+)
+
+
+def _has_word(text: str, word: str) -> bool:
+    """True when `word` occurs in `text` without an ASCII letter or digit directly before or after it.
+
+    Plain substring checks made "unsuccessful" count as "successful"; this keeps the same, simple
+    semantics in the JavaScript port (firstlight-engine.mjs hasWord).
+    """
+    start = 0
+    while True:
+        index = text.find(word, start)
+        if index < 0:
+            return False
+        before = text[index - 1] if index > 0 else " "
+        end = index + len(word)
+        after = text[end] if end < len(text) else " "
+        if not (before.isascii() and before.isalnum()) and not (after.isascii() and after.isalnum()):
+            return True
+        start = index + 1
+
+
+def _path_segments(path: str) -> list[str]:
+    return [segment for segment in path.replace("\\", "/").split("/") if segment]
 
 
 def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> dict[str, Any]:
@@ -460,7 +489,9 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         groups = details.get("rule_groups", [])
         groups_text = " ".join(str(group).lower() for group in groups if isinstance(group, (str, int))) if isinstance(groups, list) else ""
         searchable = " ".join((kind, source, summary, str(details.get("rule", "")).lower(), str(details.get("rule_id", "")).lower(), groups_text))
-        success = str(details.get("result", "")).lower() in {"success", "successful", "succeeded"}
+        result = str(details.get("result", "")).lower()
+        success = result in {"success", "successful", "succeeded"}
+        failed_result = result in _FAILED_RESULTS
 
         raw_wazuh_level = details.get("rule_level")
         if details.get("provider") == "wazuh-indexer" and isinstance(raw_wazuh_level, (int, str)) and not isinstance(raw_wazuh_level, bool):
@@ -482,7 +513,7 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         if (kind in {"authentication", "login", "sign_in"} or "login" in searchable or "sign-in" in searchable) and (
             details.get("novel_source") is True
             or any(term in searchable for term in ("new source", "new browser", "new device", "new location", "unfamiliar"))
-        ) and (success or "successful" in searchable):
+        ) and (success or _has_word(searchable, "successful")) and not failed_result:
             add_rule_finding(
                 "Unfamiliar successful login",
                 "The source record describes a successful login in a new or unfamiliar context. This is an investigation lead, not proof of account compromise.",
@@ -496,7 +527,11 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
                 "high", [evidence_id], "medium",
             )
 
-        if any(term in searchable for term in ("mfa", "multi-factor", "authentication settings", "authentication method changed")):
+        # An MFA mention alone ("Successful sign-in with MFA") is not a setting change.
+        if any(term in searchable for term in ("authentication settings", "authentication method changed")) or (
+            any(_has_word(searchable, term) for term in _MFA_TERMS)
+            and any(_has_word(searchable, word) for word in _CHANGE_WORDS)
+        ):
             add_rule_finding(
                 "Authentication setting changed",
                 "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
@@ -527,7 +562,8 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
             network_context = details.get("details") if isinstance(details.get("details"), dict) else {}
             remote_ip = str(network_context.get("remote_ip", ""))
             try:
-                public_destination = ipaddress.ip_address(remote_ip).is_global
+                address = ipaddress.ip_address(remote_ip)
+                public_destination = address.is_global and not address.is_multicast
             except ValueError:
                 public_destination = False
             remote_port = network_context.get("remote_port")
@@ -588,7 +624,7 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
         if kind in {"file", "filesystem"} and (
             any(term in path for term in (".zip", ".7z", ".rar", ".tar", ".gz"))
             or any(term in searchable for term in ("archive", "staging", "staged"))
-            or "temp" in path
+            or any(segment in {"temp", "tmp"} for segment in _path_segments(path))
         ):
             add_rule_finding(
                 "Possible data staging",
@@ -604,6 +640,7 @@ def investigate_case(case: dict[str, Any], evidence: list[dict[str, Any]]) -> di
                 if eid != evidence_id
                 and str(other.get("kind", "")).lower() in {"authentication", "login"}
                 and isinstance(other.get("details"), dict)
+                and str(other["details"].get("result", "")).lower() not in _FAILED_RESULTS
                 and (not account or other["details"].get("account") == account)
                 and _timeline_sort_key(other.get("timestamp")) <= current_time
             ]

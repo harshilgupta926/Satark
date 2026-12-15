@@ -137,7 +137,24 @@ def build_cases():
             {"account": "ana@example.org", "result": "success", "novel_source": True}),
         env("G9", "email", "Mail gateway", "Mailbox rule created: inbox forwarding", "2025-10-07T08:15:00Z"),
     ]
+    precision = [   # wording and data shapes that used to produce false positives (see tests/test_firstlight_rule_precision.py)
+        env("P1", "authentication", "IdP", "Unsuccessful login from a new device", "2025-11-01T08:00:00Z", {"account": "pa"}),
+        env("P2", "login", "IdP", "successful login page from new browser", "2025-11-01T08:01:00Z", {"account": "pa", "result": "failed"}),
+        env("P3", "audit", "IdP", "Successful sign-in with MFA", "2025-11-01T08:02:00Z"),
+        env("P4", "audit", "IdP", "2FA device removed by admin", "2025-11-01T08:03:00Z"),
+        env("P5", "file", "EDR", "File created", "2025-11-01T08:04:00Z", {"path": "/srv/templates/a.html"}),
+        env("P6", "file", "EDR", "File created", "2025-11-01T08:05:00Z", {"path": "C:\\Users\\pa\\AppData\\Local\\Temp\\x.bin"}),
+        env("P7", "authentication", "IdP", "Login failed", "2025-11-01T08:06:00Z", {"account": "qa", "result": "failure"}),
+        env("P8", "session", "IdP", "Session started", "2025-11-01T08:07:00Z", {"account": "qa"}),
+        native("P9", "network_connection", "2025-11-01T08:08:00Z", {"remote_ip": "224.0.0.251", "remote_port": 4444}),
+        native("P10", "network_connection", "2025-11-01T08:09:00Z", {"remote_ip": "192.0.1.10", "remote_port": 4444}),
+        native("P11", "network_connection", "2025-11-01T08:10:00Z", {"remote_ip": "192.0.2.10", "remote_port": 4444}),
+        native("P12", "network_connection", "2025-11-01T08:11:00Z", {"remote_ip": "198.51.7.1", "remote_port": 4444}),
+        env("P13", "proxy", "Proxy", "request", "2025-11-01T08:12:00Z", {"host": "web.example.org", "user": "Pa"}),
+        env("P14", "dns", "DNS", "lookup 10.1.2.3", "2025-11-01T08:13:00Z", {"hostname": "www.web.example.org", "user": "pa", "ip": "10.1.2.3"}),
+    ]
     cases = {
+        "precision-regressions": precision,
         "alert-grouping": grouping,
         "native-sensor-patterns": native_patterns,
         "native-sensor-rules": native_case,
