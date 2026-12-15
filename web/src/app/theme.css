@@ -6382,3 +6382,29 @@ html body .evidence-page .item-actions { display: inline-flex; flex-wrap: wrap; 
 html body .evidence-page .item-actions .btn { padding: .25rem .6rem; min-height: 2.4rem; }
 html body .evidence-page .checkbox-row { display: flex; gap: .5rem; align-items: center; margin: .75rem 0; }
 @media (prefers-reduced-motion: reduce) { html body .evidence-chip { transition: none; } }
+
+/* File Guard findings: grouped by severity */
+html body .finding-groups { display: grid; gap: var(--ax-s4); margin: var(--ax-s2) 0 var(--ax-s4); }
+html body .finding-group-title { margin: 0 0 var(--ax-s2); font-family: var(--ax-px); font-size: 0.7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ax-ink-2); }
+html body .finding-group-title span { color: var(--ax-ink-3); }
+html body .finding-list li { overflow-wrap: anywhere; }
+html body .finding-group[data-severity="critical"] .finding-list li, html body .finding-group[data-severity="high"] .finding-list li { border-left-color: var(--ax-red); }
+html body .finding-group[data-severity="medium"] .finding-list li { border-left-color: var(--ax-orange); }
+html body .finding-group[data-severity="low"] .finding-list li, html body .finding-group[data-severity="info"] .finding-list li { border-left-color: var(--ax-cyan); }
+html body .finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ax-s2); }
+html body .sev-badge { display: inline-block; padding: 2px 8px; border: 2px solid var(--ax-line); font-family: var(--ax-px); font-size: 0.6rem; text-transform: uppercase; color: var(--ax-ink); background: var(--ax-panel-2); }
+html body .sev-badge[data-severity="critical"], html body .sev-badge[data-severity="high"] { border-color: var(--ax-red); color: var(--ax-red); }
+html body .sev-badge[data-severity="medium"] { border-color: var(--ax-orange); color: var(--ax-orange); }
+html body .sev-badge[data-severity="low"], html body .sev-badge[data-severity="info"] { border-color: var(--ax-cyan); color: var(--ax-cyan); }
+html body .finding-meaning { color: var(--ax-ink-2); }
+html body .finding-code { display: block; margin-top: var(--ax-s1); color: var(--ax-ink-3); font-family: var(--ax-term); }
+html body .finding-empty { border: 2px dashed var(--ax-line); padding: var(--ax-s3) var(--ax-s4); margin: var(--ax-s2) 0 var(--ax-s4); }
+html body .finding-empty ul, html body .next-steps { padding-left: 1.25rem; display: grid; gap: var(--ax-s2); }
+
+/* UI review: quiz options keep the radio on the same line as the answer; roomier header links and inline CTAs */
+html body .quiz-options .quiz-option { display: flex; flex-direction: row; align-items: center; gap: var(--ax-s3); min-height: 48px; }
+html body .quiz-option input[type="radio"] { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--ax-pink); }
+html body .quiz-option > span { flex: 1; min-width: 0; }
+html body .nav-links a { display: inline-flex; align-items: center; min-height: 40px; }
+html body .hero-example-link { display: inline-flex; align-items: center; min-height: 40px; }
+html body .site-footer a { display: inline-flex; align-items: center; min-height: 40px; }
