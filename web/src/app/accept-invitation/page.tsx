@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SiteHeader from '../site-header';
 import { acceptWorkspaceInvitation, getSession, setActiveTenant } from '../../lib/satark-auth';
 
@@ -9,7 +9,11 @@ export default function AcceptInvitationPage() {
   const [status, setStatus] = useState<'checking' | 'success' | 'error'>('checking');
   const [message, setMessage] = useState('Checking your workspace invitation…');
 
+  const started = useRef(false);
   useEffect(() => {
+    // React dev StrictMode runs effects twice; a one-time token must be read and spent once.
+    if (started.current) return;
+    started.current = true;
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token') || '';
     window.history.replaceState(null, '', window.location.pathname);

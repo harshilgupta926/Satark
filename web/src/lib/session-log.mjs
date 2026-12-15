@@ -20,7 +20,7 @@ function normalizeEntry(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const at = typeof raw.at === 'string' && !Number.isNaN(Date.parse(raw.at)) ? new Date(raw.at).toISOString() : null;
   if (!at) return null;
-  const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim().slice(0, 80) : 'Needs review';
+  const category = typeof raw.category === 'string' && raw.category.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim() ? raw.category.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, 80) : 'Needs review';
   return { at, category, score: clampScore(raw.score) };
 }
 
