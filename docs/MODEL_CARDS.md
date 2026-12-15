@@ -355,6 +355,21 @@ Bare-link results do not change.
   suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
   the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
 
+## satark-image-v4 candidate — not shipped (2026-12-15)
+
+- **Tried:** 3,360 more AI images from Rapidata/text-to-image-human-feedback-benchmark (CC BY 4.0, revision 1fbf36fb), adding about 12 generator families, plus 2,004 more CC-BY Flickr photos; benchmark images weighted 0.5, real photos 2x, three seeds averaged. 46 extra pixel features were also tested with leave-family-out validation and did not help, so the feature set is unchanged. Script: `ml/train_image_v4.py`; results: `evaluation/image-v4-same-test.json`, `evaluation/image-v4-ablations.json`.
+- **Same held-out sets as v3** (Imagen, Seedream, Hunyuan never trained on):
+
+  | Set | v3 caught at 1% real false alarms | v4 |
+  |---|---|---|
+  | Unseen families | 31.1% | 33.3% (within noise) |
+  | Unseen families, rescaled + JPEG | 22.0% | 9.8% |
+  | Newer unseen versions (Imagen 4, Seedream 4.5-5.5, HunyuanImage 3) | 49.7% | 68.5% (partly a same-source effect) |
+  | External set | 38.5% | 25.3% |
+  | Real photos in the high band | 1.33% | 1.46% |
+
+- **Why not shipped:** worse on recompressed and external images and slightly more real-photo false alarms; the weighting was chosen after seeing held-out results, so v4's numbers are biased upward. Next step: make the new data robust to recompression before trying again.
+
 ## satark-image-v3 — AI-generated image signal (live; replaces v2, which is archived)
 
 - **Promotion:** passed `ml/promote.py` with the `--allow-regression` override, granted by the owner and recorded
