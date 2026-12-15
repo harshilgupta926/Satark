@@ -118,7 +118,9 @@ The stress test of Indian-language scam messages uses "Indian Scam SMS (syntheti
 
 Benign deep-link URLs used to train and evaluate the full-URL model were sampled from the Common Crawl URL index (https://commoncrawl.org, terms of use: https://commoncrawl.org/terms-of-use). Only URLs are used; no page content is stored or redistributed.
 
-The full-URL model (satark-url-full-v2) also trains on 200,000 phishing URLs from the Phishing.Database `phishing-links-ACTIVE` list, snapshot of 2026-12-14 (https://github.com/Phishing-Database/Phishing.Database, MIT License, Copyright (c) Phishing Database contributors), alongside UCI PhiUSIIL (CC BY 4.0).
+The full-URL model (satark-url-full-v3) also trains on 200,000 phishing URLs from the Phishing.Database `phishing-links-ACTIVE` list, snapshot of 2026-12-14 (https://github.com/Phishing-Database/Phishing.Database, MIT License, Copyright (c) Phishing Database contributors), alongside UCI PhiUSIIL (CC BY 4.0).
+
+satark-url-full-v3 also trains on genuine page addresses from the Common Crawl URL index (collection CC-MAIN-2026-43, https://commoncrawl.org/terms-of-use), sampled for domains in the Majestic Million top 300,000 (CC BY 3.0, https://majestic.com/reports/majestic-million). Only URLs are used, never page content.
 
 ## Third-party code for Outlook .msg input
 

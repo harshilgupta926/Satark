@@ -2,6 +2,7 @@
 
 import SiteHeader from '../site-header';
 import { useState } from 'react';
+import { FindingList, EmptyFindings, nextSteps, riskSummary } from './findings';
 import { ShieldCheck, ShieldAlert, Fingerprint, Download, RotateCcw } from '../../components/icons';
 
 type Signal = { code: string; severity: string; detail: string; rule_id?: string };
@@ -102,11 +103,7 @@ export default function FileGuardPage() {
               {risky ? <ShieldAlert aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />} {report.verdict}
             </h2>
             <p className="muted">
-              {risky
-                ? 'Several independent checks disagree with what this file claims to be. Do not open it unless you know exactly where it came from.'
-                : report.risk_level === 'medium'
-                  ? 'One structural or content check looks off. Confirm the source before opening.'
-                  : 'None of the checks below matched. That is not a guarantee of safety, only that nothing known was found.'}
+              {riskSummary(report.signals, report.risk_level)}
             </p>
             <dl className="kv">
               <div><dt>Name</dt><dd>{report.filename}</dd></div>
@@ -125,14 +122,11 @@ export default function FileGuardPage() {
               </div>
             )}
 
-            <h3>Why</h3>
-            {report.signals.length === 0 ? <p>No signals fired.</p> : (
-              <ul>
-                {report.signals.map((s, i) => (
-                  <li key={`${s.code}-${i}`}><strong>{s.severity}</strong> · {s.detail} <small>{s.rule_id ?? s.code}</small></li>
-                ))}
-              </ul>
-            )}
+            <h3>What to do next</h3>
+            <ol className="next-steps">{nextSteps(report.signals, report.risk_level).map(t => <li key={t}>{t}</li>)}</ol>
+
+            <h3>What was found</h3>
+            {report.signals.length === 0 ? <EmptyFindings /> : <FindingList findings={report.signals} />}
 
             {report.permissions.length > 0 && (
               <><h3>Sensitive Android permissions</h3><ul>{report.permissions.map(p => <li key={p}><code>{p}</code></li>)}</ul></>

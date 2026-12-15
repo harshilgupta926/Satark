@@ -236,6 +236,11 @@ def fuse_evidence(signals, hash_match=None, yara_matches=None):
         score += 45
     elif codes & archive_review:
         score += 20
+    pickle_findings = [item for item in signals if str(item.get("code", "")).startswith("PICKLE_")]
+    if any(item.get("severity") == "high" for item in pickle_findings):
+        score += 45
+    elif any(item.get("severity") == "medium" for item in pickle_findings):
+        score += 20
     score = min(score, 100)
     if hash_match and hash_match.get("label") == "malicious":
         return {"agent": "evidence_fusion", "score": 100, "verdict": "Known threat",

@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 
 from .structure import inspect_binary_structure
+from .pickle_scan import PICKLE_EXTENSIONS, inspect_pickle_file
 from .archive import (MAX_ARCHIVE_INSPECTION_BYTES, inspect_zip_archive,
                       archive_inspection_limit)
 from .agents import (route_file, inspect_filename, inspect_hash, inspect_builtin_signatures,
@@ -88,6 +89,20 @@ def _type(header):
             return label, extensions
     return ("Empty file" if not header else "Unknown / unrecognized"), set()
 
+MAX_PICKLE_INSPECTION_BYTES = 64 * 1024 * 1024
+
+
+def _pickle_report(data, name):
+    """Static pickle / ML-model check (pickle_scan.py). Never loads the file."""
+    report = inspect_pickle_file(data, name)
+    signals = [{"code": f["code"], "severity": f["severity"], "detail": f["detail"]} for f in report.get("findings", [])]
+    return report.get("kind"), signals
+
+
+def _wants_pickle_scan(ext, first_byte):
+    return ext in PICKLE_EXTENSIONS or first_byte == 0x80
+
+
 def scan_bytes(data, filename, *, intelligence=None, yara_rules_path=None, max_bytes=MAX_FILE_BYTES):
     if not isinstance(data, bytes):
         raise TypeError("File data must be bytes.")
@@ -97,11 +112,14 @@ def scan_bytes(data, filename, *, intelligence=None, yara_rules_path=None, max_b
     ext = Path(name).suffix.lower()
     digest = hashlib.sha256(data).hexdigest()
     detected, allowed_exts = _type(data[:4096])
+    pickle_kind, pickle_signals = (_pickle_report(data, name) if _wants_pickle_scan(ext, data[0] if data else None)
+                                   else (None, []))
     signals = []
-    if detected == "Unknown / unrecognized":
+    if detected == "Unknown / unrecognized" and not pickle_kind:
         signals.append({"code": "UNKNOWN_SIGNATURE", "severity": "low",
                         "detail": "No supported file signature recognized."})
-    if allowed_exts and ext not in allowed_exts:
+    signals.extend(pickle_signals)
+    if allowed_exts and ext not in allowed_exts and not pickle_kind:
         signals.append({"code": "EXTENSION_SIGNATURE_MISMATCH", "severity": "high",
                         "detail": f"{ext or '(none)'} extension conflicts with {detected} signature."})
 
@@ -153,6 +171,8 @@ def scan_stream(stream, filename, *, intelligence=None, yara_rules_path=None, ma
     archive_initial = bytearray()
     archive_data = None
     archive_too_large = False
+    pickle_data = bytearray() if Path(name).suffix.lower() in PICKLE_EXTENSIONS else None
+    pickle_too_large = False
 
     while True:
         chunk = stream.read(min(1024 * 1024, max_bytes + 1 - total))
@@ -178,6 +198,14 @@ def scan_stream(stream, filename, *, intelligence=None, yara_rules_path=None, ma
                 else:
                     archive_initial.clear()
 
+        if total == 0 and pickle_data is None and chunk[:1] == b"\x80":
+            pickle_data = bytearray()
+        if pickle_data is not None:
+            if len(pickle_data) + len(chunk) <= MAX_PICKLE_INSPECTION_BYTES:
+                pickle_data.extend(chunk)
+            else:
+                pickle_data = None
+                pickle_too_large = True
         total += len(chunk)
         if total > max_bytes:
             raise ValueError("File exceeds the configured scan size limit.")
@@ -215,11 +243,17 @@ def scan_stream(stream, filename, *, intelligence=None, yara_rules_path=None, ma
         else:
             archive_report = inspect_zip_archive(bytes(archive_data))
 
+    pickle_kind, pickle_signals = _pickle_report(bytes(pickle_data), name) if pickle_data is not None else (None, [])
+    if pickle_too_large:
+        pickle_signals = [{"code": "PICKLE_NOT_INSPECTED", "severity": "medium",
+                           "detail": "This may be a Python pickle or model file, but it is too large to check here. "
+                                     "Opening such files in Python can run code; only load them from sources you trust."}]
     signals = []
-    if detected == "Unknown / unrecognized":
+    if detected == "Unknown / unrecognized" and not pickle_kind:
         signals.append({"code": "UNKNOWN_SIGNATURE", "severity": "low",
                         "detail": "No supported file signature recognized."})
-    if allowed_exts and ext not in allowed_exts:
+    signals.extend(pickle_signals)
+    if allowed_exts and ext not in allowed_exts and not pickle_kind:
         signals.append({"code": "EXTENSION_SIGNATURE_MISMATCH", "severity": "high",
                         "detail": f"{ext or '(none)'} extension conflicts with {detected} signature."})
 

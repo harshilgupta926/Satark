@@ -14,6 +14,7 @@ const MAX_URI_LENGTH = 2048;
 const ACTIONS = new Set(['pay', 'collect', 'mandate']);
 // UPI ID: user part of letters, digits, dot, hyphen, underscore; handle of letters and digits.
 const VPA_PATTERN = /^[a-z0-9][a-z0-9._-]{0,254}@[a-z][a-z0-9.-]{1,63}$/i;
+const BANK_HANDLES = new Set(Object.values(BRAND_UPI_HANDLES).flat());
 const AMOUNT_PATTERN = /^\d{1,9}(?:\.\d{1,2})?$/;
 
 /** True when the text is any upi: URI, well formed or not. */
@@ -38,7 +39,7 @@ export function parseUpiUri(text) {
   const raw = String(text ?? '').trim();
   const problems = [];
   const fields = {};
-  const result = { ok: false, raw, action: '', fields, extra: {}, problems, vpa: null };
+  const result = { ok: false, raw, action: '', fields, extra: {}, problems, vpa: null, conflicts: [] };
   if (!isUpiUri(raw)) {
     problems.push('Not a UPI link.');
     return result;
@@ -65,6 +66,7 @@ export function parseUpiUri(text) {
     const target = UPI_FIELDS.includes(name) ? fields : result.extra;
     if (Object.hasOwn(target, name)) {
       problems.push(`The “${name}” field appears more than once.`);
+      if (target[name] !== value && (name === 'pa' || name === 'am')) result.conflicts.push(name);
       continue; // keep the first value, as most UPI apps do
     }
     target[name] = value;
@@ -157,6 +159,14 @@ export function upiWarnings(parsed) {
     }
   }
 
+  if (parsed.conflicts?.length) {
+    add('conflicting-fields', 'high', 'The link gives two different values for the payee or amount', 'Apps differ on which one they use, so you may pay someone other than the name shown. Do not pay.');
+  }
+  const nameVpa = /[a-z0-9._-]+@[a-z][a-z0-9.-]+/i.exec(fields.pn ?? '')?.[0];
+  if (nameVpa && vpa && nameVpa.toLowerCase() !== vpa.address) {
+    add('name-shows-other-id', 'high', 'The payee name shows a different UPI ID', `The name contains ${nameVpa}, but the money goes to ${vpa.address}.`);
+  }
+
   if (parsed.problems.length) {
     add('malformed', parsed.ok ? 'caution' : 'high', parsed.ok ? 'Something in this UPI link is off' : 'This UPI link is broken or incomplete', parsed.problems.join(' '));
   }
@@ -170,7 +180,7 @@ export function upiWarnings(parsed) {
     }
   }
 
-  if (vpa && !KNOWN_UPI_HANDLES.includes(vpa.handle)) {
+  if (vpa && !KNOWN_UPI_HANDLES.includes(vpa.handle) && !BANK_HANDLES.has(vpa.handle)) {
     add('unknown-handle', 'caution', `@${vpa.handle} is not on NPCI's list of UPI app handles`, 'Some bank apps use other handles. Check who you are paying.');
   }
 

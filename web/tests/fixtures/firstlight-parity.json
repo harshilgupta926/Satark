@@ -2,6 +2,1224 @@
  "cases": [
   {
    "case": {
+    "case_id": "case-precision-regressions",
+    "title": "precision-regressions"
+   },
+   "evidence": [
+    {
+     "evidence_id": "P1",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "account": "pa"
+      },
+      "event_id": "P1",
+      "kind": "authentication",
+      "source": "IdP",
+      "summary": "Unsuccessful login from a new device",
+      "timestamp": "2025-11-01T08:00:00Z"
+     },
+     "sha256": "175c1fcc14fefd5511f9a2e384d9610feb3cf85a9d408399032c5cc9465d3fb7"
+    },
+    {
+     "evidence_id": "P2",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "account": "pa",
+       "result": "failed"
+      },
+      "event_id": "P2",
+      "kind": "login",
+      "source": "IdP",
+      "summary": "successful login page from new browser",
+      "timestamp": "2025-11-01T08:01:00Z"
+     },
+     "sha256": "d3779b31d4e2fb6f9b096b09840894f10bde55e83052423de326efaedcebbf38"
+    },
+    {
+     "evidence_id": "P3",
+     "integrity_status": "verified",
+     "record": {
+      "details": {},
+      "event_id": "P3",
+      "kind": "audit",
+      "source": "IdP",
+      "summary": "Successful sign-in with MFA",
+      "timestamp": "2025-11-01T08:02:00Z"
+     },
+     "sha256": "d85e3162e0fe3039b4b408ea1a237292345079b83cea915031deac56befc1391"
+    },
+    {
+     "evidence_id": "P4",
+     "integrity_status": "verified",
+     "record": {
+      "details": {},
+      "event_id": "P4",
+      "kind": "audit",
+      "source": "IdP",
+      "summary": "2FA device removed by admin",
+      "timestamp": "2025-11-01T08:03:00Z"
+     },
+     "sha256": "b61f83298915ef2d3aaea14993201b9cdaf1dd890cd93c83b0acd78e9663b523"
+    },
+    {
+     "evidence_id": "P5",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "path": "/srv/templates/a.html"
+      },
+      "event_id": "P5",
+      "kind": "file",
+      "source": "EDR",
+      "summary": "File created",
+      "timestamp": "2025-11-01T08:04:00Z"
+     },
+     "sha256": "7ac9fcf2f0afebe05d29dadfd9703d09f3efedc8c80c7314e293d497ec7610a0"
+    },
+    {
+     "evidence_id": "P6",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "path": "C:\\Users\\pa\\AppData\\Local\\Temp\\x.bin"
+      },
+      "event_id": "P6",
+      "kind": "file",
+      "source": "EDR",
+      "summary": "File created",
+      "timestamp": "2025-11-01T08:05:00Z"
+     },
+     "sha256": "04f9934eb4d9bcbcac041c40f9f250137f630f4a6f492e4b9524775ba6871660"
+    },
+    {
+     "evidence_id": "P7",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "account": "qa",
+       "result": "failure"
+      },
+      "event_id": "P7",
+      "kind": "authentication",
+      "source": "IdP",
+      "summary": "Login failed",
+      "timestamp": "2025-11-01T08:06:00Z"
+     },
+     "sha256": "c17cb22c0d5844bda0ac3b4c645db435ee69e071ceb9d8cec83fd5451cc137d8"
+    },
+    {
+     "evidence_id": "P8",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "account": "qa"
+      },
+      "event_id": "P8",
+      "kind": "session",
+      "source": "IdP",
+      "summary": "Session started",
+      "timestamp": "2025-11-01T08:07:00Z"
+     },
+     "sha256": "d1eeea5fc197487dae05b4f8eb36656ec57bf726c8d40f5cd47db2f9a19fb5cc"
+    },
+    {
+     "evidence_id": "P9",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "details": {
+        "remote_ip": "224.0.0.251",
+        "remote_port": 4444
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "P9",
+      "kind": "network_connection",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:08:00Z"
+     },
+     "sha256": "0228b5ff315068b229120205fcdae4410d58e40167b34f05c0395b66b63d117d"
+    },
+    {
+     "evidence_id": "P10",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "details": {
+        "remote_ip": "192.0.1.10",
+        "remote_port": 4444
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "P10",
+      "kind": "network_connection",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:09:00Z"
+     },
+     "sha256": "b866dd83406e5410ad5b689c7c1c43be5879807820b5f9a2928ceb4a50bc7180"
+    },
+    {
+     "evidence_id": "P11",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "details": {
+        "remote_ip": "192.0.2.10",
+        "remote_port": 4444
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "P11",
+      "kind": "network_connection",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:10:00Z"
+     },
+     "sha256": "f511e04273fbd0af7e9068e5efbabd43b0957cf8c9d124fd10a45e2e67fac6a4"
+    },
+    {
+     "evidence_id": "P12",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "details": {
+        "remote_ip": "198.51.7.1",
+        "remote_port": 4444
+       },
+       "provider": "firstlight-native-sensor"
+      },
+      "event_id": "P12",
+      "kind": "network_connection",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:11:00Z"
+     },
+     "sha256": "510641e3e28d05aa762c81794824c62a0a651b45824062d792087415d9d5b42e"
+    },
+    {
+     "evidence_id": "P13",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "host": "web.example.org",
+       "user": "Pa"
+      },
+      "event_id": "P13",
+      "kind": "proxy",
+      "source": "Proxy",
+      "summary": "request",
+      "timestamp": "2025-11-01T08:12:00Z"
+     },
+     "sha256": "7cbab57a4fe27e495fed54c115e2dca376ca4560b54bca6b8ed26d0ec822c523"
+    },
+    {
+     "evidence_id": "P14",
+     "integrity_status": "verified",
+     "record": {
+      "details": {
+       "hostname": "www.web.example.org",
+       "ip": "10.1.2.3",
+       "user": "pa"
+      },
+      "event_id": "P14",
+      "kind": "dns",
+      "source": "DNS",
+      "summary": "lookup 10.1.2.3",
+      "timestamp": "2025-11-01T08:13:00Z"
+     },
+     "sha256": "81424f4905b1302915c9b1a66d91c367bc73cca5f33048f1af10677651944ffd"
+    }
+   ],
+   "expected": {
+    "agent_trace": [
+     {
+      "agent_id": "evidence_integrity",
+      "evidence_ids": [
+       "P1",
+       "P2",
+       "P3",
+       "P4",
+       "P5",
+       "P6",
+       "P7",
+       "P8",
+       "P9",
+       "P10",
+       "P11",
+       "P12",
+       "P13",
+       "P14"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Evidence Integrity Agent",
+      "outputs": 14,
+      "status": "completed",
+      "summary": "Checked 14 supplied records; 14 matched their sealed hash and identity."
+     },
+     {
+      "agent_id": "evidence_triage",
+      "evidence_ids": [
+       "P7",
+       "P10",
+       "P11",
+       "P12",
+       "P9",
+       "P8",
+       "P1",
+       "P2",
+       "P3",
+       "P5",
+       "P6",
+       "P13",
+       "P14",
+       "P4"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Evidence Triage Agent",
+      "outputs": 14,
+      "status": "completed",
+      "summary": "Ranked supplied records using transparent volatility, relevance, recency and integrity heuristics; scores are not probabilities."
+     },
+     {
+      "agent_id": "detection_correlation",
+      "evidence_ids": [
+       "P10",
+       "P12",
+       "P4",
+       "P6"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Detection & Correlation Agent",
+      "outputs": 4,
+      "status": "completed",
+      "summary": "Produced 4 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
+     },
+     {
+      "agent_id": "timeline_reconstruction",
+      "evidence_ids": [
+       "P1",
+       "P2",
+       "P3",
+       "P4",
+       "P5",
+       "P6",
+       "P7",
+       "P8",
+       "P9",
+       "P10",
+       "P11",
+       "P12",
+       "P13",
+       "P14"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Timeline Reconstruction Agent",
+      "outputs": 14,
+      "status": "completed",
+      "summary": "Ordered 14 supplied events by source timestamp; records with invalid integrity remain visible but untrusted."
+     },
+     {
+      "agent_id": "verification",
+      "evidence_ids": [
+       "P10",
+       "P12",
+       "P4",
+       "P6"
+      ],
+      "inputs": 4,
+      "mode": "deterministic",
+      "name": "Verification & Gap Agent",
+      "outputs": 4,
+      "status": "completed",
+      "summary": "Checked evidence references and recorded 2 explicit evidence gap(s); unsupported claims remain unverified."
+     }
+    ],
+    "agents": [
+     {
+      "agent_id": "evidence_integrity",
+      "evidence_ids": [
+       "P1",
+       "P2",
+       "P3",
+       "P4",
+       "P5",
+       "P6",
+       "P7",
+       "P8",
+       "P9",
+       "P10",
+       "P11",
+       "P12",
+       "P13",
+       "P14"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Evidence Integrity Agent",
+      "outputs": 14,
+      "status": "completed",
+      "summary": "Checked 14 supplied records; 14 matched their sealed hash and identity."
+     },
+     {
+      "agent_id": "evidence_triage",
+      "evidence_ids": [
+       "P7",
+       "P10",
+       "P11",
+       "P12",
+       "P9",
+       "P8",
+       "P1",
+       "P2",
+       "P3",
+       "P5",
+       "P6",
+       "P13",
+       "P14",
+       "P4"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Evidence Triage Agent",
+      "outputs": 14,
+      "status": "completed",
+      "summary": "Ranked supplied records using transparent volatility, relevance, recency and integrity heuristics; scores are not probabilities."
+     },
+     {
+      "agent_id": "detection_correlation",
+      "evidence_ids": [
+       "P10",
+       "P12",
+       "P4",
+       "P6"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Detection & Correlation Agent",
+      "outputs": 4,
+      "status": "completed",
+      "summary": "Produced 4 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
+     },
+     {
+      "agent_id": "timeline_reconstruction",
+      "evidence_ids": [
+       "P1",
+       "P2",
+       "P3",
+       "P4",
+       "P5",
+       "P6",
+       "P7",
+       "P8",
+       "P9",
+       "P10",
+       "P11",
+       "P12",
+       "P13",
+       "P14"
+      ],
+      "inputs": 14,
+      "mode": "deterministic",
+      "name": "Timeline Reconstruction Agent",
+      "outputs": 14,
+      "status": "completed",
+      "summary": "Ordered 14 supplied events by source timestamp; records with invalid integrity remain visible but untrusted."
+     },
+     {
+      "agent_id": "verification",
+      "evidence_ids": [
+       "P10",
+       "P12",
+       "P4",
+       "P6"
+      ],
+      "inputs": 4,
+      "mode": "deterministic",
+      "name": "Verification & Gap Agent",
+      "outputs": 4,
+      "status": "completed",
+      "summary": "Checked evidence references and recorded 2 explicit evidence gap(s); unsupported claims remain unverified."
+     }
+    ],
+    "case_id": "case-precision-regressions",
+    "correlations": [
+     {
+      "cross_source": true,
+      "evidence_ids": [
+       "P1",
+       "P2",
+       "P13",
+       "P14"
+      ],
+      "indicator_type": "account",
+      "indicator_value": "pa",
+      "reason": "Shared account 'pa' observed across 4 verified evidence items (IdP, Proxy, DNS).",
+      "sources": [
+       "IdP",
+       "Proxy",
+       "DNS"
+      ]
+     },
+     {
+      "cross_source": false,
+      "evidence_ids": [
+       "P7",
+       "P8"
+      ],
+      "indicator_type": "account",
+      "indicator_value": "qa",
+      "reason": "Shared account 'qa' observed across 2 verified evidence items (IdP).",
+      "sources": [
+       "IdP"
+      ]
+     },
+     {
+      "cross_source": true,
+      "evidence_ids": [
+       "P13",
+       "P14"
+      ],
+      "indicator_type": "domain",
+      "indicator_value": "web.example.org",
+      "reason": "Shared domain 'web.example.org' observed across 2 verified evidence items (Proxy, DNS).",
+      "sources": [
+       "Proxy",
+       "DNS"
+      ]
+     }
+    ],
+    "evidence_priorities": [
+     {
+      "evidence_id": "P7",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 54,
+      "reasons": [
+       "Volatility: authentication (+24)",
+       "Investigation relevance heuristic (+20)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P10",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 46,
+      "reasons": [
+       "Volatility: connection (+28)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P11",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 46,
+      "reasons": [
+       "Volatility: connection (+28)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P12",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 46,
+      "reasons": [
+       "Volatility: connection (+28)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P9",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 46,
+      "reasons": [
+       "Volatility: connection (+28)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P8",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 44,
+      "reasons": [
+       "Volatility: session (+26)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P1",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 42,
+      "reasons": [
+       "Volatility: authentication (+24)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P2",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 42,
+      "reasons": [
+       "Volatility: login (+24)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P3",
+      "integrity": "VERIFIED",
+      "priority": "medium",
+      "priority_score": 38,
+      "reasons": [
+       "Volatility: general artifact (+8)",
+       "Investigation relevance heuristic (+20)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P5",
+      "integrity": "VERIFIED",
+      "priority": "low",
+      "priority_score": 30,
+      "reasons": [
+       "Volatility: file (+12)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P6",
+      "integrity": "VERIFIED",
+      "priority": "low",
+      "priority_score": 30,
+      "reasons": [
+       "Volatility: file (+12)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P13",
+      "integrity": "VERIFIED",
+      "priority": "low",
+      "priority_score": 26,
+      "reasons": [
+       "Volatility: general artifact (+8)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P14",
+      "integrity": "VERIFIED",
+      "priority": "low",
+      "priority_score": 26,
+      "reasons": [
+       "Volatility: general artifact (+8)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     },
+     {
+      "evidence_id": "P4",
+      "integrity": "VERIFIED",
+      "priority": "low",
+      "priority_score": 26,
+      "reasons": [
+       "Volatility: general artifact (+8)",
+       "Investigation relevance heuristic (+8)",
+       "Stored digest matches (+10)"
+      ],
+      "recommended_next_step": "Preserve the source snapshot and corroborate with independent logs."
+     }
+    ],
+    "finding_groups": [
+     {
+      "confidence": "medium",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "P4"
+      ],
+      "explanation": "1 finding from rule FL-IDENTITY-002 about no recorded endpoint, account or source, at 2025-11-01T08:03:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-001"
+      ],
+      "first_seen": "2025-11-01T08:03:00Z",
+      "group_id": "G-001",
+      "last_seen": "2025-11-01T08:03:00Z",
+      "rule_id": "FL-IDENTITY-002",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "P4"
+        ],
+        "finding_id": "F-001",
+        "first_seen": "2025-11-01T08:03:00Z",
+        "last_seen": "2025-11-01T08:03:00Z"
+       }
+      ],
+      "title": "Authentication setting changed"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "P6"
+      ],
+      "explanation": "1 finding from rule FL-DISCOVERY-001 about no recorded endpoint, account or source, at 2025-11-01T08:05:00Z. No other finding from this rule about this entity is within 60 minutes of it.",
+      "finding_count": 1,
+      "finding_ids": [
+       "F-002"
+      ],
+      "first_seen": "2025-11-01T08:05:00Z",
+      "group_id": "G-002",
+      "last_seen": "2025-11-01T08:05:00Z",
+      "rule_id": "FL-DISCOVERY-001",
+      "severity": "high",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "P6"
+        ],
+        "finding_id": "F-002",
+        "first_seen": "2025-11-01T08:05:00Z",
+        "last_seen": "2025-11-01T08:05:00Z"
+       }
+      ],
+      "title": "Possible data staging"
+     },
+     {
+      "confidence": "low",
+      "entity_type": "unattributed",
+      "entity_value": "",
+      "evidence_ids": [
+       "P10",
+       "P12"
+      ],
+      "explanation": "2 findings from rule FL-NATIVE-NET-001 about no recorded endpoint, account or source, between 2025-11-01T08:09:00Z and 2025-11-01T08:11:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
+      "finding_count": 2,
+      "finding_ids": [
+       "F-003",
+       "F-004"
+      ],
+      "first_seen": "2025-11-01T08:09:00Z",
+      "group_id": "G-003",
+      "last_seen": "2025-11-01T08:11:00Z",
+      "rule_id": "FL-NATIVE-NET-001",
+      "severity": "medium",
+      "timeline": [
+       {
+        "evidence_ids": [
+         "P10"
+        ],
+        "finding_id": "F-003",
+        "first_seen": "2025-11-01T08:09:00Z",
+        "last_seen": "2025-11-01T08:09:00Z"
+       },
+       {
+        "evidence_ids": [
+         "P12"
+        ],
+        "finding_id": "F-004",
+        "first_seen": "2025-11-01T08:11:00Z",
+        "last_seen": "2025-11-01T08:11:00Z"
+       }
+      ],
+      "title": "Outbound connection to a commonly abused service port"
+     }
+    ],
+    "findings": [
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
+        "id": "T1098",
+        "name": "Account Manipulation",
+        "tactics": [
+         "persistence",
+         "privilege-escalation"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1098/"
+       },
+       {
+        "description": "Adversaries may disable or modify multi-factor authentication so that stolen credentials remain usable. An MFA change event alone does not show who made it or whether it was authorized.",
+        "id": "T1556.006",
+        "name": "Multi-Factor Authentication",
+        "tactics": [
+         "defense-impairment",
+         "persistence",
+         "credential-access"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1556/006/"
+       }
+      ],
+      "attack_techniques": [
+       "T1098",
+       "T1556.006"
+      ],
+      "confidence": "medium",
+      "description": "Flags a change to an authentication or account-security setting; an MFA mention alone (for example a successful MFA sign-in) is not a change.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "P4"
+      ],
+      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
+      "false_positive_notes": [
+       "User-initiated security updates and approved administration are common benign causes."
+      ],
+      "finding_id": "F-001",
+      "limitations": [
+       "The event does not establish whether the change was unauthorized."
+      ],
+      "logic_type": "single_event_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-IDENTITY-002",
+      "rule_limitations": [
+       "The event does not establish whether the change was unauthorized."
+      ],
+      "rule_review_date": "2026-12-15",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "medium",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
+      "title": "Authentication setting changed"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may stage collected data in a central location before further processing or exfiltration. Archive names and paths are investigative leads, not proof of staging.",
+        "id": "T1074",
+        "name": "Data Staged",
+        "tactics": [
+         "collection"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1074/"
+       }
+      ],
+      "attack_techniques": [
+       "T1074"
+      ],
+      "confidence": "low",
+      "description": "Flags archive-like file names, staging wording, or files inside a Temp/tmp directory that may indicate data staging for further investigation.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "P6"
+      ],
+      "explanation": "A file or archive-like artifact may indicate staging. The artifact alone does not establish its contents, purpose, or transfer.",
+      "false_positive_notes": [
+       "Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns."
+      ],
+      "finding_id": "F-002",
+      "limitations": [
+       "File paths and archive names do not prove collection, staging, or exfiltration."
+      ],
+      "logic_type": "file_path_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-DISCOVERY-001",
+      "rule_limitations": [
+       "File paths and archive names do not prove collection, staging, or exfiltration."
+      ],
+      "rule_review_date": "2026-12-15",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "high",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_rules.py"
+      ],
+      "title": "Possible data staging"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may communicate over a port that does not match the expected protocol to blend in or bypass filtering. A connection to an unusual port is a lead to check the process and destination, not proof of command and control.",
+        "id": "T1571",
+        "name": "Non-Standard Port",
+        "tactics": [
+         "command-and-control"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1571/"
+       }
+      ],
+      "attack_techniques": [
+       "T1571"
+      ],
+      "confidence": "low",
+      "description": "Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports; IRC (6667) alerts only beside a script-capable temporary-directory process within fifteen minutes.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "P10"
+      ],
+      "explanation": "The native Linux sensor observed an outbound connection to a public address on a port sometimes associated with remote-control or botnet services. Port usage alone is not proof of compromise; validate the destination, process owner and business context.",
+      "false_positive_notes": [
+       "Legitimate remote administration, custom services, labs, and application protocols may use these ports."
+      ],
+      "finding_id": "F-003",
+      "limitations": [
+       "Port and destination metadata alone do not establish command and control, process intent, or malicious payload."
+      ],
+      "logic_type": "network_port_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-NET-001",
+      "rule_limitations": [
+       "Port and destination metadata alone do not establish command and control, process intent, or malicious payload."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "medium",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_outbound_abused_port"
+      ],
+      "title": "Outbound connection to a commonly abused service port"
+     },
+     {
+      "attack_context": [
+       {
+        "description": "Adversaries may communicate over a port that does not match the expected protocol to blend in or bypass filtering. A connection to an unusual port is a lead to check the process and destination, not proof of command and control.",
+        "id": "T1571",
+        "name": "Non-Standard Port",
+        "tactics": [
+         "command-and-control"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1571/"
+       }
+      ],
+      "attack_techniques": [
+       "T1571"
+      ],
+      "confidence": "low",
+      "description": "Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports; IRC (6667) alerts only beside a script-capable temporary-directory process within fifteen minutes.",
+      "evidence_available": true,
+      "evidence_ids": [
+       "P12"
+      ],
+      "explanation": "The native Linux sensor observed an outbound connection to a public address on a port sometimes associated with remote-control or botnet services. Port usage alone is not proof of compromise; validate the destination, process owner and business context.",
+      "false_positive_notes": [
+       "Legitimate remote administration, custom services, labs, and application protocols may use these ports."
+      ],
+      "finding_id": "F-004",
+      "limitations": [
+       "Port and destination metadata alone do not establish command and control, process intent, or malicious payload."
+      ],
+      "logic_type": "network_port_heuristic",
+      "rule_author": "SATARK maintainers",
+      "rule_id": "FL-NATIVE-NET-001",
+      "rule_limitations": [
+       "Port and destination metadata alone do not establish command and control, process intent, or malicious payload."
+      ],
+      "rule_review_date": "2026-12-08",
+      "rule_source": "FIRSTLIGHT",
+      "rule_version": "1.2.0",
+      "severity": "medium",
+      "state": "supported",
+      "test_fixture_refs": [
+       "tests/test_firstlight_engine.py::test_native_outbound_abused_port"
+      ],
+      "title": "Outbound connection to a commonly abused service port"
+     }
+    ],
+    "gaps": [
+     "Only supplied artifacts were reviewed; no live endpoint or identity collection was performed.",
+     "No memory image or live process snapshot is included in the supplied evidence."
+    ],
+    "orchestrator": {
+     "agent_count": 5,
+     "mode": "bounded_deterministic",
+     "model_agents_enabled": false,
+     "note": "Named stages are deterministic workflow agents in this prototype, not independent LLM agents.",
+     "status": "completed",
+     "strategy": "Preserve → triage → detect/correlate → reconstruct → verify"
+    },
+    "schema_version": "1.1",
+    "timeline": [
+     {
+      "event_id": "P1",
+      "evidence_ids": [
+       "P1"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "Unsuccessful login from a new device",
+      "timestamp": "2025-11-01T08:00:00Z"
+     },
+     {
+      "event_id": "P2",
+      "evidence_ids": [
+       "P2"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "successful login page from new browser",
+      "timestamp": "2025-11-01T08:01:00Z"
+     },
+     {
+      "event_id": "P3",
+      "evidence_ids": [
+       "P3"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "Successful sign-in with MFA",
+      "timestamp": "2025-11-01T08:02:00Z"
+     },
+     {
+      "event_id": "P4",
+      "evidence_ids": [
+       "P4"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "2FA device removed by admin",
+      "timestamp": "2025-11-01T08:03:00Z"
+     },
+     {
+      "event_id": "P5",
+      "evidence_ids": [
+       "P5"
+      ],
+      "integrity": "VERIFIED",
+      "source": "EDR",
+      "summary": "File created",
+      "timestamp": "2025-11-01T08:04:00Z"
+     },
+     {
+      "event_id": "P6",
+      "evidence_ids": [
+       "P6"
+      ],
+      "integrity": "VERIFIED",
+      "source": "EDR",
+      "summary": "File created",
+      "timestamp": "2025-11-01T08:05:00Z"
+     },
+     {
+      "event_id": "P7",
+      "evidence_ids": [
+       "P7"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "Login failed",
+      "timestamp": "2025-11-01T08:06:00Z"
+     },
+     {
+      "event_id": "P8",
+      "evidence_ids": [
+       "P8"
+      ],
+      "integrity": "VERIFIED",
+      "source": "IdP",
+      "summary": "Session started",
+      "timestamp": "2025-11-01T08:07:00Z"
+     },
+     {
+      "event_id": "P9",
+      "evidence_ids": [
+       "P9"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:08:00Z"
+     },
+     {
+      "event_id": "P10",
+      "evidence_ids": [
+       "P10"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:09:00Z"
+     },
+     {
+      "event_id": "P11",
+      "evidence_ids": [
+       "P11"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:10:00Z"
+     },
+     {
+      "event_id": "P12",
+      "evidence_ids": [
+       "P12"
+      ],
+      "integrity": "VERIFIED",
+      "source": "native-sensor",
+      "summary": "native network_connection",
+      "timestamp": "2025-11-01T08:11:00Z"
+     },
+     {
+      "event_id": "P13",
+      "evidence_ids": [
+       "P13"
+      ],
+      "integrity": "VERIFIED",
+      "source": "Proxy",
+      "summary": "request",
+      "timestamp": "2025-11-01T08:12:00Z"
+     },
+     {
+      "event_id": "P14",
+      "evidence_ids": [
+       "P14"
+      ],
+      "integrity": "VERIFIED",
+      "source": "DNS",
+      "summary": "lookup 10.1.2.3",
+      "timestamp": "2025-11-01T08:13:00Z"
+     }
+    ]
+   },
+   "expected_verdicts": [
+    {
+     "actual_sha256": "175c1fcc14fefd5511f9a2e384d9610feb3cf85a9d408399032c5cc9465d3fb7",
+     "evidence_id": "P1",
+     "expected_sha256": "175c1fcc14fefd5511f9a2e384d9610feb3cf85a9d408399032c5cc9465d3fb7",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "d3779b31d4e2fb6f9b096b09840894f10bde55e83052423de326efaedcebbf38",
+     "evidence_id": "P2",
+     "expected_sha256": "d3779b31d4e2fb6f9b096b09840894f10bde55e83052423de326efaedcebbf38",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "d85e3162e0fe3039b4b408ea1a237292345079b83cea915031deac56befc1391",
+     "evidence_id": "P3",
+     "expected_sha256": "d85e3162e0fe3039b4b408ea1a237292345079b83cea915031deac56befc1391",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "b61f83298915ef2d3aaea14993201b9cdaf1dd890cd93c83b0acd78e9663b523",
+     "evidence_id": "P4",
+     "expected_sha256": "b61f83298915ef2d3aaea14993201b9cdaf1dd890cd93c83b0acd78e9663b523",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "7ac9fcf2f0afebe05d29dadfd9703d09f3efedc8c80c7314e293d497ec7610a0",
+     "evidence_id": "P5",
+     "expected_sha256": "7ac9fcf2f0afebe05d29dadfd9703d09f3efedc8c80c7314e293d497ec7610a0",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "04f9934eb4d9bcbcac041c40f9f250137f630f4a6f492e4b9524775ba6871660",
+     "evidence_id": "P6",
+     "expected_sha256": "04f9934eb4d9bcbcac041c40f9f250137f630f4a6f492e4b9524775ba6871660",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "c17cb22c0d5844bda0ac3b4c645db435ee69e071ceb9d8cec83fd5451cc137d8",
+     "evidence_id": "P7",
+     "expected_sha256": "c17cb22c0d5844bda0ac3b4c645db435ee69e071ceb9d8cec83fd5451cc137d8",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "d1eeea5fc197487dae05b4f8eb36656ec57bf726c8d40f5cd47db2f9a19fb5cc",
+     "evidence_id": "P8",
+     "expected_sha256": "d1eeea5fc197487dae05b4f8eb36656ec57bf726c8d40f5cd47db2f9a19fb5cc",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "0228b5ff315068b229120205fcdae4410d58e40167b34f05c0395b66b63d117d",
+     "evidence_id": "P9",
+     "expected_sha256": "0228b5ff315068b229120205fcdae4410d58e40167b34f05c0395b66b63d117d",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "b866dd83406e5410ad5b689c7c1c43be5879807820b5f9a2928ceb4a50bc7180",
+     "evidence_id": "P10",
+     "expected_sha256": "b866dd83406e5410ad5b689c7c1c43be5879807820b5f9a2928ceb4a50bc7180",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "f511e04273fbd0af7e9068e5efbabd43b0957cf8c9d124fd10a45e2e67fac6a4",
+     "evidence_id": "P11",
+     "expected_sha256": "f511e04273fbd0af7e9068e5efbabd43b0957cf8c9d124fd10a45e2e67fac6a4",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "510641e3e28d05aa762c81794824c62a0a651b45824062d792087415d9d5b42e",
+     "evidence_id": "P12",
+     "expected_sha256": "510641e3e28d05aa762c81794824c62a0a651b45824062d792087415d9d5b42e",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "7cbab57a4fe27e495fed54c115e2dca376ca4560b54bca6b8ed26d0ec822c523",
+     "evidence_id": "P13",
+     "expected_sha256": "7cbab57a4fe27e495fed54c115e2dca376ca4560b54bca6b8ed26d0ec822c523",
+     "status": "VERIFIED",
+     "valid": true
+    },
+    {
+     "actual_sha256": "81424f4905b1302915c9b1a66d91c367bc73cca5f33048f1af10677651944ffd",
+     "evidence_id": "P14",
+     "expected_sha256": "81424f4905b1302915c9b1a66d91c367bc73cca5f33048f1af10677651944ffd",
+     "status": "VERIFIED",
+     "valid": true
+    }
+   ],
+   "name": "precision-regressions"
+  },
+  {
+   "case": {
     "case_id": "case-alert-grouping",
     "title": "alert-grouping"
    },
@@ -1006,7 +2224,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -1017,7 +2235,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline; failed or unsuccessful logins never match.",
       "evidence_available": true,
       "evidence_ids": [
        "G7"
@@ -1036,7 +2254,7 @@
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "medium",
@@ -1054,7 +2272,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -1065,7 +2283,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline; failed or unsuccessful logins never match.",
       "evidence_available": true,
       "evidence_ids": [
        "G8"
@@ -1084,7 +2302,7 @@
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "medium",
@@ -2615,8 +3833,20 @@
     ],
     "findings": [
      {
-      "attack_context": [],
-      "attack_techniques": [],
+      "attack_context": [
+       {
+        "description": "Adversaries may communicate over a port that does not match the expected protocol to blend in or bypass filtering. A connection to an unusual port is a lead to check the process and destination, not proof of command and control.",
+        "id": "T1571",
+        "name": "Non-Standard Port",
+        "tactics": [
+         "command-and-control"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1571/"
+       }
+      ],
+      "attack_techniques": [
+       "T1571"
+      ],
       "confidence": "low",
       "description": "Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports; IRC (6667) alerts only beside a script-capable temporary-directory process within fifteen minutes.",
       "evidence_available": true,
@@ -2803,7 +4033,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -2920,7 +4150,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -4232,8 +5462,20 @@
     ],
     "findings": [
      {
-      "attack_context": [],
-      "attack_techniques": [],
+      "attack_context": [
+       {
+        "description": "Adversaries may communicate over a port that does not match the expected protocol to blend in or bypass filtering. A connection to an unusual port is a lead to check the process and destination, not proof of command and control.",
+        "id": "T1571",
+        "name": "Non-Standard Port",
+        "tactics": [
+         "command-and-control"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1571/"
+       }
+      ],
+      "attack_techniques": [
+       "T1571"
+      ],
       "confidence": "low",
       "description": "Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports; IRC (6667) alerts only beside a script-capable temporary-directory process within fifteen minutes.",
       "evidence_available": true,
@@ -4420,7 +5662,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -5669,7 +6911,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -5680,7 +6922,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline; failed or unsuccessful logins never match.",
       "evidence_available": true,
       "evidence_ids": [
        "E1"
@@ -5699,7 +6941,7 @@
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "medium",
@@ -5717,7 +6959,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -5728,7 +6970,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Correlates a session event with a preceding authentication event for analyst review.",
+      "description": "Correlates a session event with a preceding authentication event that was not recorded as failed, for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "E1",
@@ -5748,7 +6990,7 @@
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "info",
@@ -5859,13 +7101,25 @@
          "privilege-escalation"
         ],
         "url": "https://attack.mitre.org/techniques/T1098/"
+       },
+       {
+        "description": "Adversaries may disable or modify multi-factor authentication so that stolen credentials remain usable. An MFA change event alone does not show who made it or whether it was authorized.",
+        "id": "T1556.006",
+        "name": "Multi-Factor Authentication",
+        "tactics": [
+         "defense-impairment",
+         "persistence",
+         "credential-access"
+        ],
+        "url": "https://attack.mitre.org/techniques/T1556/006/"
        }
       ],
       "attack_techniques": [
-       "T1098"
+       "T1098",
+       "T1556.006"
       ],
       "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
+      "description": "Flags a change to an authentication or account-security setting; an MFA mention alone (for example a successful MFA sign-in) is not a change.",
       "evidence_available": true,
       "evidence_ids": [
        "E5"
@@ -5884,7 +7138,7 @@
       "rule_limitations": [
        "The event does not establish whether the change was unauthorized."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "medium",
@@ -6034,7 +7288,7 @@
        "T1074"
       ],
       "confidence": "low",
-      "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
+      "description": "Flags archive-like file names, staging wording, or files inside a Temp/tmp directory that may indicate data staging for further investigation.",
       "evidence_available": true,
       "evidence_ids": [
        "E9"
@@ -6053,7 +7307,7 @@
       "rule_limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "high",
@@ -6079,7 +7333,7 @@
        "T1074"
       ],
       "confidence": "low",
-      "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
+      "description": "Flags archive-like file names, staging wording, or files inside a Temp/tmp directory that may indicate data staging for further investigation.",
       "evidence_available": true,
       "evidence_ids": [
        "E10"
@@ -6098,7 +7352,7 @@
       "rule_limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "high",
@@ -6811,28 +8065,21 @@
      {
       "agent_id": "detection_correlation",
       "evidence_ids": [
-       "W0",
        "W1",
-       "W10",
-       "W11",
-       "W12",
-       "W13",
-       "W14",
        "W2",
        "W3",
        "W4",
        "W5",
        "W6",
-       "W7",
        "W8",
        "W9"
       ],
       "inputs": 16,
       "mode": "deterministic",
       "name": "Detection & Correlation Agent",
-      "outputs": 23,
+      "outputs": 8,
       "status": "completed",
-      "summary": "Produced 23 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
+      "summary": "Produced 8 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
      },
      {
       "agent_id": "timeline_reconstruction",
@@ -6864,26 +8111,19 @@
      {
       "agent_id": "verification",
       "evidence_ids": [
-       "W0",
        "W1",
-       "W10",
-       "W11",
-       "W12",
-       "W13",
-       "W14",
        "W2",
        "W3",
        "W4",
        "W5",
        "W6",
-       "W7",
        "W8",
        "W9"
       ],
-      "inputs": 23,
+      "inputs": 8,
       "mode": "deterministic",
       "name": "Verification & Gap Agent",
-      "outputs": 23,
+      "outputs": 8,
       "status": "completed",
       "summary": "Checked evidence references and recorded 2 explicit evidence gap(s); unsupported claims remain unverified."
      }
@@ -6946,28 +8186,21 @@
      {
       "agent_id": "detection_correlation",
       "evidence_ids": [
-       "W0",
        "W1",
-       "W10",
-       "W11",
-       "W12",
-       "W13",
-       "W14",
        "W2",
        "W3",
        "W4",
        "W5",
        "W6",
-       "W7",
        "W8",
        "W9"
       ],
       "inputs": 16,
       "mode": "deterministic",
       "name": "Detection & Correlation Agent",
-      "outputs": 23,
+      "outputs": 8,
       "status": "completed",
-      "summary": "Produced 23 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
+      "summary": "Produced 8 rule-backed investigation lead(s) from integrity-verified records; temporal links do not prove causation."
      },
      {
       "agent_id": "timeline_reconstruction",
@@ -6999,26 +8232,19 @@
      {
       "agent_id": "verification",
       "evidence_ids": [
-       "W0",
        "W1",
-       "W10",
-       "W11",
-       "W12",
-       "W13",
-       "W14",
        "W2",
        "W3",
        "W4",
        "W5",
        "W6",
-       "W7",
        "W8",
        "W9"
       ],
-      "inputs": 23,
+      "inputs": 8,
       "mode": "deterministic",
       "name": "Verification & Gap Agent",
-      "outputs": 23,
+      "outputs": 8,
       "status": "completed",
       "summary": "Checked evidence references and recorded 2 explicit evidence gap(s); unsupported claims remain unverified."
      }
@@ -7235,175 +8461,6 @@
       "entity_type": "unattributed",
       "entity_value": "",
       "evidence_ids": [
-       "W0",
-       "W1",
-       "W2",
-       "W3",
-       "W4",
-       "W5",
-       "W6",
-       "W7",
-       "W8",
-       "W9",
-       "W10",
-       "W11",
-       "W12",
-       "W13",
-       "W14"
-      ],
-      "explanation": "15 findings from rule FL-IDENTITY-002 about no recorded endpoint, account or source, at 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
-      "finding_count": 15,
-      "finding_ids": [
-       "F-001",
-       "F-003",
-       "F-005",
-       "F-007",
-       "F-009",
-       "F-011",
-       "F-013",
-       "F-014",
-       "F-016",
-       "F-018",
-       "F-019",
-       "F-020",
-       "F-021",
-       "F-022",
-       "F-023"
-      ],
-      "first_seen": "2025-04-01T00:00:00Z",
-      "group_id": "G-001",
-      "last_seen": "2025-04-01T00:00:00Z",
-      "rule_id": "FL-IDENTITY-002",
-      "severity": "medium",
-      "timeline": [
-       {
-        "evidence_ids": [
-         "W0"
-        ],
-        "finding_id": "F-001",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W1"
-        ],
-        "finding_id": "F-003",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W2"
-        ],
-        "finding_id": "F-005",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W3"
-        ],
-        "finding_id": "F-007",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W4"
-        ],
-        "finding_id": "F-009",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W5"
-        ],
-        "finding_id": "F-011",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W6"
-        ],
-        "finding_id": "F-013",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W7"
-        ],
-        "finding_id": "F-014",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W8"
-        ],
-        "finding_id": "F-016",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W9"
-        ],
-        "finding_id": "F-018",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W10"
-        ],
-        "finding_id": "F-019",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W11"
-        ],
-        "finding_id": "F-020",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W12"
-        ],
-        "finding_id": "F-021",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W13"
-        ],
-        "finding_id": "F-022",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       },
-       {
-        "evidence_ids": [
-         "W14"
-        ],
-        "finding_id": "F-023",
-        "first_seen": "2025-04-01T00:00:00Z",
-        "last_seen": "2025-04-01T00:00:00Z"
-       }
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "confidence": "medium",
-      "entity_type": "unattributed",
-      "entity_value": "",
-      "evidence_ids": [
        "W1",
        "W2",
        "W3",
@@ -7416,17 +8473,17 @@
       "explanation": "8 findings from rule FL-WAZUH-001 about no recorded endpoint, account or source, at 2025-04-01T00:00:00Z. Grouped because they share a rule and an entity with at most 60 minutes between consecutive findings; grouping is for triage and does not show they are one incident.",
       "finding_count": 8,
       "finding_ids": [
+       "F-001",
        "F-002",
+       "F-003",
        "F-004",
+       "F-005",
        "F-006",
-       "F-008",
-       "F-010",
-       "F-012",
-       "F-015",
-       "F-017"
+       "F-007",
+       "F-008"
       ],
       "first_seen": "2025-04-01T00:00:00Z",
-      "group_id": "G-002",
+      "group_id": "G-001",
       "last_seen": "2025-04-01T00:00:00Z",
       "rule_id": "FL-WAZUH-001",
       "severity": "info",
@@ -7435,7 +8492,7 @@
         "evidence_ids": [
          "W1"
         ],
-        "finding_id": "F-002",
+        "finding_id": "F-001",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7443,7 +8500,7 @@
         "evidence_ids": [
          "W2"
         ],
-        "finding_id": "F-004",
+        "finding_id": "F-002",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7451,7 +8508,7 @@
         "evidence_ids": [
          "W3"
         ],
-        "finding_id": "F-006",
+        "finding_id": "F-003",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7459,7 +8516,7 @@
         "evidence_ids": [
          "W4"
         ],
-        "finding_id": "F-008",
+        "finding_id": "F-004",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7467,7 +8524,7 @@
         "evidence_ids": [
          "W5"
         ],
-        "finding_id": "F-010",
+        "finding_id": "F-005",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7475,7 +8532,7 @@
         "evidence_ids": [
          "W6"
         ],
-        "finding_id": "F-012",
+        "finding_id": "F-006",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7483,7 +8540,7 @@
         "evidence_ids": [
          "W8"
         ],
-        "finding_id": "F-015",
+        "finding_id": "F-007",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        },
@@ -7491,7 +8548,7 @@
         "evidence_ids": [
          "W9"
         ],
-        "finding_id": "F-017",
+        "finding_id": "F-008",
         "first_seen": "2025-04-01T00:00:00Z",
         "last_seen": "2025-04-01T00:00:00Z"
        }
@@ -7500,52 +8557,6 @@
      }
     ],
     "findings": [
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W0"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-001",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
      {
       "attack_context": [],
       "attack_techniques": [],
@@ -7559,7 +8570,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-002",
+      "finding_id": "F-001",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -7582,52 +8593,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W1"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-003",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "low",
@@ -7640,7 +8605,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-004",
+      "finding_id": "F-002",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -7663,52 +8628,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W2"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-005",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "medium",
@@ -7721,7 +8640,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-006",
+      "finding_id": "F-003",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -7744,52 +8663,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W3"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-007",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "medium",
@@ -7802,7 +8675,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-008",
+      "finding_id": "F-004",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -7825,52 +8698,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W4"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-009",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "medium",
@@ -7883,7 +8710,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-010",
+      "finding_id": "F-005",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -7906,52 +8733,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W5"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-011",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "medium",
@@ -7964,7 +8745,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-012",
+      "finding_id": "F-006",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -7987,98 +8768,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W6"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-013",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W7"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-014",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "medium",
@@ -8091,7 +8780,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-015",
+      "finding_id": "F-007",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -8114,52 +8803,6 @@
       "title": "Wazuh source detection alert"
      },
      {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W8"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-016",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
       "attack_context": [],
       "attack_techniques": [],
       "confidence": "low",
@@ -8172,7 +8815,7 @@
       "false_positive_notes": [
        "The source alert may be noisy, misconfigured, or generated by benign activity."
       ],
-      "finding_id": "F-017",
+      "finding_id": "F-008",
       "limitations": [
        "Preserves Wazuh rule severity context; does not independently validate the source detection."
       ],
@@ -8193,282 +8836,6 @@
        "tests/test_firstlight_rules.py"
       ],
       "title": "Wazuh source detection alert"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W9"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-018",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W10"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-019",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W11"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-020",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W12"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-021",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W13"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-022",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
-     },
-     {
-      "attack_context": [
-       {
-        "description": "Adversaries may modify account properties or permissions to retain access or increase privileges. The observed change must be checked against approved administration.",
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactics": [
-         "persistence",
-         "privilege-escalation"
-        ],
-        "url": "https://attack.mitre.org/techniques/T1098/"
-       }
-      ],
-      "attack_techniques": [
-       "T1098"
-      ],
-      "confidence": "medium",
-      "description": "Flags a change to an authentication or account-security setting.",
-      "evidence_available": true,
-      "evidence_ids": [
-       "W14"
-      ],
-      "explanation": "The supplied record describes an authentication-setting change. Verify whether it was authorized and whether recovery methods were affected.",
-      "false_positive_notes": [
-       "User-initiated security updates and approved administration are common benign causes."
-      ],
-      "finding_id": "F-023",
-      "limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "logic_type": "single_event_heuristic",
-      "rule_author": "SATARK maintainers",
-      "rule_id": "FL-IDENTITY-002",
-      "rule_limitations": [
-       "The event does not establish whether the change was unauthorized."
-      ],
-      "rule_review_date": "2026-12-03",
-      "rule_source": "FIRSTLIGHT",
-      "rule_version": "1.2.0",
-      "severity": "medium",
-      "state": "supported",
-      "test_fixture_refs": [
-       "tests/test_firstlight_rules.py"
-      ],
-      "title": "Authentication setting changed"
      }
     ],
     "gaps": [
@@ -9478,7 +9845,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -9489,7 +9856,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline; failed or unsuccessful logins never match.",
       "evidence_available": true,
       "evidence_ids": [
        "T1"
@@ -9508,7 +9875,7 @@
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "medium",
@@ -9526,7 +9893,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -9537,7 +9904,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Correlates a session event with a preceding authentication event for analyst review.",
+      "description": "Correlates a session event with a preceding authentication event that was not recorded as failed, for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "T1",
@@ -9557,7 +9924,7 @@
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "info",
@@ -9575,7 +9942,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -9586,7 +9953,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+      "description": "Flags a successful login whose context is unfamiliar to the available baseline; failed or unsuccessful logins never match.",
       "evidence_available": true,
       "evidence_ids": [
        "T4"
@@ -9605,7 +9972,7 @@
       "rule_limitations": [
        "A novel login context is not proof of account compromise."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "medium",
@@ -9623,7 +9990,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -9634,7 +10001,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Correlates a session event with a preceding authentication event for analyst review.",
+      "description": "Correlates a session event with a preceding authentication event that was not recorded as failed, for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "T4",
@@ -9654,7 +10021,7 @@
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "info",
@@ -9739,7 +10106,7 @@
         "name": "Valid Accounts",
         "tactics": [
          "initial-access",
-         "defense-evasion",
+         "stealth",
          "persistence",
          "privilege-escalation"
         ],
@@ -9750,7 +10117,7 @@
        "T1078"
       ],
       "confidence": "medium",
-      "description": "Correlates a session event with a preceding authentication event for analyst review.",
+      "description": "Correlates a session event with a preceding authentication event that was not recorded as failed, for analyst review.",
       "evidence_available": true,
       "evidence_ids": [
        "T1",
@@ -9770,7 +10137,7 @@
       "rule_limitations": [
        "A session following authentication is expected in normal activity; verify account and session provenance."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "info",
@@ -10298,7 +10665,7 @@
        "T1074"
       ],
       "confidence": "low",
-      "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
+      "description": "Flags archive-like file names, staging wording, or files inside a Temp/tmp directory that may indicate data staging for further investigation.",
       "evidence_available": true,
       "evidence_ids": [
        "U2"
@@ -10317,7 +10684,7 @@
       "rule_limitations": [
        "File paths and archive names do not prove collection, staging, or exfiltration."
       ],
-      "rule_review_date": "2026-12-03",
+      "rule_review_date": "2026-12-15",
       "rule_source": "FIRSTLIGHT",
       "rule_version": "1.2.0",
       "severity": "high",
@@ -11662,12 +12029,24 @@
       "privilege-escalation"
      ],
      "url": "https://attack.mitre.org/techniques/T1098/"
+    },
+    {
+     "description": "Adversaries may disable or modify multi-factor authentication so that stolen credentials remain usable. An MFA change event alone does not show who made it or whether it was authorized.",
+     "id": "T1556.006",
+     "name": "Multi-Factor Authentication",
+     "tactics": [
+      "defense-impairment",
+      "persistence",
+      "credential-access"
+     ],
+     "url": "https://attack.mitre.org/techniques/T1556/006/"
     }
    ],
    "attack_techniques": [
-    "T1098"
+    "T1098",
+    "T1556.006"
    ],
-   "description": "Flags a change to an authentication or account-security setting.",
+   "description": "Flags a change to an authentication or account-security setting; an MFA mention alone (for example a successful MFA sign-in) is not a change.",
    "false_positive_notes": [
     "User-initiated security updates and approved administration are common benign causes."
    ],
@@ -11680,7 +12059,7 @@
    "rule_limitations": [
     "The event does not establish whether the change was unauthorized."
    ],
-   "rule_review_date": "2026-12-03",
+   "rule_review_date": "2026-12-15",
    "rule_source": "FIRSTLIGHT",
    "rule_version": "1.2.0",
    "severity": "medium",
@@ -11696,7 +12075,7 @@
      "name": "Valid Accounts",
      "tactics": [
       "initial-access",
-      "defense-evasion",
+      "stealth",
       "persistence",
       "privilege-escalation"
      ],
@@ -11706,7 +12085,7 @@
    "attack_techniques": [
     "T1078"
    ],
-   "description": "Correlates a session event with a preceding authentication event for analyst review.",
+   "description": "Correlates a session event with a preceding authentication event that was not recorded as failed, for analyst review.",
    "false_positive_notes": [
     "Normal application sessions and token refresh activity commonly follow authentication."
    ],
@@ -11719,7 +12098,7 @@
    "rule_limitations": [
     "A session following authentication is expected in normal activity; verify account and session provenance."
    ],
-   "rule_review_date": "2026-12-03",
+   "rule_review_date": "2026-12-15",
    "rule_source": "FIRSTLIGHT",
    "rule_version": "1.2.0",
    "severity": "info",
@@ -11764,8 +12143,20 @@
    ]
   },
   "Outbound connection to a commonly abused service port": {
-   "attack_context": [],
-   "attack_techniques": [],
+   "attack_context": [
+    {
+     "description": "Adversaries may communicate over a port that does not match the expected protocol to blend in or bypass filtering. A connection to an unusual port is a lead to check the process and destination, not proof of command and control.",
+     "id": "T1571",
+     "name": "Non-Standard Port",
+     "tactics": [
+      "command-and-control"
+     ],
+     "url": "https://attack.mitre.org/techniques/T1571/"
+    }
+   ],
+   "attack_techniques": [
+    "T1571"
+   ],
    "description": "Flags native sensor observations of outbound connections to public IPs on a small set of commonly abused service ports; IRC (6667) alerts only beside a script-capable temporary-directory process within fifteen minutes.",
    "false_positive_notes": [
     "Legitimate remote administration, custom services, labs, and application protocols may use these ports."
@@ -11802,7 +12193,7 @@
    "attack_techniques": [
     "T1074"
    ],
-   "description": "Flags file paths or archive names that may indicate data staging for further investigation.",
+   "description": "Flags archive-like file names, staging wording, or files inside a Temp/tmp directory that may indicate data staging for further investigation.",
    "false_positive_notes": [
     "Backups, packaging, build artifacts, and ordinary archive workflows can match these patterns."
    ],
@@ -11815,7 +12206,7 @@
    "rule_limitations": [
     "File paths and archive names do not prove collection, staging, or exfiltration."
    ],
-   "rule_review_date": "2026-12-03",
+   "rule_review_date": "2026-12-15",
    "rule_source": "FIRSTLIGHT",
    "rule_version": "1.2.0",
    "severity": "high",
@@ -12008,7 +12399,7 @@
      "name": "Valid Accounts",
      "tactics": [
       "initial-access",
-      "defense-evasion",
+      "stealth",
       "persistence",
       "privilege-escalation"
      ],
@@ -12048,7 +12439,7 @@
      "name": "Valid Accounts",
      "tactics": [
       "initial-access",
-      "defense-evasion",
+      "stealth",
       "persistence",
       "privilege-escalation"
      ],
@@ -12058,7 +12449,7 @@
    "attack_techniques": [
     "T1078"
    ],
-   "description": "Flags a successful login whose context is unfamiliar to the available baseline.",
+   "description": "Flags a successful login whose context is unfamiliar to the available baseline; failed or unsuccessful logins never match.",
    "false_positive_notes": [
     "Travel, new devices, VPNs, network changes, and incomplete baselines can produce unfamiliar context."
    ],
@@ -12071,7 +12462,7 @@
    "rule_limitations": [
     "A novel login context is not proof of account compromise."
    ],
-   "rule_review_date": "2026-12-03",
+   "rule_review_date": "2026-12-15",
    "rule_source": "FIRSTLIGHT",
    "rule_version": "1.2.0",
    "severity": "medium",

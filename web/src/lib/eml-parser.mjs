@@ -1,15 +1,18 @@
 /** Bounded, client-local multipart MIME .eml parser for email security triage. */
 
-import { analyzeHeaderSet, listHeaders } from './email-headers.mjs';
+import { addressDomain, analyzeHeaderSet, listHeaders } from './email-headers.mjs';
 
 const MAX_EML_CHARS = 512 * 1024;
 const MAX_MIME_DEPTH = 4;
 const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+const MAX_MIME_PARTS = 200;
 const URL_RE = /https?:\/\/[^\s<>"')]+/gi;
 const RISKY_EXT_RE = /\.(exe|dll|bat|cmd|ps1|vbs|js|jse|hta|iso|img|lnk|scr|msi|docm|xlsm|pptm|apk)$/i;
 
 export function isRiskyAttachmentName(name) {
-  return RISKY_EXT_RE.test(String(name || ''));
+  const text = String(name || '');
+  // A right-to-left override makes "invoice\u202Efdp.exe" display as "invoiceexe.pdf".
+  return RISKY_EXT_RE.test(text) || /[\u202A-\u202E\u2066-\u2069]/.test(text);
 }
 
 export function riskyAttachmentCue(names) {
@@ -43,9 +46,10 @@ function extractParam(headerVal, paramName) {
   return m ? (m[1] || m[2] || '').trim() : '';
 }
 
+// The real address is the one inside <...>. Taking the first "@" anywhere would let a display name such as
+// "alerts@bank.example" <x@attacker.test> pass for the sender's domain and hide Reply-To / Return-Path mismatches.
 function extractAddressDomain(headerValue) {
-  const match = String(headerValue || '').match(/@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
-  return match ? match[1].toLowerCase() : '';
+  return addressDomain(headerValue);
 }
 
 function extractDisplayNameSpoof(fromHeader) {
@@ -62,13 +66,32 @@ function extractDisplayNameSpoof(fromHeader) {
   return null;
 }
 
+// Worst result wins when a mechanism appears more than once (several DKIM signatures, several
+// Authentication-Results headers): one "pass" must not hide a "fail".
+const AUTH_RANK = ['fail', 'softfail', 'permerror', 'temperror', 'none', 'neutral', 'pass'];
 function parseAuthHeader(authHeader) {
-  const lower = String(authHeader || '').toLowerCase();
+  const values = Array.isArray(authHeader) ? authHeader : [authHeader];
+  const lower = values.map(v => String(v || '').toLowerCase()).join(' ; ');
   const pick = (mech) => {
-    const m = lower.match(new RegExp(`\\b${mech}=(pass|fail|softfail|neutral|none|temperror|permerror)\\b`));
-    return m ? m[1] : 'unknown';
+    let best = 'unknown';
+    for (const m of lower.matchAll(new RegExp(`(?<![a-z0-9._-])${mech}=(pass|fail|softfail|neutral|none|temperror|permerror)(?![a-z0-9])`, 'g'))) {
+      if (best === 'unknown' || AUTH_RANK.indexOf(m[1]) < AUTH_RANK.indexOf(best)) best = m[1];
+    }
+    return best;
   };
   return { spf: pick('spf'), dkim: pick('dkim'), dmarc: pick('dmarc') };
+}
+
+/** Decode RFC 2047 encoded words (=?UTF-8?B?...?=) so a hidden display-name domain is visible. */
+function decodeEncodedWords(text) {
+  return String(text || '').replace(/=\?([\w-]{1,40})\?([bq])\?([^?]{0,998})\?=/gi, (whole, charset, enc, data) => {
+    try {
+      const bytes = enc.toLowerCase() === 'b'
+        ? decodeBase64Bytes(data)
+        : decodeQuotedPrintable(data.replace(/_/g, ' '));
+      return new TextDecoder(/^(utf-?8|us-ascii|iso-8859-1)$/i.test(charset) ? charset : 'utf-8', { fatal: false }).decode(bytes);
+    } catch { return whole; }
+  });
 }
 
 function decodeQuotedPrintable(text) {
@@ -108,7 +131,8 @@ function decodeBodyBytes(rawBody, transferEncoding) {
 }
 
 function walkMimePart(rawPart, depth, state) {
-  if (depth > MAX_MIME_DEPTH) return;
+  if (depth > MAX_MIME_DEPTH || state.parts >= MAX_MIME_PARTS) return;
+  state.parts++;
   const splitIdx = rawPart.search(/\r?\n\r?\n/);
   const headerBlock = splitIdx >= 0 ? rawPart.slice(0, splitIdx) : rawPart;
   const bodyBlock = splitIdx >= 0 ? rawPart.slice(splitIdx).replace(/^\r?\n\r?\n/, '') : '';
@@ -139,7 +163,7 @@ function walkMimePart(rawPart, depth, state) {
         filename: name,
         contentType: contentType.split(';')[0].trim(),
         sizeBytes: rawBytes.byteLength,
-        riskyExtension: isRiskyAttachmentName(name),
+        riskyExtension: isRiskyAttachmentName(name) || isRiskyAttachmentName(filename),
         bytes: rawBytes,
       });
     }
@@ -162,14 +186,15 @@ export function parseEml(rawInput) {
   const splitIdx = clipped.search(/\r?\n\r?\n/);
   const headerBlock = splitIdx >= 0 ? clipped.slice(0, splitIdx) : clipped;
   const headers = parseHeaders(headerBlock);
+  const allHeaders = listHeaders(headerBlock);
 
-  const from = headers.get('from') || '';
+  const from = decodeEncodedWords(headers.get('from') || '');
   const replyTo = headers.get('reply-to') || '';
   const returnPath = headers.get('return-path') || '';
-  const subject = headers.get('subject') || '';
+  const subject = decodeEncodedWords(headers.get('subject') || '');
   const date = headers.get('date') || '';
-  const authResults = parseAuthHeader(headers.get('authentication-results') || '');
-  const headerChecks = analyzeHeaderSet(listHeaders(headerBlock));
+  const authResults = parseAuthHeader(allHeaders.filter(([n]) => n === 'authentication-results').map(([, v]) => v));
+  const headerChecks = analyzeHeaderSet(allHeaders);
 
   const fromDomain = extractAddressDomain(from);
   const replyToDomain = extractAddressDomain(replyTo);
@@ -178,7 +203,7 @@ export function parseEml(rawInput) {
   const returnPathMismatch = Boolean(fromDomain && returnPathDomain && fromDomain !== returnPathDomain);
   const displaySpoof = extractDisplayNameSpoof(from);
 
-  const mimeState = { textBodies: [], htmlBodies: [], attachments: [] };
+  const mimeState = { textBodies: [], htmlBodies: [], attachments: [], parts: 0 };
   walkMimePart(clipped, 0, mimeState);
 
   const combinedHtml = mimeState.htmlBodies.join('\n')

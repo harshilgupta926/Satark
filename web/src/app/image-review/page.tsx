@@ -14,7 +14,10 @@ type QrDetection = {
   schemeRisk: string | null;
 };
 
+type FileCheck = { code: string; severity: string; detail: string };
+
 type ImageInspection = {
+  fileChecks: FileCheck[];
   name: string;
   mime: string;
   bytes: number;
@@ -41,6 +44,176 @@ const AI_SIGNAL_LABELS: Record<AiSignal['band'], string> = {
   high: 'High',
   unavailable: 'Unavailable (image too small to score)',
 };
+
+type PixelFinding = { code: string; severity: 'info' | 'low' | 'medium' | 'high'; detail: string };
+type PixelReport = {
+  findings: PixelFinding[];
+  previews: { sampled: string; smooth: string; sampledLabel: string; enhanced: string } | null;
+  ocrText: string;
+  notes: string[];
+};
+
+type RgbaView = { width: number; height: number; pixels: Uint8ClampedArray };
+type ScalingResult = { checked: boolean; flagged: boolean; reason?: string; severity?: string | null; candidatesChecked?: number;
+  worst?: { width: number; height: number; target: string; methodLabel: string; previewDiff?: number };
+  preview?: { width: number; height: number; sampled: Uint8ClampedArray; smooth: Uint8ClampedArray } | null };
+type FaintResult = { checked: boolean; flagged: boolean; reason?: string; tiles?: number; enhanced?: RgbaView };
+type LsbResult = { checked: boolean; flagged: boolean; reason?: string; estimatedRate?: number; chiSquareP?: number };
+
+const PIXEL_PREVIEW_MAX_PIXELS = 12_600_000; // matches PIXEL_LIMITS.scalingMaxPixels in lib/pixel-tricks.mjs
+const PIXEL_FAINT_FALLBACK_PIXELS = 4_000_000;
+
+type OcrWorker = { recognize: (src: string | File | Blob) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
+
+async function createLocalOcrWorker(): Promise<OcrWorker> {
+  const { createWorker } = await import('tesseract.js');
+  return (await createWorker('eng', 1, {
+    workerPath: '/satark-ocr/worker.min.js',
+    corePath: '/satark-ocr/core',
+    langPath: '/satark-ocr/lang/4.0.0_best_int',
+    gzip: true,
+    workerBlobURL: false,
+  })) as unknown as OcrWorker;
+}
+
+function rgbaToCanvas(pixels: Uint8ClampedArray, width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas is unavailable in this browser.');
+  context.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
+  return canvas;
+}
+
+const rgbaToDataUrl = (pixels: Uint8ClampedArray, width: number, height: number) => rgbaToCanvas(pixels, width, height).toDataURL('image/png');
+
+function canvasToBlob(canvas: HTMLCanvasElement) {
+  return new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+}
+
+const nextFrame = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+// Decoded-pixel checks (scaling tricks, faint hidden text, low-bit data). Bounded: pixels over the cap are
+// never read at full size, and each check works on a capped copy inside its own time/size limits.
+async function analyzePixelTricks(file: File, mime: string, runOcr: boolean): Promise<PixelReport> {
+  const lib = await import('../../lib/pixel-tricks.mjs');
+  const bitmap = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const findings: PixelFinding[] = [];
+  const notes: string[] = [];
+  let previews: PixelReport['previews'] = null;
+  let ocrText = '';
+  try {
+    const width = bitmap.width;
+    const height = bitmap.height;
+    const full = width * height <= PIXEL_PREVIEW_MAX_PIXELS;
+    let readW = width;
+    let readH = height;
+    if (!full) {
+      const factor = Math.sqrt((width * height) / PIXEL_FAINT_FALLBACK_PIXELS);
+      readW = Math.max(1, Math.floor(width / factor));
+      readH = Math.max(1, Math.floor(height / factor));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = readW;
+    canvas.height = readH;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Canvas is unavailable in this browser.');
+    context.drawImage(bitmap, 0, 0, readW, readH);
+    const rgba = context.getImageData(0, 0, readW, readH).data;
+    await nextFrame();
+
+    // 1. Image-scaling attack
+    let sampledUrl = '';
+    let smoothUrl = '';
+    let sampledLabel = '';
+    let sampledCanvas: HTMLCanvasElement | null = null;
+    if (!full) {
+      findings.push({ code: 'SCALING_SKIPPED', severity: 'info', detail: 'Scaling-trick check skipped: the picture is larger than 12.6 megapixels.' });
+    } else {
+      const scaling = lib.detectScalingAttack(rgba, width, height) as ScalingResult;
+      if (!scaling.checked) {
+        findings.push({ code: 'SCALING_SKIPPED', severity: 'info', detail: scaling.reason === 'too-small'
+          ? 'Scaling-trick check not needed: the picture is already small enough that shrinking it hides nothing.'
+          : 'Scaling-trick check could not finish within its time limit.' });
+      } else if (scaling.flagged && scaling.preview) {
+        const w = scaling.worst!;
+        findings.push({ code: 'SCALING_ATTACK', severity: (scaling.severity || 'medium') as PixelFinding['severity'],
+          detail: `Possible image-scaling trick: shrunk to ${w.width} × ${w.height} (${w.target}) with ${w.methodLabel}, this picture picks out pixels that differ sharply from the rest of the image, and the result differs from a proper shrink by ${w.previewDiff} brightness levels on average. Compare the two previews below.` });
+        sampledLabel = `${w.width} × ${w.height}, ${w.methodLabel}`;
+        sampledCanvas = rgbaToCanvas(scaling.preview.sampled, scaling.preview.width, scaling.preview.height);
+        sampledUrl = sampledCanvas.toDataURL('image/png');
+        smoothUrl = rgbaToDataUrl(scaling.preview.smooth, scaling.preview.width, scaling.preview.height);
+      } else {
+        findings.push({ code: 'SCALING_NONE', severity: 'info', detail: `No scaling trick found at ${scaling.candidatesChecked} common AI input sizes and shrink methods. A custom resampler could still be targeted.` });
+      }
+    }
+    await nextFrame();
+
+    // 2. Faint hidden text
+    const faint = lib.detectFaintText(rgba, readW, readH, { mime }) as FaintResult;
+    let enhancedUrl = '';
+    let enhancedCanvas: HTMLCanvasElement | null = null;
+    if (!faint.checked) {
+      findings.push({ code: 'FAINT_SKIPPED', severity: 'info', detail: 'Faint-text check skipped: the picture is too small.' });
+    } else if (faint.flagged && faint.enhanced) {
+      findings.push({ code: 'FAINT_TEXT', severity: 'medium',
+        detail: `Possible hidden faint text: marks only a few colour levels away from a plain background form text-like shapes in ${faint.tiles} areas. People cannot see them; OCR and AI models may. See the enhanced view below.` });
+      enhancedCanvas = rgbaToCanvas(faint.enhanced.pixels, faint.enhanced.width, faint.enhanced.height);
+      enhancedUrl = enhancedCanvas.toDataURL('image/png');
+    } else {
+      findings.push({ code: 'FAINT_NONE', severity: 'info', detail: 'No faint hidden text found in plain background areas. Text hidden inside busy parts of a picture is not covered.' });
+    }
+    await nextFrame();
+
+    // 3. Low-bit steganography
+    if (!full) {
+      findings.push({ code: 'LSB_SKIPPED', severity: 'info', detail: 'Low-bit data check skipped: the picture is larger than 12.6 megapixels.' });
+    } else {
+      const lsb = lib.analyzeLsb(rgba, width, height, { mime }) as LsbResult;
+      if (!lsb.checked) {
+        findings.push({ code: 'LSB_SKIPPED', severity: 'info', detail: lsb.reason === 'lossy-format'
+          ? 'Low-bit data check not applicable: JPEG and GIF compression would destroy data hidden this way.'
+          : 'Low-bit data check could not decide on this picture (too small or too flat).' });
+      } else if (lsb.flagged) {
+        findings.push({ code: 'LSB_DATA', severity: 'low',
+          detail: `The lowest bits of the colour values may carry hidden data (estimated ${Math.round((lsb.estimatedRate ?? 0) * 100)}% of values, chi-square ${lsb.chiSquareP}). Some editors and generators also leave this pattern, so treat it as a weak lead only.` });
+      } else {
+        findings.push({ code: 'LSB_NONE', severity: 'info', detail: 'No statistical sign of data hidden in the lowest colour bits.' });
+      }
+    }
+    await nextFrame();
+
+    // OCR on the views that reveal planted or faint content, then look for wording aimed at an AI assistant.
+    const targets: { label: string; canvas: HTMLCanvasElement }[] = [];
+    if (enhancedCanvas) targets.push({ label: 'the enhanced faint-text view', canvas: enhancedCanvas });
+    if (sampledCanvas) targets.push({ label: 'the shrunk picture', canvas: sampledCanvas });
+    if (runOcr && targets.length) {
+      let worker: OcrWorker | null = null;
+      try {
+        worker = await createLocalOcrWorker();
+        for (const target of targets) {
+          const blob = await canvasToBlob(target.canvas);
+          if (!blob) continue;
+          const { data } = await worker.recognize(blob);
+          const text = (data?.text || '').trim().slice(0, 4000);
+          if (text) ocrText += (ocrText ? '\n\n' : '') + '[' + target.label + ']\n' + text;
+          for (const hit of lib.findPromptInjection(text)) {
+            findings.push({ code: 'PROMPT_INJECTION', severity: 'high', detail: `Text recovered from ${target.label} ${hit.reason}: \u201c${hit.phrase}\u201d. Do not feed this image to an AI assistant.` });
+          }
+        }
+      } catch {
+        notes.push('Local OCR could not run on the revealed content in this browser. Read the previews below yourself.');
+      } finally {
+        if (worker) await worker.terminate().catch(() => {});
+      }
+    }
+    if (sampledUrl || enhancedUrl) previews = { sampled: sampledUrl, smooth: smoothUrl, sampledLabel, enhanced: enhancedUrl };
+  } finally {
+    bitmap.close();
+  }
+  return { findings, previews, ocrText, notes };
+}
 
 // Score the native-resolution centre crop with the image-provenance model (same pixels and features as ml/).
 async function scoreAiSignal(bitmap: ImageBitmap): Promise<AiSignal> {
@@ -264,6 +437,9 @@ export default function ImageReviewPage() {
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrError, setOcrError] = useState('');
   const [ocrResult, setOcrResult] = useState<{ text: string; band: string | null; model: string | null; urls: string[] } | null>(null);
+  const [pixelBusy, setPixelBusy] = useState(false);
+  const [pixelError, setPixelError] = useState('');
+  const [pixelReport, setPixelReport] = useState<PixelReport | null>(null);
   const previewRef = useRef('');
   // OCR reads the file itself: the CSP (connect-src 'self') blocks fetching a blob: preview URL.
   const fileRef = useRef<File | null>(null);
@@ -277,17 +453,9 @@ export default function ImageReviewPage() {
     setOcrBusy(true);
     setOcrError('');
     setOcrResult(null);
-    type OcrWorker = { recognize: (src: string | File) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown> };
     let worker: OcrWorker | null = null;
     try {
-      const { createWorker } = await import('tesseract.js');
-      worker = (await createWorker('eng', 1, {
-        workerPath: '/satark-ocr/worker.min.js',
-        corePath: '/satark-ocr/core',
-        langPath: '/satark-ocr/lang/4.0.0_best_int',
-        gzip: true,
-        workerBlobURL: false,
-      })) as unknown as OcrWorker;
+      worker = await createLocalOcrWorker();
       const { data } = await worker.recognize(fileRef.current ?? preview);
       const text = (data?.text || '').trim().slice(0, 6000);
       let band: string | null = null;
@@ -310,7 +478,24 @@ export default function ImageReviewPage() {
     }
   }
 
+  async function runPixelChecks() {
+    const file = fileRef.current;
+    if (!file || !inspection) return;
+    setPixelBusy(true);
+    setPixelError('');
+    setPixelReport(null);
+    try {
+      setPixelReport(await analyzePixelTricks(file, inspection.mime, true));
+    } catch (cause) {
+      setPixelError(cause instanceof Error ? cause.message : 'Pixel checks could not run in this browser.');
+    } finally {
+      setPixelBusy(false);
+    }
+  }
+
   async function inspectFile(file?: File) {
+    setPixelError('');
+    setPixelReport(null);
     setError('');
     setCopied(false);
     setOcrError('');
@@ -333,6 +518,14 @@ export default function ImageReviewPage() {
     try {
       const raw = await file.arrayBuffer();
       const bytes = new Uint8Array(raw);
+      // Check the file's structure before the browser decodes it: hidden files, polyglots and decoder traps
+      // are found without rendering a single pixel.
+      const { inspectMedia } = await import('../../lib/media-guard.mjs');
+      const fileChecks = inspectMedia(bytes).findings as FileCheck[];
+      if (fileChecks.some(item => item.code === 'MEDIA_DECOMPRESSION_BOMB')) {
+        throw new Error('This file claims an enormous picture size and could freeze your device, so it was not opened. ' +
+          'Do not open it in other apps either.');
+      }
       const dimensions = headerDimensions(bytes, file.type);
       if (!dimensions) throw new Error('Could not safely read dimensions from this file header. Use a supported JPEG, PNG, GIF, or WebP image.');
       if (dimensions.width <= 0 || dimensions.height <= 0 || dimensions.width * dimensions.height > MAX_PIXELS) {
@@ -352,6 +545,7 @@ export default function ImageReviewPage() {
         fileRef.current = file;
         setPreview(objectUrl);
         setInspection({
+          fileChecks,
           name: file.name.slice(0, 180),
           mime: file.type,
           bytes: file.size,
@@ -417,6 +611,15 @@ export default function ImageReviewPage() {
               <p><strong>Last modified:</strong> {inspection.lastModified}</p>
             </div>
           </div>
+          <h3>Hidden-content check</h3>
+          {inspection.fileChecks.filter(item => item.severity !== 'info').length > 0 ? (
+            <ul className="result-list">
+              {inspection.fileChecks.map(item => <li key={item.code + item.detail} data-severity={item.severity}>{item.detail}</li>)}
+            </ul>
+          ) : (
+            <p>No hidden files, embedded code or broken structure found in this image file.{inspection.fileChecks.length > 0 && ' ' + inspection.fileChecks[0].detail}</p>
+          )}
+          <p className="hint">Checks the file itself, not the picture: data glued after the image, archives or programs inside it, and damaged structure used to attack image viewers.</p>
           <h3>SHA-256 fingerprint</h3>
           <p className="field-note hash-value">{inspection.sha256}</p>
           <button className="btn btn-secondary" onClick={() => {
@@ -466,6 +669,46 @@ export default function ImageReviewPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          <h3>Pixel tricks</h3>
+          <p className="hint">Looks at the decoded pixels, on this device only: content that appears only when an AI pipeline shrinks the picture, near-invisible text, and data hidden in the lowest colour bits. A clean result never proves an image is safe.</p>
+          <div className="actions">
+            <button type="button" className="btn btn-secondary" disabled={pixelBusy || !preview} onClick={() => void runPixelChecks()}>
+              {pixelBusy ? 'Checking pixels…' : 'Check for pixel tricks'}
+            </button>
+          </div>
+          {pixelError && <p className="error-message" role="alert">{pixelError}</p>}
+          {pixelReport && (
+            <div aria-live="polite">
+              <ul className="result-list">
+                {pixelReport.findings.map(item => <li key={item.code + item.detail} data-severity={item.severity}>{item.detail}</li>)}
+              </ul>
+              {pixelReport.notes.map(note => <p className="hint" key={note}>{note}</p>)}
+              {pixelReport.previews && (
+                <div className="workspace-grid">
+                  {pixelReport.previews.sampled && (
+                    <div className="info-panel">
+                      <p><strong>What a fast resizer would see</strong> ({pixelReport.previews.sampledLabel})</p>
+                      <img className="image-preview" src={pixelReport.previews.sampled} alt={'Image shrunk with a fast resampler: ' + inspection.name} />
+                    </div>
+                  )}
+                  {pixelReport.previews.smooth && (
+                    <div className="info-panel">
+                      <p><strong>What a proper shrink looks like</strong> (area-averaged)</p>
+                      <img className="image-preview" src={pixelReport.previews.smooth} alt={'Image shrunk with area averaging: ' + inspection.name} />
+                    </div>
+                  )}
+                  {pixelReport.previews.enhanced && (
+                    <div className="info-panel">
+                      <p><strong>Faint marks, contrast-stretched</strong></p>
+                      <img className="image-preview" src={pixelReport.previews.enhanced} alt={'Contrast-enhanced faint marks in ' + inspection.name} />
+                    </div>
+                  )}
+                </div>
+              )}
+              {pixelReport.ocrText && <pre style={{ whiteSpace: 'pre-wrap', marginTop: '8px' }}>{pixelReport.ocrText}</pre>}
+              <p className="hint">Heuristics tuned so ordinary photos rarely trigger them. A flag is a reason to look closer, and no flag is not a clean bill of health.</p>
             </div>
           )}
           <div className="actions" style={{ marginTop: '14px' }}>

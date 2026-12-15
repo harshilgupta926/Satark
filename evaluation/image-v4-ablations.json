@@ -1,0 +1,790 @@
+{
+ "note": "Exploration on base 67 features; each variant trained with several seeds (300 trees, depth 4). 'ensemble' = seed-averaged scores, thresholds from ensemble validation scores. caught = AI caught at 1% real false alarms on that set's own real photos. Variants 00/10/11 used family-equal weights merging sources; weighted variants weigh (family, source) groups. Variant selection looked at these held-out numbers, so the chosen variant's figures are optimistically biased.",
+ "lofo_validation_training_families_only": {
+  "base_67_v3cfg": [
+   0.9395,
+   0.542
+  ],
+  "base+all_46_extra_features": [
+   0.9376,
+   0.5252
+  ],
+  "base+autocorr": [
+   0.9364,
+   0.53
+  ],
+  "base+block_noise": [
+   0.9387,
+   0.5466
+  ],
+  "base+lum_noise+xchan": [
+   0.9384,
+   0.4929
+  ],
+  "base+quarter_scale_cooc": [
+   0.9395,
+   0.5458
+  ],
+  "depth3": [
+   0.934,
+   0.534
+  ],
+  "400trees_lr05_minleaf20": [
+   0.9383,
+   0.545
+  ],
+  "depth5_lr05": [
+   0.9382,
+   0.5354
+  ],
+  "max_features0.5": [
+   0.9382,
+   0.5253
+  ],
+  "_cols": "[mean ROC-AUC, mean caught@1%FA] over 4 folds of held-out training families vs validation real photos"
+ },
+ "variants": {
+  "00": {
+   "description": "v3 data only, v3 config",
+   "seeds": 4,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9313,
+     "caught": 0.3396,
+     "real_high": 0.018
+    },
+    "caught_seed_range": [
+     0.3082,
+     0.3962
+    ],
+    "ensemble": {
+     "roc_auc": 0.9344,
+     "caught": 0.3648,
+     "real_high": 0.0173,
+     "ai_high": 0.4686
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8846,
+     "caught": 0.2138,
+     "real_high": 0.0303
+    },
+    "caught_seed_range": [
+     0.1667,
+     0.2704
+    ],
+    "ensemble": {
+     "roc_auc": 0.8887,
+     "caught": 0.1855,
+     "real_high": 0.0319,
+     "ai_high": 0.3931
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.907,
+     "caught": 0.3369,
+     "real_high": 0.0096
+    },
+    "caught_seed_range": [
+     0.3075,
+     0.365
+    ],
+    "ensemble": {
+     "roc_auc": 0.9103,
+     "caught": 0.3825,
+     "real_high": 0.0083,
+     "ai_high": 0.3725
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8804,
+     "caught": 0.315,
+     "real_high": 0.01
+    },
+    "caught_seed_range": [
+     0.295,
+     0.3375
+    ],
+    "ensemble": {
+     "roc_auc": 0.8831,
+     "caught": 0.3325,
+     "real_high": 0.01,
+     "ai_high": 0.3475
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9422,
+     "caught": 0.5321,
+     "real_high": 0.018
+    },
+    "caught_seed_range": [
+     0.5134,
+     0.5668
+    ],
+    "ensemble": {
+     "roc_auc": 0.9451,
+     "caught": 0.5401,
+     "real_high": 0.0173,
+     "ai_high": 0.6203
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.768,
+     "caught": 0.1324,
+     "real_high": 0.0303
+    },
+    "caught_seed_range": [
+     0.1016,
+     0.1765
+    ],
+    "ensemble": {
+     "roc_auc": 0.7708,
+     "caught": 0.1016,
+     "real_high": 0.0319,
+     "ai_high": 0.262
+    }
+   }
+  },
+  "10": {
+   "description": "+CC BY benchmark families (family-equal weights)",
+   "seeds": 4,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9441,
+     "caught": 0.3947,
+     "real_high": 0.0223
+    },
+    "caught_seed_range": [
+     0.3585,
+     0.4371
+    ],
+    "ensemble": {
+     "roc_auc": 0.9477,
+     "caught": 0.4088,
+     "real_high": 0.0279,
+     "ai_high": 0.5503
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8837,
+     "caught": 0.1108,
+     "real_high": 0.0519
+    },
+    "caught_seed_range": [
+     0.0755,
+     0.1509
+    ],
+    "ensemble": {
+     "roc_auc": 0.8881,
+     "caught": 0.1258,
+     "real_high": 0.0572,
+     "ai_high": 0.4686
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.8849,
+     "caught": 0.2169,
+     "real_high": 0.0183
+    },
+    "caught_seed_range": [
+     0.1525,
+     0.2525
+    ],
+    "ensemble": {
+     "roc_auc": 0.8898,
+     "caught": 0.235,
+     "real_high": 0.0183,
+     "ai_high": 0.365
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8611,
+     "caught": 0.1781,
+     "real_high": 0.0338
+    },
+    "caught_seed_range": [
+     0.16,
+     0.2
+    ],
+    "ensemble": {
+     "roc_auc": 0.8656,
+     "caught": 0.2175,
+     "real_high": 0.04,
+     "ai_high": 0.3475
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9688,
+     "caught": 0.7473,
+     "real_high": 0.0223
+    },
+    "caught_seed_range": [
+     0.7219,
+     0.7807
+    ],
+    "ensemble": {
+     "roc_auc": 0.9698,
+     "caught": 0.7487,
+     "real_high": 0.0279,
+     "ai_high": 0.8182
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.7787,
+     "caught": 0.1511,
+     "real_high": 0.0519
+    },
+    "caught_seed_range": [
+     0.1337,
+     0.1604
+    ],
+    "ensemble": {
+     "roc_auc": 0.7816,
+     "caught": 0.1604,
+     "real_high": 0.0572,
+     "ai_high": 0.3957
+    }
+   }
+  },
+  "11": {
+   "description": "+benchmark +extra CC BY real photos",
+   "seeds": 4,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9359,
+     "caught": 0.3404,
+     "real_high": 0.015
+    },
+    "caught_seed_range": [
+     0.327,
+     0.3616
+    ],
+    "ensemble": {
+     "roc_auc": 0.9394,
+     "caught": 0.3805,
+     "real_high": 0.0146,
+     "ai_high": 0.434
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8692,
+     "caught": 0.0739,
+     "real_high": 0.0419
+    },
+    "caught_seed_range": [
+     0.066,
+     0.0849
+    ],
+    "ensemble": {
+     "roc_auc": 0.8736,
+     "caught": 0.0503,
+     "real_high": 0.0452,
+     "ai_high": 0.3302
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.9084,
+     "caught": 0.2425,
+     "real_high": 0.0142
+    },
+    "caught_seed_range": [
+     0.17,
+     0.285
+    ],
+    "ensemble": {
+     "roc_auc": 0.9123,
+     "caught": 0.255,
+     "real_high": 0.0133,
+     "ai_high": 0.33
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8811,
+     "caught": 0.1944,
+     "real_high": 0.0275
+    },
+    "caught_seed_range": [
+     0.16,
+     0.2275
+    ],
+    "ensemble": {
+     "roc_auc": 0.8847,
+     "caught": 0.1975,
+     "real_high": 0.03,
+     "ai_high": 0.3275
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9642,
+     "caught": 0.7273,
+     "real_high": 0.015
+    },
+    "caught_seed_range": [
+     0.7112,
+     0.7433
+    ],
+    "ensemble": {
+     "roc_auc": 0.9657,
+     "caught": 0.7594,
+     "real_high": 0.0146,
+     "ai_high": 0.7914
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.7815,
+     "caught": 0.1203,
+     "real_high": 0.0419
+    },
+    "caught_seed_range": [
+     0.1016,
+     0.1444
+    ],
+    "ensemble": {
+     "roc_auc": 0.7851,
+     "caught": 0.1176,
+     "real_high": 0.0452,
+     "ai_high": 0.3369
+    }
+   }
+  },
+  "bw05": {
+   "description": "+bench +real, bench families weight 0.5",
+   "seeds": 3,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9372,
+     "caught": 0.3176,
+     "real_high": 0.0195
+    },
+    "caught_seed_range": [
+     0.2421,
+     0.3648
+    ],
+    "ensemble": {
+     "roc_auc": 0.9397,
+     "caught": 0.3522,
+     "real_high": 0.0186,
+     "ai_high": 0.4371
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8728,
+     "caught": 0.0702,
+     "real_high": 0.0359
+    },
+    "caught_seed_range": [
+     0.0629,
+     0.0786
+    ],
+    "ensemble": {
+     "roc_auc": 0.8757,
+     "caught": 0.1101,
+     "real_high": 0.0346,
+     "ai_high": 0.3113
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.9125,
+     "caught": 0.2767,
+     "real_high": 0.0122
+    },
+    "caught_seed_range": [
+     0.2625,
+     0.305
+    ],
+    "ensemble": {
+     "roc_auc": 0.9151,
+     "caught": 0.3025,
+     "real_high": 0.01,
+     "ai_high": 0.3175
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8828,
+     "caught": 0.2367,
+     "real_high": 0.0189
+    },
+    "caught_seed_range": [
+     0.225,
+     0.255
+    ],
+    "ensemble": {
+     "roc_auc": 0.8853,
+     "caught": 0.24,
+     "real_high": 0.0217,
+     "ai_high": 0.295
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9587,
+     "caught": 0.6898,
+     "real_high": 0.0195
+    },
+    "caught_seed_range": [
+     0.6471,
+     0.7112
+    ],
+    "ensemble": {
+     "roc_auc": 0.9608,
+     "caught": 0.7219,
+     "real_high": 0.0186,
+     "ai_high": 0.7647
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.7815,
+     "caught": 0.1087,
+     "real_high": 0.0359
+    },
+    "caught_seed_range": [
+     0.0963,
+     0.1283
+    ],
+    "ensemble": {
+     "roc_auc": 0.784,
+     "caught": 0.123,
+     "real_high": 0.0346,
+     "ai_high": 0.3155
+    }
+   }
+  },
+  "rw2": {
+   "description": "+bench +real, real class weight 2",
+   "seeds": 3,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9398,
+     "caught": 0.3291,
+     "real_high": 0.0129
+    },
+    "caught_seed_range": [
+     0.3176,
+     0.3428
+    ],
+    "ensemble": {
+     "roc_auc": 0.943,
+     "caught": 0.3145,
+     "real_high": 0.012,
+     "ai_high": 0.4088
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8687,
+     "caught": 0.0765,
+     "real_high": 0.0337
+    },
+    "caught_seed_range": [
+     0.0629,
+     0.1038
+    ],
+    "ensemble": {
+     "roc_auc": 0.8725,
+     "caught": 0.0597,
+     "real_high": 0.0332,
+     "ai_high": 0.2736
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.9035,
+     "caught": 0.2667,
+     "real_high": 0.0094
+    },
+    "caught_seed_range": [
+     0.26,
+     0.2725
+    ],
+    "ensemble": {
+     "roc_auc": 0.9072,
+     "caught": 0.2675,
+     "real_high": 0.0117,
+     "ai_high": 0.285
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8733,
+     "caught": 0.17,
+     "real_high": 0.0189
+    },
+    "caught_seed_range": [
+     0.1025,
+     0.2075
+    ],
+    "ensemble": {
+     "roc_auc": 0.8764,
+     "caught": 0.1675,
+     "real_high": 0.02,
+     "ai_high": 0.265
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9694,
+     "caught": 0.7433,
+     "real_high": 0.0129
+    },
+    "caught_seed_range": [
+     0.7219,
+     0.7701
+    ],
+    "ensemble": {
+     "roc_auc": 0.9706,
+     "caught": 0.738,
+     "real_high": 0.012,
+     "ai_high": 0.7861
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.7842,
+     "caught": 0.1283,
+     "real_high": 0.0337
+    },
+    "caught_seed_range": [
+     0.107,
+     0.1497
+    ],
+    "ensemble": {
+     "roc_auc": 0.7863,
+     "caught": 0.123,
+     "real_high": 0.0332,
+     "ai_high": 0.3262
+    }
+   }
+  },
+  "bw05rw2": {
+   "description": "+bench +real, bench 0.5, real 2 (chosen)",
+   "seeds": 3,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9423,
+     "caught": 0.3606,
+     "real_high": 0.0146
+    },
+    "caught_seed_range": [
+     0.3428,
+     0.3836
+    ],
+    "ensemble": {
+     "roc_auc": 0.9449,
+     "caught": 0.3333,
+     "real_high": 0.0146,
+     "ai_high": 0.4528
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8772,
+     "caught": 0.1122,
+     "real_high": 0.0332
+    },
+    "caught_seed_range": [
+     0.0786,
+     0.1321
+    ],
+    "ensemble": {
+     "roc_auc": 0.8809,
+     "caught": 0.0975,
+     "real_high": 0.0346,
+     "ai_high": 0.3302
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.907,
+     "caught": 0.2617,
+     "real_high": 0.0133
+    },
+    "caught_seed_range": [
+     0.21,
+     0.29
+    ],
+    "ensemble": {
+     "roc_auc": 0.9101,
+     "caught": 0.2525,
+     "real_high": 0.0117,
+     "ai_high": 0.3325
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8836,
+     "caught": 0.2175,
+     "real_high": 0.0172
+    },
+    "caught_seed_range": [
+     0.1925,
+     0.23
+    ],
+    "ensemble": {
+     "roc_auc": 0.8866,
+     "caught": 0.245,
+     "real_high": 0.0167,
+     "ai_high": 0.3225
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9675,
+     "caught": 0.7023,
+     "real_high": 0.0146
+    },
+    "caught_seed_range": [
+     0.6791,
+     0.7273
+    ],
+    "ensemble": {
+     "roc_auc": 0.9686,
+     "caught": 0.6845,
+     "real_high": 0.0146,
+     "ai_high": 0.7807
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.7834,
+     "caught": 0.1551,
+     "real_high": 0.0332
+    },
+    "caught_seed_range": [
+     0.123,
+     0.1818
+    ],
+    "ensemble": {
+     "roc_auc": 0.785,
+     "caught": 0.139,
+     "real_high": 0.0346,
+     "ai_high": 0.3209
+    }
+   }
+  },
+  "bw025": {
+   "description": "+bench +real, bench 0.25",
+   "seeds": 3,
+   "test/original": {
+    "seed_mean": {
+     "roc_auc": 0.9386,
+     "caught": 0.3428,
+     "real_high": 0.0182
+    },
+    "caught_seed_range": [
+     0.3239,
+     0.3553
+    ],
+    "ensemble": {
+     "roc_auc": 0.9413,
+     "caught": 0.3522,
+     "real_high": 0.0186,
+     "ai_high": 0.4591
+    }
+   },
+   "test/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8757,
+     "caught": 0.1195,
+     "real_high": 0.0372
+    },
+    "caught_seed_range": [
+     0.0786,
+     0.1478
+    ],
+    "ensemble": {
+     "roc_auc": 0.8787,
+     "caught": 0.1635,
+     "real_high": 0.0426,
+     "ai_high": 0.3774
+    }
+   },
+   "external/original": {
+    "seed_mean": {
+     "roc_auc": 0.9187,
+     "caught": 0.3042,
+     "real_high": 0.0094
+    },
+    "caught_seed_range": [
+     0.25,
+     0.335
+    ],
+    "ensemble": {
+     "roc_auc": 0.9212,
+     "caught": 0.3,
+     "real_high": 0.01,
+     "ai_high": 0.34
+    }
+   },
+   "external/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.8891,
+     "caught": 0.255,
+     "real_high": 0.0156
+    },
+    "caught_seed_range": [
+     0.24,
+     0.2775
+    ],
+    "ensemble": {
+     "roc_auc": 0.8911,
+     "caught": 0.2925,
+     "real_high": 0.0183,
+     "ai_high": 0.3325
+    }
+   },
+   "test2/original": {
+    "seed_mean": {
+     "roc_auc": 0.9591,
+     "caught": 0.6631,
+     "real_high": 0.0182
+    },
+    "caught_seed_range": [
+     0.6471,
+     0.6845
+    ],
+    "ensemble": {
+     "roc_auc": 0.9603,
+     "caught": 0.6631,
+     "real_high": 0.0186,
+     "ai_high": 0.7326
+    }
+   },
+   "test2/perturbed": {
+    "seed_mean": {
+     "roc_auc": 0.7787,
+     "caught": 0.1355,
+     "real_high": 0.0372
+    },
+    "caught_seed_range": [
+     0.107,
+     0.1658
+    ],
+    "ensemble": {
+     "roc_auc": 0.7807,
+     "caught": 0.1604,
+     "real_high": 0.0426,
+     "ai_high": 0.3209
+    }
+   }
+  }
+ }
+}

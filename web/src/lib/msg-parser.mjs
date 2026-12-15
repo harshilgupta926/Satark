@@ -60,6 +60,10 @@ export async function parseMsgWithHashes(buffer) {
   }
   if (!fields || fields.error) return { ok: false, error: 'Could not read the .msg file.' };
 
+  // A damaged or foreign compound file can parse as an empty message; do not report that as mail.
+  const hasContent = ['headers', 'subject', 'body', 'bodyHtml', 'senderEmail', 'senderSmtpAddress', 'senderName'].some(k => fields[k]) || (fields.attachments || []).length > 0;
+  if (!hasContent) return { ok: false, error: 'Could not read the .msg file.' };
+
   const html = typeof fields.bodyHtml === 'string' ? fields.bodyHtml : '';
   const body = String(fields.body || '').slice(0, MAX_BODY_CHARS);
   const contentType = body || !html ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8';
@@ -77,7 +81,7 @@ export async function parseMsgWithHashes(buffer) {
       filename,
       contentType: String(item.attachMimeTag || (embedded ? 'application/vnd.ms-outlook' : 'application/octet-stream')).slice(0, 100),
       sizeBytes: Number(item.contentLength) || 0,
-      riskyExtension: isRiskyAttachmentName(filename),
+      riskyExtension: isRiskyAttachmentName(filename) || isRiskyAttachmentName(rawName),
     };
     if (!embedded && meta.sizeBytes <= MAX_MSG_BYTES) {
       try {
