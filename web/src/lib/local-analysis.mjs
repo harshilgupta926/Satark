@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { isPublicIpAddress } from './public-ip.mjs';
 import { lookupLocalIocs } from './local-ioc-cache.mjs';
-import { scoreHost, scoreMessage, scoreUrl, modelSummary } from './learned-models.mjs';
+import { scoreHost, scoreMessage, scoreUrl, modelSummary, VERY_HIGH_WHOLE_LINK, VERY_HIGH_EMAIL } from './learned-models.mjs';
 import { parseEml } from './eml-parser.mjs';
 import { borrowedBrand, brandExplanation, embeddedAddressParams, hasAbusedTld } from './link-identity.mjs';
 import { lookalikeDomain, lookalikeExplanation } from './lookalike-domain.mjs';
@@ -207,6 +207,18 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
         category: 'learned-model', label: 'Its web address also matches known phishing sites', severity: 'high', evidence: parsed.evidence,
         explanation: 'A second model that looks only at the web address agrees with the first. Together they are a strong sign; still check the site through the official app or by typing its address.',
       });
+      // A whole-link score far above the high band is a strong sign on its own. The cut-off is tied to this model version
+      // and was chosen on one half of the held-out sites, then checked on the other half and on 8,034 genuine links
+      // from less-popular sites never used in training or tuning (docs/MODEL_CARDS.md, "very-high whole-link rule").
+      const veryHigh = VERY_HIGH_WHOLE_LINK[learnedHost.version];
+      if (hostOnly?.band !== 'high' && veryHigh !== undefined && learnedHost.score >= veryHigh) {
+        const first = signals.find(item => item.label === 'Link looks like known phishing links' && item.evidence === parsed.evidence);
+        if (first) first.severity = 'high';
+        signals.push({
+          category: 'learned-model', label: 'Link is very close to known phishing links', severity: 'high', evidence: parsed.evidence,
+          explanation: 'The link model scored this address far above its usual warning level, which genuine links almost never reach. Check the site through the official app or by typing its address.',
+        });
+      }
     }
     if (parsed.brand) signals.push({
       category: 'impersonation', label: 'Link pretends to belong to ' + parsed.brand.brand.toUpperCase(), severity: 'high', evidence: parsed.evidence,
@@ -394,6 +406,12 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     explanation: learnedMessage.model === 'email'
       ? 'A model trained on phishing and genuine emails scored the wording. It is one signal among the others, not a verdict.'
       : 'A model trained on scam and genuine text messages scored the wording. It is one signal among the others, not a verdict.',
+  });
+  // An email-model score far above its high band is a strong sign on its own (cut-off per model version).
+  const veryHighEmail = learnedMessage?.model === 'email' ? VERY_HIGH_EMAIL[learnedMessage.version] : undefined;
+  if (signals.length < 30 && veryHighEmail !== undefined && learnedMessage.score >= veryHighEmail) signals.push({
+    category: 'learned-model', label: 'Email wording is very close to known phishing and fraud emails', severity: 'high', evidence: excerpt(input, 120),
+    explanation: 'The email model scored this message far above its usual warning level, which genuine email almost never reaches. Do not click its links, open its attachments or reply with personal details.',
   });
   // Rules that genuine safety advice also triggers ("do not share your OTP", "urgent") do not count here.
   const ADVICE_PRONE = ['Credential or secret-related language', 'Urgency or pressure language'];

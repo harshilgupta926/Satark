@@ -47,7 +47,9 @@ def _extract_indicators(record: dict[str, Any]) -> list[tuple[str, str]]:
     for key in ("domain", "host", "hostname"):
         val = details.get(key)
         if isinstance(val, str) and "." in val and " " not in val.strip():
-            found.add(("domain", val.strip().lower().lstrip("www.")))
+            # removeprefix, not lstrip: lstrip("www.") strips any leading "w" or "." characters
+            # and turned "web.example.org" into "eb.example.org".
+            found.add(("domain", val.strip().lower().removeprefix("www.")))
 
     for key in ("user", "username", "account"):
         val = details.get(key)

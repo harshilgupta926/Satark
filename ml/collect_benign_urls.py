@@ -41,15 +41,15 @@ STATIC_SUFFIXES = (".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico
 
 
 def majestic_domains(path: Path, top: int) -> list[str]:
-    domains = []
+    domains: dict[str, None] = {}  # ordered, O(1) membership; a list made --top 300000 run for hours
     with path.open(encoding="utf-8", errors="replace", newline="") as handle:
         for row in csv.DictReader(handle):
             if int(row["GlobalRank"]) > top:
                 break
             domain = registered_domain(row["Domain"].strip().lower())
-            if domain and domain not in domains:
-                domains.append(domain)
-    return domains
+            if domain:
+                domains.setdefault(domain)
+    return list(domains)
 
 
 def query(api: str, domain: str, limit: int, attempts: int = 4) -> list[dict]:

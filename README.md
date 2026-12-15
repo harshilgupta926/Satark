@@ -18,7 +18,9 @@ SATARK is owned and maintained by Kaustubh Dua (`@kaustubhdua`). Historical comm
 | Area | What you get | Where it runs |
 | --- | --- | --- |
 | Link, message, QR checks | Explainable rule signals plus two small trained advisory models | Browser |
-| File Guard | Magic-byte and extension mismatch, script and macro indicators, PE/ELF/DEX/APK structure, archive listing, entropy, embedded links, SHA-256 | Browser (web) and Android |
+| File Guard | Magic-byte and extension mismatch, script and macro indicators, PE/ELF/DEX/APK structure, archive listing, entropy, embedded links, SHA-256; files hidden inside images and videos (polyglots, data after the picture, SVG scripts, decompression bombs); malicious Python pickle and ML model files (`.pkl`, `.pt`, `.joblib`, `.npy`) read without loading them | Browser (web) and Android |
+| Link survey (optional) | On request, SATARK's server opens a link (public addresses only, no scripts, no cookies, nothing returned but the analysis) and reports redirects, certificate, password/OTP/card fields, forms posting elsewhere and brand pretence. Switch off with `SATARK_LINK_SURVEY=off` | Server |
+| Evidence assistant | Ask questions about messages, statements and logs you add, and draft a report in which every line quotes its source. Item-by-item human approval, a content hash that voids approval if the report changes, masked exports, and a self-check. No outside AI service | Browser |
 | PDF, image, video review | Text extraction with optional OCR, metadata, hashes, sampled frames | Browser |
 | FIRSTLIGHT | Cases, evidence with SHA-256, findings, timeline, hash-chained audit trail, sealed reports (PDF/TXT/JSON) | Browser, or hosted API |
 | Native Linux sensor | Configured authentication logs, bounded process/socket snapshots and selected-path file-integrity observations | Hosted API + enrolled Linux endpoint |

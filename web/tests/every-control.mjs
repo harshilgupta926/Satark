@@ -282,13 +282,13 @@ async function runViewport(browser, viewport) {
       // World tabs: click, and arrow keys between tabs, as in the ARIA tabs pattern.
       const tab = name => page.getByRole('tab', { name });
       let total = 6;
-      for (const [name, count] of [[/World 2/, 5], [/World 3/, 3], [/World 4/, 1]]) {
+      for (const [name, count] of [[/World 2/, 6], [/World 3/, 3], [/World 4/, 1]]) {
         await click(tab(name));
         assert.equal(await tab(name).getAttribute('aria-selected'), 'true');
         assert.equal(await carts.count(), count);
         total += count;
       }
-      assert.equal(total, 15, 'all fifteen cartridges are reachable through the tabs');
+      assert.equal(total, 16, 'all sixteen cartridges are reachable through the tabs');
       assert.match(await carts.last().innerText(), /File Guard/);
       await tab(/World 4/).focus();
       await page.keyboard.press('ArrowRight');

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-14",
+  "updated_at": "2026-12-15",
   "models": [
     {
       "name": "satark-email-v1",
@@ -496,8 +496,8 @@
       "name": "satark-url-full-v2",
       "task": "url-full-lexical",
       "version": "2.0.0",
-      "status": "production",
-      "artifact": "ml/models/url-full-v2.json",
+      "status": "superseded",
+      "artifact": null,
       "sha256": "834b2ff290a6d28c7fb0d14be3dbc85cf94063192092a96cc4a216923c5f4dcf",
       "artifact_bytes": 526013,
       "architecture": "binary-token-logistic-regression",
@@ -515,7 +515,8 @@
         }
       },
       "previous_version": "satark-url-full-v1",
-      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
+      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict.",
+      "archived_artifact": "ml/models/archive/url-full-v2.json"
     },
     {
       "name": "satark-email-v3",
@@ -566,6 +567,31 @@
       },
       "previous_version": "satark-image-v2",
       "limitations": "Advisory signal from low-level pixel statistics. Weak on resized, screenshotted or heavily compressed images and on video frames. Not a verdict."
+    },
+    {
+      "name": "satark-url-full-v3",
+      "task": "url-full-lexical",
+      "version": "3.0.0",
+      "status": "production",
+      "artifact": "ml/models/url-full-v3.json",
+      "sha256": "685fa1bf29cf28d9d825f254e2ecaebfead9e942173572867d64d450bc0e670e",
+      "artifact_bytes": 1067270,
+      "architecture": "binary-token-logistic-regression",
+      "training_dataset": "PhiUSIIL phishing URL dataset (UCI, CC BY 4.0); Majestic Million (CC BY 3.0); deep links sampled from the Common Crawl URL index (commoncrawl.org terms of use)",
+      "thresholds": {
+        "elevated": 0.878361,
+        "high": 2.815518
+      },
+      "calibration": "uncalibrated_logit_thresholded_on_val_fpr",
+      "evaluation": {
+        "held_out": {
+          "roc_auc": 0.959,
+          "recall_high": 0.7071,
+          "fpr_high": 0.0124
+        }
+      },
+      "previous_version": "satark-url-full-v2",
+      "limitations": "Lexical signal from the URL text only; it does not open the page. Advisory, not a verdict."
     }
   ]
 }

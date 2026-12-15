@@ -4,7 +4,8 @@ Everything in the code is done and tested (see `RELEASE_ACCEPTANCE_MATRIX.md`). 
 
 ## 1. Ship the current build
 
-- [ ] Merge PR #293 (`integ/all` into `main`) once its CI is green. Vercel deploys `main`.
+- [ ] PR #293 is already merged, but the work since then lives only on `integ/all`. Open a new PR from `integ/all` into `main` (https://github.com/kaustubhdua/Satark/compare/main...integ/all), wait for CI, merge. Vercel deploys `main`.
+- [ ] Decide whether to keep the optional **Link survey** (SATARK's server visits a link the user submits). It is on by default; set `SATARK_LINK_SURVEY=off` to disable it.
 - [ ] Open https://satark-rose.vercel.app and check the home page shows the example result card and the footer shows Privacy and Terms.
 - [ ] Run the production smoke test against the live site:
   `cd web; $env:SATARK_WEB_URL='https://satark-rose.vercel.app'; node tests/browser-smoke.mjs`

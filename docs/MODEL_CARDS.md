@@ -69,7 +69,25 @@ training is separate from production inference; no workflow promotes a candidate
 - **False alarms on held-out popular sites** (reserved half of Majestic Million, `evaluation/url-host-v5-popular-false-alarms.json`), high band: ranks 1,001–10,000 1.07% → 0.65%; 10,001–100,000 1.08% → 0.67%; 100,001–1,000,000 1.35% → 1.08%; top 1,000 unchanged (3.96%, and these get no learned score in the product).
 - **Status:** promoted on 2026-12-14 with the owner's approval. The gate's regression check compares against v4's recorded metrics from v4's own, easier test split, so it was overridden with the same-split evidence above (recorded in `ml/models/promotions.jsonl`). v5's own test metrics (0.9030 / 46.8% / 1.07%) are lower than v4's recorded 0.9261 / 63.0% / 0.94% only because v5's test split includes live-feed hosts. The v4 section above is kept as history; v4 is archived in `ml/models/archive/` for rollback. Retrain with `python ml/train_url_model.py --phish <PhiUSIIL hosts + feed hosts> --benign <PhiUSIIL legitimate hosts> --extra-benign majestic_million.csv --balance-structure --per-class 400000 --max-features 60000`.
 
-## satark-url-full-v2 — whole-link advisory (December 2026, in production; replaces v1)
+## satark-url-full-v3 — whole-link advisory (2026-12-15, in production; replaces v2)
+
+- **Change:** 93,047 more genuine deep links and 31,778 sign-in/account pages from 19 further Common Crawl CDX shards (CC-MAIN-2026-43), now sampling domains from Majestic ranks up to 300,000 instead of 100,000, so less-popular genuine sites are represented. Split by registered domain with the same `reserved_for_evaluation` rule; reserved domains are only used to measure false alarms. 60,000 features (v2: 30,000). Phishing data, test split rule and model type unchanged. Retrain: `python ml/train_url_full_model.py --deeplinks <commoncrawl, commoncrawl2, commoncrawl3 train deep-link and sign-in files> --extra-phishing <Phishing.Database links, test-split domains removed> --exclude-hosts <reserved CrUX hosts> --max-features 60000`.
+- **Own test split:** ROC-AUC 0.959, high band recall 70.7% at 1.24% false alarms.
+- **Very-high rule cut-off for v3:** 6.7 (lowest score keeping each genuine set at or below 0.2% on the tuning half: 6.65, rounded up). v2 keeps its 7.0 for rollback.
+- **Same held-out sets, each model with its own very-high rule** (tuning half / reporting half, split by registered domain):
+
+  | Bare link reaching a clear alarm | v2 | v3 |
+  |---|---|---|
+  | Held-out live phishing (15,000) | 46.5% / 72.3% | 53.6% / 75.6% |
+  | Genuine popular deep and sign-in links (12,569) | 0.21% / 0.15% | 0.12% / 0.27% |
+  | Genuine CrUX subdomain homepages | 0.70% / 0.68% | 0.60% / 0.58% |
+  | Genuine Majestic homepages | 0.22% / 0.19% | 0.32% / 0.30% |
+  | 64,081 genuine links from less-popular reserved sites (never in training or tuning) | 0.42% | 0.22% |
+
+- **Through the whole product** (all sets together): live phishing 40+ 61.7% → 66.2%; less-popular genuine links 0.71% → 0.21%; CrUX homepages 0.68% → 0.58%; popular deep links 0.22% → 0.23%; Majestic homepages 0.21% → 0.31%.
+- **Promoted** through the gate with no override on 2026-12-15 (audit record in `ml/models/promotions.jsonl`); v2 archived for rollback.
+
+## satark-url-full-v2 — whole-link advisory (December 2026, replaced by v3; replaced v1)
 
 - **Change:** phishing URLs from PhiUSIIL plus 200,000 live phishing URLs from Phishing.Database `phishing-links-ACTIVE` (MIT, 2026-12-14), with every URL on a registered domain in the hostname model's test split removed so those stay held out; genuine deep links and sign-in pages from ten Common Crawl CDX shards (CC-MAIN-2026-43; 12,583 with a path after balancing, v1 about 3,700 in its latest re-collection). 70,123 URLs per class.
 - **Same held-out sets for v1 and v2:**
@@ -80,8 +98,28 @@ training is separate from production inference; no workflow promotes a candidate
   | v2 | 2.23% | 7.57% | 80.5% | 90.5% |
 
   v2's own domain-disjoint test split: ROC-AUC 0.9551, high band recall 59.7% at FPR 0.63%.
-- **Bare links in the product** (with hostname v6 and the two-model rule): held-out live phishing scoring 40+ 48.2%; genuine deep links 0.05%, CrUX subdomain homepages 0.75%, Majestic homepages 0.13%.
+- **Bare links in the product** (with hostname v6 and the two-model rule; before the very-high rule below): held-out live phishing scoring 40+ 48.2%; genuine deep links 0.05%, CrUX subdomain homepages 0.75%, Majestic homepages 0.13%.
 - **Promoted** through the gate with no override on 2026-12-14. v1 below is kept as history and archived for rollback.
+
+### Very-high whole-link rule (product change, 2026-12-15; model unchanged)
+
+The whole-link model puts 80.5% of held-out live phishing links in its high band, but until now a bare link needed the hostname model to agree before it reached a clear alarm, because the whole-link high band alone also covers 9.5% of genuine subdomain homepages and 2.2% of genuine deep links. A second cut-off far above the high band (score 7.0 for satark-url-full-v2, `VERY_HIGH_WHOLE_LINK` in `web/src/lib/learned-models.mjs`) now counts as a strong sign on its own.
+
+- **How the cut-off was chosen:** every held-out set was split by registered domain into a tuning half and a reporting half. The cut-off is the lowest score that kept false alarms at or below 0.2% on the tuning half of each genuine set (6.99, rounded up to 7.0). A weighted sum of both models' scores was also tried and rejected: it gained on one half and lost on the other.
+- **Checked on genuine links never used in training or tuning:** 9,003 deep and sign-in links from less-popular sites (Common Crawl CC-MAIN-2026-43, Majestic ranks up to 300,000, collected 2026-12-15): the new rule adds at most 0.12 percentage points (0.48% both-high; 0.60% with the new rule, upper bound).
+- **Through the whole product** (score 40+ for a bare link):
+
+  | Set | Before | After |
+  |---|---|---|
+  | 15,000 held-out live phishing links | 48.2% | 61.7% |
+  | 12,569 genuine deep and sign-in links (reserved popular domains) | 0.16% | 0.22% |
+  | 43,083 genuine CrUX subdomain homepages (reserved half, 1 in 5) | 0.51% | 0.68% |
+  | 41,749 genuine Majestic homepages (reserved half, 1 in 12) | 0.21% | 0.21% |
+  | 8,163 genuine CEAS emails | 2.58% | 2.73% |
+  | 12,030 genuine Enron emails | 0.09% | 0.09% |
+  | Real SMS (Mishra & Soni 4,844 genuine; Bangladesh 213 genuine) | 0% | 0% |
+
+- The cut-off belongs to this model version only; a new whole-link model gets no very-high rule until its own cut-off is measured the same way.
 
 ## satark-url-full-v1 — whole-link advisory (replaced by v2)
 
@@ -216,6 +254,23 @@ training is separate from production inference; no workflow promotes a candidate
     score lower.
   - English only.
 
+## Very-high email rule (product change, 2026-12-15; email model unchanged)
+
+satark-email-v3 catches 98% of phishing at 1% genuine false alarms, but its high band alone adds 25 points, so most phishing emails stopped at "be careful" (25+) and only 13% (Nazario) and 30% (Nigerian) reached a clear alarm (40+). An email-model score far above the high band (0.75 for satark-email-v3, `VERY_HIGH_EMAIL` in `web/src/lib/learned-models.mjs`) now adds a second serious sign. Links are removed before scoring, exactly as the product does.
+
+- **Cut-off:** held-out email split by a hash of the text into a tuning half and a reporting half; 0.734 was the lowest score that kept each genuine set at or below 0.2% on the tuning half; rounded up to 0.75.
+- **Reporting half, through the whole product (score 40+):**
+
+  | Set | Before | After |
+  |---|---|---|
+  | Nazario phishing 2019-2022 | 13.5% | 80.4% |
+  | Nigerian fraud 2006+ | 30.4% | 97.5% |
+  | CEAS genuine | 2.79% | 2.95% |
+  | Enron genuine | 0.08% | 0.12% |
+
+- **Independent genuine mail never used for training, testing or tuning:** 25,162 TREC 2005 genuine emails, 0.86% before and 0.88% after.
+- Real SMS sets are unaffected (messages under 300 characters use the SMS model): Mishra & Soni and Bangladesh genuine stay at 0%.
+
 ## Indian SMS rules round 4
 
 New rules, each from the dev half of the synthetic Indian set only:
@@ -316,6 +371,21 @@ Bare-link results do not change.
 - **Limitations:** static statistics only; packed or signed installers, game engines and unusual compilers can look
   suspicious, and new malware can look ordinary. Trained on late-2024 data and will drift. A low band never means
   the file is safe; the UI labels it a static signal, not a verdict. Runs fully in the browser; nothing is uploaded.
+
+## satark-image-v4 candidate — not shipped (2026-12-15)
+
+- **Tried:** 3,360 more AI images from Rapidata/text-to-image-human-feedback-benchmark (CC BY 4.0, revision 1fbf36fb), adding about 12 generator families, plus 2,004 more CC-BY Flickr photos; benchmark images weighted 0.5, real photos 2x, three seeds averaged. 46 extra pixel features were also tested with leave-family-out validation and did not help, so the feature set is unchanged. Script: `ml/train_image_v4.py`; results: `evaluation/image-v4-same-test.json`, `evaluation/image-v4-ablations.json`.
+- **Same held-out sets as v3** (Imagen, Seedream, Hunyuan never trained on):
+
+  | Set | v3 caught at 1% real false alarms | v4 |
+  |---|---|---|
+  | Unseen families | 31.1% | 33.3% (within noise) |
+  | Unseen families, rescaled + JPEG | 22.0% | 9.8% |
+  | Newer unseen versions (Imagen 4, Seedream 4.5-5.5, HunyuanImage 3) | 49.7% | 68.5% (partly a same-source effect) |
+  | External set | 38.5% | 25.3% |
+  | Real photos in the high band | 1.33% | 1.46% |
+
+- **Why not shipped:** worse on recompressed and external images and slightly more real-photo false alarms; the weighting was chosen after seeing held-out results, so v4's numbers are biased upward. Next step: make the new data robust to recompression before trying again.
 
 ## satark-image-v3 — AI-generated image signal (live; replaces v2, which is archived)
 

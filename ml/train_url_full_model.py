@@ -170,12 +170,17 @@ def main() -> int:
     ap.add_argument("--deeplinks-holdout", default="ml/.datasets/commoncrawl/benign_deeplinks_holdout.tsv")
     ap.add_argument("--live-model", default="ml/models/url-host-v6.json")
     ap.add_argument("--out", default="ml/candidates/url-full-candidate.json")
-    ap.add_argument("--name", default="satark-url-full-v2")
+    ap.add_argument("--name", default="satark-url-full-v3")
     ap.add_argument("--report", default="evaluation/url-full-candidate.json")
     ap.add_argument("--extra-phishing", default="",
                     help="Plain list of phishing URLs, one per line (e.g. Phishing.Database phishing-links-ACTIVE.txt, MIT)")
     ap.add_argument("--extra-phishing-cap", type=int, default=200000,
                     help="Deterministic sample size from the extra list (lowest SHA-256 of each URL)")
+    ap.add_argument("--extra-benign-hosts", default="",
+                    help="Comma-separated plain host lists added as genuine homepages (e.g. Chrome UX Report origins, CC BY 4.0)")
+    ap.add_argument("--exclude-hosts", default="",
+                    help="Comma-separated host lists never used in training (evaluation-reserved sets)")
+    ap.add_argument("--max-features", type=int, default=MAX_FEATURES)
     a = ap.parse_args()
     rng = random.Random(SEED)
 
@@ -188,9 +193,16 @@ def main() -> int:
         phishing = phishing + extra
     majestic = [(h, "", "") for h in dict.fromkeys(host_model.load(a.majestic))]
     deeplinks = read_deeplinks(Path(a.deeplinks))
+    for path in (item for item in a.extra_benign_hosts.split(",") if item):
+        extra_hosts = list(dict.fromkeys(host_model.load(path)))
+        print(f"extra genuine homepages from {path}: {len(extra_hosts)}")
+        majestic = majestic + [(h, "", "") for h in extra_hosts]
+    excluded = set()
+    for path in (item for item in a.exclude_hosts.split(",") if item):
+        excluded.update(host_model.load(path))
     reserved = lambda parts: host_model.reserved_for_evaluation(host_model.registered_domain(parts[0]))  # noqa: E731
-    benign = [p for p in legitimate + majestic + deeplinks if not reserved(p)]
-    phishing = [p for p in phishing if not reserved(p)]
+    benign = [p for p in legitimate + majestic + deeplinks if not reserved(p) and p[0] not in excluded]
+    phishing = [p for p in phishing if not reserved(p) and p[0] not in excluded]
     benign_hosts = {p[0] for p in benign}
     conflicts = {p[0] for p in phishing} & benign_hosts
     phishing = [p for p in phishing if p[0] not in conflicts]
@@ -208,7 +220,7 @@ def main() -> int:
     part = np.array([bucket_of[g] for g in groups])
     print(f"balanced: {len(P)} per class; with path {sum(map(has_path, P))} per class")
 
-    vectorizer = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=MAX_FEATURES, min_df=5)
+    vectorizer = CountVectorizer(analyzer=feature_tokens, binary=True, max_features=a.max_features, min_df=5)
     vectorizer.fit([r for r, p in zip(rows, part) if p == 0])
     X = vectorizer.transform(rows)
     clf = LogisticRegression(C=0.5, max_iter=500, solver="liblinear")  # same settings as url-host-v4

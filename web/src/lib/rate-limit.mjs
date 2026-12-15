@@ -5,7 +5,16 @@ import { readBoundedResponseText } from './read-bounded-response.mjs';
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 8;
 const MAX_TRACKED_CLIENTS = 2_000;
-const localCounts = new Map();
+const DEFAULT_NAMESPACE = 'analysis';
+// One per-instance counter map per namespace, so a stricter limiter (the live link survey)
+// never shares or consumes the analysis budget. The default namespace keeps its original map.
+const localCountsByNamespace = new Map([[DEFAULT_NAMESPACE, new Map()]]);
+
+function countsFor(namespace) {
+  let counts = localCountsByNamespace.get(namespace);
+  if (!counts) { counts = new Map(); localCountsByNamespace.set(namespace, counts); }
+  return counts;
+}
 
 const SHARED_LIMIT_SCRIPT = [
   "local count = redis.call('INCR', KEYS[1])",
@@ -19,7 +28,7 @@ function getClientKey(request) {
   return createHash('sha256').update(client).digest('hex').slice(0, 32);
 }
 
-function localLimit(key, now) {
+function localLimit(key, now, localCounts, maxRequests) {
   if (localCounts.size >= MAX_TRACKED_CLIENTS) {
     for (const [trackedKey, entry] of localCounts) {
       if (now - entry.start >= WINDOW_MS) localCounts.delete(trackedKey);
@@ -32,7 +41,7 @@ function localLimit(key, now) {
     return false;
   }
   entry.count += 1;
-  return entry.count > MAX_REQUESTS_PER_WINDOW;
+  return entry.count > maxRequests;
 }
 
 function sharedConfig(env) {
@@ -49,7 +58,7 @@ function sharedConfig(env) {
   return { mode: 'shared', url: url.replace(/\/$/, ''), token };
 }
 
-async function sharedLimit(key, config, fetcher) {
+async function sharedLimit(key, config, fetcher, namespace, maxRequests) {
   try {
     const response = await fetcher(config.url, {
       method: 'POST',
@@ -59,7 +68,7 @@ async function sharedLimit(key, config, fetcher) {
       },
       body: JSON.stringify([
         'EVAL', SHARED_LIMIT_SCRIPT, '1',
-        'satark:analysis:rate:' + key,
+        'satark:' + namespace + ':rate:' + key,
         String(WINDOW_MS),
       ]),
       cache: 'no-store',
@@ -76,7 +85,7 @@ async function sharedLimit(key, config, fetcher) {
       return { limited: false, unavailable: true, mode: 'shared' };
     }
     return {
-      limited: Number(result[0]) > MAX_REQUESTS_PER_WINDOW,
+      limited: Number(result[0]) > maxRequests,
       unavailable: false,
       mode: 'shared',
     };
@@ -94,16 +103,22 @@ async function sharedLimit(key, config, fetcher) {
  * shared limit on serverless platforms (each instance counts separately) and is reported
  * honestly by /api/health as `local-fallback` rather than presented as distributed.
  */
-export function createRateLimiter({ now = Date.now, env = process.env, fetcher = fetch } = {}) {
+export function createRateLimiter({
+  now = Date.now, env = process.env, fetcher = fetch,
+  namespace = DEFAULT_NAMESPACE, maxRequests = MAX_REQUESTS_PER_WINDOW,
+} = {}) {
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(namespace)) throw new Error('Rate-limit namespace must be a short lowercase name.');
+  if (!Number.isSafeInteger(maxRequests) || maxRequests < 1) throw new Error('maxRequests must be a positive integer.');
   const config = sharedConfig(env);
+  const localCounts = countsFor(namespace);
   return async function checkRateLimit(request) {
     const key = getClientKey(request);
     if (config.mode === 'shared') {
-      const shared = await sharedLimit(key, config, fetcher);
+      const shared = await sharedLimit(key, config, fetcher, namespace, maxRequests);
       if (!shared.unavailable) return shared;
-      return { limited: localLimit(key, now()), unavailable: false, mode: 'shared-degraded' };
+      return { limited: localLimit(key, now(), localCounts, maxRequests), unavailable: false, mode: 'shared-degraded' };
     }
-    return { limited: localLimit(key, now()), unavailable: false, mode: config.mode };
+    return { limited: localLimit(key, now(), localCounts, maxRequests), unavailable: false, mode: config.mode };
   };
 }
 
