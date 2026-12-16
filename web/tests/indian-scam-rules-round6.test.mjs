@@ -64,3 +64,17 @@ test('expiring reward points with a link to redeem them for cash is a clear alar
     'Reward points worth Rs 500 will expire on 31 Dec. Visit your nearest branch or the official app to redeem.',
   ]) assert.ok(!analyzeLocally(text).deterministic_signals.includes('Reward points about to expire and a link to redeem them'), text);
 });
+
+test('look-alike characters and separators do not hide the PAN block threat or the power-cut scam', () => {
+  const pan = 'Dear User Your SBI Y0N0 A-C will be suspended please update your P.A.N CARD IMMEDIATELY click here link';
+  assert.ok(analyzeLocally(pan).deterministic_signals.includes(BLOCK_PAN), pan);
+  const hdfc = 'Dear H.D.F.C User your Net Banking will be Freeze today please update your PAN card now visit the link';
+  assert.ok(analyzeLocally(hdfc).deterministic_signals.includes(BLOCK_PAN), hdfc);
+  const power = 'Dear Customer Your Electricity Power will dlsconnect at 9:30pm as your bll was not updated. Call us immediately';
+  assert.ok(analyzeLocally(power).deterministic_signals.includes(POWER_CALL), power);
+});
+
+test('a genuine unpaid-bill notice is not read as the power-cut scam', () => {
+  const genuine = 'Your electricity bill of Rs 2,310 is unpaid. Supply may be disconnected after 25 Dec. For queries call helpline 1912.';
+  assert.ok(!analyzeLocally(genuine).deterministic_signals.includes(POWER_CALL));
+});
