@@ -19,6 +19,15 @@ const REMOTE_ACCESS = /\b(anydesk|teamviewer|quick ?support|rustdesk|airdroid|sc
 // Scripts from public Indian advisories (CERT-In, RBI, cybercrime.gov.in), in English, Hinglish and Hindi.
 const ACCOUNT_THREAT_HI = /\b(?:account|khata|kyc|sim|card|upi)\b[^.!?\n]{0,40}\b(?:block|band|bandh|suspend|deactivate)\s*(?:ho\s*(?:jayega|jaega|jayegi|jaayega)|kar\s*diya\s*jayega|hoga)|\b(?:account|sim|card|connection)\b[^.!?\n]{0,25}\bblock(?:ed)?\s+(?:today|tonight|within)\b|(?:खाता|खाते|अकाउंट|केवाईसी|सिम|कार्ड)[^।!?\n]{0,40}(?:बंद|ब्लॉक)/ig;
 const JOB_TASK = /\b(?:work from home|part[- ]?time (?:job|work|income)|earn (?:₹|rs\.?|inr)?\s?\d[\d,]*\s*(?:\+\s*)?(?:daily|per day|a day|\/day|per task|weekly)|daily (?:income|earning|payout)|like (?:youtube )?videos? (?:and|&) earn|rate (?:hotels|products|restaurants) (?:and|&) earn|prepaid tasks?|telegram (?:task|group|job)|ghar baithe|kamaye|kamao|kamaiye)\b|(?:घर बैठे|रोज़? ?\S{0,6} ?कमा|पार्ट ?टाइम)/ig;
+// Scammers dodge keyword filters with look-alike characters and separators: "Y0N0", "A-C", "P.A.N", "H.D.F.C",
+// "dis-conected". Reading the message in this folded form lets the round 6 rules see through all of them at once.
+export function foldObfuscation(text) {
+  return String(text)
+    .replace(/\b(?:[A-Za-z]\s?[.\-]\s?){1,5}[A-Za-z]\b/g, (m) => m.replace(/[\s.\-]/g, ''))
+    .replace(/(?<=[A-Za-z])-(?=[A-Za-z])/g, '')
+    .replace(/\b(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{3,}\b/g, (w) => w.replace(/0/g, 'o').replace(/3/g, 'e'));
+}
+
 // Round 6 (real Indian smishing, IMC25 India-network subset): "your SBI/HDFC account will be blocked, update your PAN card,
 // click the link" is the commonest bank scam and no bank asks for PAN over a link. Needs all of: a block threat on an
 // account/net-banking/card, a PAN/KYC/Aadhaar update demand, and a link or urgency cue; branch advice or a success notice
@@ -29,13 +38,13 @@ const LINK_CUE = /https?:|www\.|bit\.ly|<url>|\b(?:click|tap|visit|open|login|lo
 const URGENT_CUE = /\b(?:immediately|today|now|at once|urgent\w*|asap|tonight|within \d+ ?(?:hours?|hrs?))\b/i;
 const BRANCH_ADVICE = /\bbranch\b|\bnever\b|\bdo not\b|\bdon'?t\b|\bignore\b|\b(?:successful(?:ly)?|has been (?:updated|verified|linked)|status:?\s*verified)\b/i;
 // A power cut tied to an unpaid or "not updated" bill and a mobile number or "officer" to call.
-const POWER_BILL_CALL = /\b(?:bill|payment)\b[^.!?\n]{0,30}\b(?:not|wasn'?t|was not|isn'?t)\s+(?:updat\w*|paid|received)\b/i;
-const CALL_OFFICER = /\b(?:contact|call|whatsapp|message)\b[^.!?\n]{0,30}\b(?:officer|office|executive|helpline|number|no\.?|<\w+>|\d{10})\b/i;
+const POWER_BILL_CALL = /\bb[il]ll\b[^.!?\n]{0,30}\b(?:not|wasn'?t|was not|isn'?t)\s+updat\w*/i;
+const CALL_OFFICER = /\b(?:contact|call|whatsapp|message)\b[^.!?\n]{0,30}\b(?:officer|office|executive|helpline|customer care|number|no\.?|us|<\w+>|\d{10})\b/i;
 // "Your card's reward points expire, redeem them in cash through this link": a very common bank-impersonation scam.
 // A full stop followed by a digit is part of an amount (Rs.5000), not the end of a sentence.
 const REWARD_EXPIRE = /\breward\s+points?\b(?:[^.!?\n]|\.(?=\d)){0,60}\b(?:expir\w*|lapse\w*)\b|\b(?:expir\w*|lapse\w*)\b(?:[^.!?\n]|\.(?=\d)){0,40}\breward\s+points?\b/i;
 const REDEEM_CASH = /\bredeem\w*\b[^.!?\n]{0,40}\b(?:cash|cashback|points?|rewards?)\b/i;
-const UTILITY_CUTOFF = /\b(?:el+e?ctri\w*|bijli|power|light|gas) (?:connection|supply|bill)\b[^.!?\n]{0,60}\b(?:disconn?ect\w*|cut|kat(?:\s?ja(?:ye|e)?ga)?|band (?:ho|kar)\w*)\b|\b(?:el+e?ctri\w*|bijli|power)\b[^.!?\n]{0,30}\b(?:will\s+(?:be\s+)?)?(?:disconn?ect\w*|discontinu\w*)\b|\b(?:electricity|bijli) (?:officer|department) (?:se )?(?:contact|call|sampark)|बिजली[^।!?\n]{0,40}(?:कट|काट|बंद)/ig;
+const UTILITY_CUTOFF = /\b(?:el+e?ctri\w*|bijli|power|light|gas) (?:connection|supply|bill)\b[^.!?\n]{0,60}\b(?:d[il]sconn?ect\w*|cut|kat(?:\s?ja(?:ye|e)?ga)?|band (?:ho|kar)\w*)\b|\b(?:el+e?ctri\w*|bijli|power)\b[^.!?\n]{0,30}\b(?:will\s+(?:be\s+)?)?(?:d[il]sconn?ect\w*|discontinu\w*)\b|\b(?:electricity|bijli) (?:officer|department) (?:se )?(?:contact|call|sampark)|बिजली[^।!?\n]{0,40}(?:कट|काट|बंद)/ig;
 const PARCEL_HOLD = /\b(?:parcel|package|courier|shipment|consignment)\b[^.!?\n]{0,60}\b(?:held|on hold|customs|undelivered|address (?:is )?(?:incomplete|incorrect|invalid)|clearance|redeliver\w*|re-?schedule)\b|(?:पार्सल|कूरियर)[^।!?\n]{0,40}(?:रोका|कस्टम|शुल्क|अधूरा)/ig;
 const PRIZE_HI = /\b(?:jeet(?:a|e|i)|jeeta hai|inaam|lucky draw|lucky winner|you have won|aapne jeet\w*)\b|(?:लॉटरी|इनाम|जीता|जीते|लकी ड्रा)/ig;
 const OTP_REQUEST = /\b(?:share|send|tell|forward|bata(?:o|iye|ein|yein|en|de)?|bhej(?:o|iye|ein|en|de)?)\b[^.!?\n]{0,20}\b(?:otp|code|pin)\b|\b(?:otp|code|pin)\b[^.!?\n]{0,25}\b(?:share kar\w*|bata\w*|bhej\w*|send (?:it|me|us))\b|(?:ओटीपी|OTP)[^।!?\n]{0,25}(?:बताएं|बताइए|बताओ|भेजें|भेजो|शेयर कर)/ig;
@@ -337,18 +346,19 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     if (!DONE_NOTICE.test(sentence)) addMatches(sentence, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
       'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
   }
-  if (BLOCK_NOW.test(input) && PAN_KYC_DEMAND.test(input) && !BRANCH_ADVICE.test(input)) {
+  const folded = foldObfuscation(input);
+  if (BLOCK_NOW.test(folded) && PAN_KYC_DEMAND.test(folded) && !BRANCH_ADVICE.test(folded)) {
     // With a link or urgency it is a clear sign; without either (many copies are cut short) it still adds a medium one.
     signals.push({ category: 'language', label: 'Threatens to block your account unless you update PAN or KYC',
-      severity: LINK_CUE.test(input) || URGENT_CUE.test(input) ? 'high' : 'medium', evidence: excerpt(input.match(BLOCK_NOW)[0]),
+      severity: LINK_CUE.test(folded) || URGENT_CUE.test(folded) ? 'high' : 'medium', evidence: excerpt(folded.match(BLOCK_NOW)[0]),
       explanation: 'Banks do not block an account over a text that asks you to update PAN, Aadhaar or KYC through a link. This is the commonest bank scam in India. Open your bank\u2019s own app or visit a branch instead.' });
   }
-  if (REWARD_EXPIRE.test(input) && REDEEM_CASH.test(input) && LINK_CUE.test(input) && !BRANCH_ADVICE.test(input)) {
-    signals.push({ category: 'language', label: 'Reward points about to expire and a link to redeem them', severity: 'high', evidence: excerpt(input.match(REWARD_EXPIRE)[0]),
+  if (REWARD_EXPIRE.test(folded) && REDEEM_CASH.test(folded) && LINK_CUE.test(folded) && !BRANCH_ADVICE.test(folded)) {
+    signals.push({ category: 'language', label: 'Reward points about to expire and a link to redeem them', severity: 'high', evidence: excerpt(folded.match(REWARD_EXPIRE)[0]),
       explanation: 'Banks do not text a link to turn expiring reward points into cash. The link leads to a page that collects your card or net-banking details. Check points in the bank\u2019s own app.' });
   }
-  if (UTILITY_CUTOFF.test(input) && POWER_BILL_CALL.test(input) && CALL_OFFICER.test(input) && !BRANCH_ADVICE.test(input)) {
-    signals.push({ category: 'language', label: 'Threatens a power cut and sends you to a number to call', severity: 'high', evidence: excerpt(input.match(UTILITY_CUTOFF)?.[0] || input),
+  if (UTILITY_CUTOFF.test(folded) && POWER_BILL_CALL.test(folded) && CALL_OFFICER.test(folded) && !BRANCH_ADVICE.test(folded)) {
+    signals.push({ category: 'language', label: 'Threatens a power cut and sends you to a number to call', severity: 'high', evidence: excerpt(folded.match(UTILITY_CUTOFF)?.[0] || folded),
       explanation: 'Power companies do not disconnect you over a text that says your bill was not updated and tells you to call an \u201cofficer\u201d. Check your bill in the official app.' });
   }
   addMatches(input, LEGAL_THREAT, 'language', 'Police, court or legal threat', 'high', signals,
