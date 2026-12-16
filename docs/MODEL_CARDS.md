@@ -283,7 +283,7 @@ satark-email-v3 catches 98% of phishing at 1% genuine false alarms, but its high
   | Placeholders filled in | 41.6% to 68.6% | 43.4% to 72.1% |
   | Original rows with tokens | 11.4% to 54.4% | 11.5% to 58.3% |
 
-  At 25+ (be careful) the held-out half went from 74.1% to 84.5% on filled rows; any warning stayed at about 95%.
+  At 25+ (be careful) the held-out half went from 74.1% to 84.6% on filled rows; any warning stayed at about 95%.
 - **False alarms, unchanged:** real genuine texts at a clear alarm and at 25+: Mishra and Soni 4,844 (0% / 0.27%), Bangladesh 213 (0% / 0.47%), Bangla ham 1,938 (0% / 0.05%), Arabic 25,105 (0% / 0.00%), Turkish real inbox 193 (2.59% / 23.83%, same as before). The AI-written Indian stress set is unchanged.
 - **Limits:** the genuine sets contain few real Indian bank KYC or PAN reminders, so the false-alarm rate on genuine Indian bank texts that mention PAN or KYC with a link is **not measured**; a real bank wording could match. Loan offers (7% reach a clear alarm), Hindi- and Urdu-script scams (94% missed), Roman-Urdu government-aid and lottery wording, and government-impersonation texts from other countries remain mostly missed. Turkish genuine bank texts already raise a warning 78% of the time. Details and the other accepted sets are in `docs/SMS_EXTRA_DATA.md`.
 

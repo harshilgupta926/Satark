@@ -38,7 +38,7 @@ const LINK_CUE = /https?:|www\.|bit\.ly|<url>|\b(?:click|tap|visit|open|login|lo
 const URGENT_CUE = /\b(?:immediately|today|now|at once|urgent\w*|asap|tonight|within \d+ ?(?:hours?|hrs?))\b/i;
 const BRANCH_ADVICE = /\bbranch\b|\bnever\b|\bdo not\b|\bdon'?t\b|\bignore\b|\b(?:successful(?:ly)?|has been (?:updated|verified|linked)|status:?\s*verified)\b/i;
 // A power cut tied to an unpaid or "not updated" bill and a mobile number or "officer" to call.
-const POWER_BILL_CALL = /\bb[il]ll\b[^.!?\n]{0,30}\b(?:not|wasn'?t|was not|isn'?t)\s+updat\w*/i;
+const POWER_BILL_CALL = /\bb[il]?ll\b[^.!?\n]{0,30}\b(?:not|wasn'?t|was not|isn'?t)\s+updat\w*/i;
 const CALL_OFFICER = /\b(?:contact|call|whatsapp|message)\b[^.!?\n]{0,30}\b(?:officer|office|executive|helpline|customer care|number|no\.?|us|<\w+>|\d{10})\b/i;
 // "Your card's reward points expire, redeem them in cash through this link": a very common bank-impersonation scam.
 // A full stop followed by a digit is part of an amount (Rs.5000), not the end of a sentence.
