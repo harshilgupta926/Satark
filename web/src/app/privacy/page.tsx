@@ -18,6 +18,11 @@ export default function PrivacyPage() {
           <p>Message, link, QR, image, document and video checks run inside your browser. The text and files you check are not uploaded to SATARK or sent to any outside AI or reputation service. Cases and notes you keep without signing in are stored in this browser only, and you can export or delete them from the Cases page. If you mark a result as wrong, that report is also kept only in this browser; the message text is included only when you tick the box for it, and you choose whether to download and send it.</p>
         </section>
 
+        <section aria-labelledby="privacy-survey">
+          <h2 id="privacy-survey">The one check that contacts a site for you</h2>
+          <p>On the Link inspector, the button <strong>Open and inspect the page</strong> is optional and only runs when you press it. It sends the link you typed to SATARK’s server, which visits it once (no scripts are run, no cookies are kept, nothing is downloaded to you or stored) and sends back a report. The site you checked will see a visit from SATARK’s server. SATARK does not keep the link, the page or the report; only a request count tied to your network address is kept for a minute to stop abuse. Do not use it on links that contain private information. The operator can switch this feature off.</p>
+        </section>
+
         <section aria-labelledby="privacy-account">
           <h2 id="privacy-account">If you use a SATARK account</h2>
           <p>When you sign in to the hosted service, we store:</p>
