@@ -48,3 +48,19 @@ test('an ordinary electricity bill notice is not flagged', () => {
     assert.ok(!labels(text).includes(POWER_CALL), text);
   }
 });
+
+test('the PAN block threat without any link or urgency is still flagged, at medium severity', () => {
+  const result = analyzeLocally('Dear customer your YONO SBI account will be blocked please update your PAN card');
+  const sign = result.evidence.find(item => item.label === BLOCK_PAN);
+  assert.ok(sign, 'the sign should be present');
+  assert.equal(sign.severity, 'medium');
+});
+
+test('expiring reward points with a link to redeem them for cash is a clear alarm; a plain points balance is not', () => {
+  const scam = 'Dear Customer your SBI credit card reward points Rs.5000 will expire today. Kindly redeem points in cash by clicking here https://bit.ly/3xYzAbC';
+  assert.ok(analyzeLocally(scam).deterministic_signals.includes('Reward points about to expire and a link to redeem them'));
+  for (const text of [
+    'Your reward points balance is 4,520. Redeem them in the app anytime.',
+    'Reward points worth Rs 500 will expire on 31 Dec. Visit your nearest branch or the official app to redeem.',
+  ]) assert.ok(!analyzeLocally(text).deterministic_signals.includes('Reward points about to expire and a link to redeem them'), text);
+});
