@@ -52,6 +52,8 @@ const HEADINGS = {
   '/accept-invitation': /Work together/,
   '/privacy': /Privacy policy/,
   '/terms': /Terms of service/,
+  '/accuracy': /How accurate is SATARK/,
+  '/plans': /Pick how you want to use SATARK/,
 };
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
