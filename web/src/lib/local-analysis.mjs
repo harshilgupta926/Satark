@@ -31,6 +31,9 @@ const BRANCH_ADVICE = /\bbranch\b|\bnever\b|\bdo not\b|\bdon'?t\b|\bignore\b|\b(
 // A power cut tied to an unpaid or "not updated" bill and a mobile number or "officer" to call.
 const POWER_BILL_CALL = /\b(?:bill|payment)\b[^.!?\n]{0,30}\b(?:not|wasn'?t|was not|isn'?t)\s+(?:updat\w*|paid|received)\b/i;
 const CALL_OFFICER = /\b(?:contact|call|whatsapp|message)\b[^.!?\n]{0,30}\b(?:officer|office|executive|helpline|number|no\.?|<\w+>|\d{10})\b/i;
+// "Your card's reward points expire, redeem them in cash through this link": a very common bank-impersonation scam.
+const REWARD_EXPIRE = /\breward\s+points?\b[^.!?\n]{0,60}\b(?:expir\w*|lapse\w*)\b|\b(?:expir\w*|lapse\w*)\b[^.!?\n]{0,40}\breward\s+points?\b/i;
+const REDEEM_CASH = /\bredeem\w*\b[^.!?\n]{0,40}\b(?:cash|cashback|points?|rewards?)\b/i;
 const UTILITY_CUTOFF = /\b(?:el+e?ctri\w*|bijli|power|light|gas) (?:connection|supply|bill)\b[^.!?\n]{0,60}\b(?:disconn?ect\w*|cut|kat(?:\s?ja(?:ye|e)?ga)?|band (?:ho|kar)\w*)\b|\b(?:el+e?ctri\w*|bijli|power)\b[^.!?\n]{0,30}\b(?:will\s+(?:be\s+)?)?(?:disconn?ect\w*|discontinu\w*)\b|\b(?:electricity|bijli) (?:officer|department) (?:se )?(?:contact|call|sampark)|बिजली[^।!?\n]{0,40}(?:कट|काट|बंद)/ig;
 const PARCEL_HOLD = /\b(?:parcel|package|courier|shipment|consignment)\b[^.!?\n]{0,60}\b(?:held|on hold|customs|undelivered|address (?:is )?(?:incomplete|incorrect|invalid)|clearance|redeliver\w*|re-?schedule)\b|(?:पार्सल|कूरियर)[^।!?\n]{0,40}(?:रोका|कस्टम|शुल्क|अधूरा)/ig;
 const PRIZE_HI = /\b(?:jeet(?:a|e|i)|jeeta hai|inaam|lucky draw|lucky winner|you have won|aapne jeet\w*)\b|(?:लॉटरी|इनाम|जीता|जीते|लकी ड्रा)/ig;
@@ -333,9 +336,15 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
     if (!DONE_NOTICE.test(sentence)) addMatches(sentence, ACCOUNT_THREAT, 'language', 'Threat to block an account, card or service', 'medium', signals,
       'Banks, telecoms and utilities do not cut off a service over a text. Contact them through their official app or number.');
   }
-  if (BLOCK_NOW.test(input) && PAN_KYC_DEMAND.test(input) && (LINK_CUE.test(input) || URGENT_CUE.test(input)) && !BRANCH_ADVICE.test(input)) {
-    signals.push({ category: 'language', label: 'Threatens to block your account unless you update PAN or KYC', severity: 'high', evidence: excerpt(input.match(BLOCK_NOW)[0]),
+  if (BLOCK_NOW.test(input) && PAN_KYC_DEMAND.test(input) && !BRANCH_ADVICE.test(input)) {
+    // With a link or urgency it is a clear sign; without either (many copies are cut short) it still adds a medium one.
+    signals.push({ category: 'language', label: 'Threatens to block your account unless you update PAN or KYC',
+      severity: LINK_CUE.test(input) || URGENT_CUE.test(input) ? 'high' : 'medium', evidence: excerpt(input.match(BLOCK_NOW)[0]),
       explanation: 'Banks do not block an account over a text that asks you to update PAN, Aadhaar or KYC through a link. This is the commonest bank scam in India. Open your bank\u2019s own app or visit a branch instead.' });
+  }
+  if (REWARD_EXPIRE.test(input) && REDEEM_CASH.test(input) && LINK_CUE.test(input) && !BRANCH_ADVICE.test(input)) {
+    signals.push({ category: 'language', label: 'Reward points about to expire and a link to redeem them', severity: 'high', evidence: excerpt(input.match(REWARD_EXPIRE)[0]),
+      explanation: 'Banks do not text a link to turn expiring reward points into cash. The link leads to a page that collects your card or net-banking details. Check points in the bank\u2019s own app.' });
   }
   if (UTILITY_CUTOFF.test(input) && POWER_BILL_CALL.test(input) && CALL_OFFICER.test(input) && !BRANCH_ADVICE.test(input)) {
     signals.push({ category: 'language', label: 'Threatens a power cut and sends you to a number to call', severity: 'high', evidence: excerpt(input.match(UTILITY_CUTOFF)?.[0] || input),
@@ -489,7 +498,7 @@ export function analyzeLocally(input, { includeLearnedModels = true, sender = ''
   for (const item of unique) strongest.set(item.label, Math.max(strongest.get(item.label) || 0, points[item.severity] || 0));
   const score = Math.min(90, [...strongest.values()].reduce((sum, value) => sum + value, 0));
   // Requests for a code, PIN or bank details make it phishing; advance fees and fake prizes or jobs make it a scam.
-  const CREDENTIAL_SIGNS = ['Threatens to block your account unless you update PAN or KYC', 'Credential or secret-related language', 'Asks you to share an OTP or PIN',
+  const CREDENTIAL_SIGNS = ['Threatens to block your account unless you update PAN or KYC', 'Reward points about to expire and a link to redeem them', 'Credential or secret-related language', 'Asks you to share an OTP or PIN',
     'Asks you to use an OTP to stop a payment', 'Asks for bank or identity details'];
   const PAYMENT_SIGNS = ['Threatens a power cut and sends you to a number to call', 'Payment, prize, or transfer language', 'Asks for a fee before you receive money or a parcel',
     'Moves a prize claim to WhatsApp or Telegram', 'Moves you to Telegram or WhatsApp to earn money',
