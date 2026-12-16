@@ -280,7 +280,7 @@ satark-email-v3 catches 98% of phishing at 1% genuine false alarms, but its high
 
   | Rows | Half 0 | Half 1 (not used for writing) |
   |---|---|---|
-  | Placeholders filled in | 41.6% to 67.7% | 43.4% to 70.9% |
+  | Placeholders filled in | 41.6% to 67.9% | 43.4% to 71.1% |
   | Original rows with tokens | 11.4% to 53.3% | 11.5% to 56.8% |
 
   At 25+ (be careful) the held-out half went from 74.1% to 83.3% on filled rows; any warning stayed at about 95%.
