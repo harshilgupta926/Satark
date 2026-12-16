@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { isIP } from './ip-syntax.mjs';
 import { isPublicIpAddress } from './public-ip.mjs';
 import { lookupLocalIocs } from './local-ioc-cache.mjs';
 import { scoreHost, scoreMessage, scoreUrl, modelSummary, VERY_HIGH_WHOLE_LINK, VERY_HIGH_EMAIL } from './learned-models.mjs';

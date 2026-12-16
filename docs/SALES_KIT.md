@@ -13,7 +13,7 @@ There are no prices yet; say so plainly.
 - **What SATARK does.** You paste a message or link, or drop an image, PDF, Windows program or QR code, and it lists each
   warning sign in plain words and gives a score. The score has two steps: *be careful* and *clear alarm*.
 - **What makes it different.**
-  - The checks run in the browser. What you check is not uploaded to SATARK or to any outside AI or reputation service.
+  - The checks run in the browser. What you check is not uploaded to SATARK or to any outside AI or reputation service. The one exception is the optional "Open and inspect the page" button, which sends the link to SATARK's server so it can visit it; say so whenever you demo it.
   - It shows its reasons, not just a verdict.
   - It publishes how often it is wrong, including where it is weak (`/accuracy`).
   - For teams: shared cases, FIRSTLIGHT incident investigation, an audit trail and sealed reports.
@@ -44,7 +44,7 @@ say so and explain the reasons shown; do not edit the input to get a better-look
 ## FAQ
 
 **Is what I check uploaded anywhere?**
-Message, link, QR, image, document and video checks run in your browser. The text and files are not uploaded to SATARK
+Message, link, QR, image, document and video checks run in your browser. The text and files are not uploaded to SATARK (except a link you choose to have opened with the optional "Open and inspect the page" button)
 or sent to any outside AI or reputation service. Cases you keep without signing in stay in that browser. If you sign in
 to the hosted service, your account, saved cases, evidence and an audit trail are stored for your workspace; see the
 privacy policy (`/privacy`).
