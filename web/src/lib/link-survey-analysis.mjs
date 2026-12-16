@@ -68,6 +68,39 @@ function parseAttributes(text) {
   return attrs;
 }
 
+/**
+ * Replace every `open ... close` block with replacer(openMatch, body). With `isRegex` the opener and closer are
+ * global regexes, otherwise plain strings. The closer is searched once, forward, from the end of the opener; when
+ * there is none, no later opener can have one either, so the remainder is left untouched. Linear in the input.
+ */
+function mapBlocks(source, open, close, isRegex, replacer) {
+  let out = '';
+  let last = 0;
+  if (isRegex) {
+    open.lastIndex = 0;
+    let match;
+    while ((match = open.exec(source))) {
+      close.lastIndex = open.lastIndex;
+      const end = close.exec(source);
+      if (!end) break;
+      out += source.slice(last, match.index) + replacer(match, source.slice(open.lastIndex, end.index));
+      last = close.lastIndex;
+      open.lastIndex = last;
+    }
+    return out + source.slice(last);
+  }
+  let from = 0;
+  for (;;) {
+    const start = source.indexOf(open, from);
+    if (start < 0) break;
+    const end = source.indexOf(close, start + open.length);
+    if (end < 0) break;
+    out += source.slice(last, start) + replacer(null, source.slice(start + open.length, end));
+    last = from = end + close.length;
+  }
+  return out + source.slice(last);
+}
+
 function resolveUrl(value, base) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -132,13 +165,15 @@ export function extractPageFacts(html, pageUrl) {
   const base = resolveUrl(pageUrl, undefined);
   const scripts = [];
   const comments = [];
-  let text = source
-    .replace(/<!--([\s\S]*?)-->/g, (_, body) => { if (comments.length < 200) comments.push(body.slice(0, 2000)); return ' '; })
-    .replace(/<script\b([^<>]{0,4000})>([\s\S]*?)<\/script\s*>/gi, (_, attrs, body) => {
-      if (scripts.length < MAX_SCRIPTS) scripts.push({ attrs: parseAttributes(attrs), body: body.slice(0, 400_000) });
-      return '<script' + attrs + '></script>';
-    })
-    .replace(/<style\b[^<>]{0,4000}>[\s\S]*?<\/style\s*>/gi, ' ');
+  // Block removal uses a bounded opener plus ONE forward search for the closer. A lazy `[\s\S]*?` behind every
+  // opener is quadratic on a page that opens thousands of <script>, <style> or <!-- and never closes them, and
+  // this text is attacker-controlled and analysed inside the server process.
+  let text = mapBlocks(source, '<!--', '-->', false, (_, body) => { if (comments.length < 200) comments.push(body.slice(0, 2000)); return ' '; });
+  text = mapBlocks(text, /<script\b([^<>]{0,4000})>/gi, /<\/script\s*>/gi, true, (match, body) => {
+    if (scripts.length < MAX_SCRIPTS) scripts.push({ attrs: parseAttributes(match[1]), body: body.slice(0, 400_000) });
+    return '<script' + match[1] + '></script>';
+  });
+  text = mapBlocks(text, /<style\b[^<>]{0,4000}>/gi, /<\/style\s*>/gi, true, () => ' ');
 
   const titleMatch = /<title\b[^<>]{0,400}>([^<]{0,2000})<\/title/i.exec(text);
   const title = titleMatch ? decodeEntities(titleMatch[1]).replace(/\s+/g, ' ').trim().slice(0, 160) : '';
@@ -540,7 +575,9 @@ export async function buildSurveyReport(originalUrl, fetched, { scanFile } = {})
     }
   } else {
     page.opened = true;
-    const name = decodeURIComponent(final.pathname.split('/').filter(Boolean).pop() || 'download').slice(0, 120);
+    const rawName = final.pathname.split('/').filter(Boolean).pop() || 'download';
+    let name;
+    try { name = decodeURIComponent(rawName).slice(0, 120); } catch { name = rawName.slice(0, 120); }
     const disposition = /attachment/i.test(String(response.headers['content-disposition'] || ''));
     const risky = /\.(?:apk|exe|msi|bat|cmd|scr|js|vbs|ps1|jar|dll|xapk|apks)$/i.test(name) || /android\.package-archive|x-msdownload|x-msdos-program|java-archive/.test(contentType);
     if (!/^text\//.test(contentType) || disposition) {
