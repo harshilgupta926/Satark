@@ -32,7 +32,8 @@ const BRANCH_ADVICE = /\bbranch\b|\bnever\b|\bdo not\b|\bdon'?t\b|\bignore\b|\b(
 const POWER_BILL_CALL = /\b(?:bill|payment)\b[^.!?\n]{0,30}\b(?:not|wasn'?t|was not|isn'?t)\s+(?:updat\w*|paid|received)\b/i;
 const CALL_OFFICER = /\b(?:contact|call|whatsapp|message)\b[^.!?\n]{0,30}\b(?:officer|office|executive|helpline|number|no\.?|<\w+>|\d{10})\b/i;
 // "Your card's reward points expire, redeem them in cash through this link": a very common bank-impersonation scam.
-const REWARD_EXPIRE = /\breward\s+points?\b[^.!?\n]{0,60}\b(?:expir\w*|lapse\w*)\b|\b(?:expir\w*|lapse\w*)\b[^.!?\n]{0,40}\breward\s+points?\b/i;
+// A full stop followed by a digit is part of an amount (Rs.5000), not the end of a sentence.
+const REWARD_EXPIRE = /\breward\s+points?\b(?:[^.!?\n]|\.(?=\d)){0,60}\b(?:expir\w*|lapse\w*)\b|\b(?:expir\w*|lapse\w*)\b(?:[^.!?\n]|\.(?=\d)){0,40}\breward\s+points?\b/i;
 const REDEEM_CASH = /\bredeem\w*\b[^.!?\n]{0,40}\b(?:cash|cashback|points?|rewards?)\b/i;
 const UTILITY_CUTOFF = /\b(?:el+e?ctri\w*|bijli|power|light|gas) (?:connection|supply|bill)\b[^.!?\n]{0,60}\b(?:disconn?ect\w*|cut|kat(?:\s?ja(?:ye|e)?ga)?|band (?:ho|kar)\w*)\b|\b(?:el+e?ctri\w*|bijli|power)\b[^.!?\n]{0,30}\b(?:will\s+(?:be\s+)?)?(?:disconn?ect\w*|discontinu\w*)\b|\b(?:electricity|bijli) (?:officer|department) (?:se )?(?:contact|call|sampark)|बिजली[^।!?\n]{0,40}(?:कट|काट|बंद)/ig;
 const PARCEL_HOLD = /\b(?:parcel|package|courier|shipment|consignment)\b[^.!?\n]{0,60}\b(?:held|on hold|customs|undelivered|address (?:is )?(?:incomplete|incorrect|invalid)|clearance|redeliver\w*|re-?schedule)\b|(?:पार्सल|कूरियर)[^।!?\n]{0,40}(?:रोका|कस्टम|शुल्क|अधूरा)/ig;
