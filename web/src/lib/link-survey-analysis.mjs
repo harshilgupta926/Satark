@@ -1,7 +1,7 @@
 // Static analysis for the live link survey. No network and no script execution: it reads
 // the HTML text a survey fetched (or a test fixture) and reports what the page asks for,
 // where it sends it, and whom it pretends to be. The verdict never claims a link is safe.
-import { BRANDS, isBrandDomain, registrableDomain } from './link-identity.mjs';
+import { PAGE_BRANDS as BRANDS, isPageBrandDomain as isBrandDomain, registrableDomain } from './link-identity.mjs';
 import { inspectUrl } from './url-inspection.mjs';
 import { scoreHost, scoreUrl, VERY_HIGH_WHOLE_LINK } from './learned-models.mjs';
 import { displayUrl } from './link-survey-guard.mjs';
@@ -15,7 +15,15 @@ const BRAND_ALIASES = [
   ['state bank of india', 'sbi'], ['onlinesbi', 'sbi'], ['yono', 'sbi'], ['hdfc bank', 'hdfc'], ['icici bank', 'icici'],
   ['axis bank', 'axisbank'], ['kotak mahindra', 'kotak'], ['punjab national bank', 'pnb'], ['income tax', 'incometax'],
   ['india post', 'indiapost'], ['amazon pay', 'amazonpay'], ['phonepe', 'phonepe'], ['paytm', 'paytm'],
+  ['wells fargo', 'wellsfargo'], ['bank of america', 'bankofamerica'], ['capital one', 'capitalone'], ['citi bank', 'citibank'],
+  ['jpmorgan chase', 'chase'], ['chase bank', 'chase'], ['chase online', 'chase'], ['united parcel service', 'ups'], ['zoom video', 'zoom'],
+  ['steam community', 'steam'], ['steam guard', 'steam'], ['we transfer', 'wetransfer'], ['microsoft sharepoint', 'sharepoint'],
+  ['microsoft onedrive', 'onedrive'], ['yahoo mail', 'yahoo'], ['google mail', 'gmail'],
 ];
+
+// Names that are also everyday English words. A page that says "chase" or "zoom" three times is not claiming to be
+// that company, so these count only through the multi-word names above (or a logo, favicon or hotlinked asset).
+const AMBIGUOUS_NAMES = new Set(['ups', 'zoom', 'steam', 'chase', 'adobe']);
 
 const URGENCY = [
   /verify your (?:account|identity|details)/i, /confirm your (?:account|identity|details)/i,
@@ -143,6 +151,7 @@ function brandsInText(text) {
   const lower = ' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
   const found = new Map();
   for (const brand of Object.keys(BRANDS)) {
+    if (AMBIGUOUS_NAMES.has(brand)) continue;
     const needle = ' ' + brand + ' ';
     let index = lower.indexOf(needle);
     let count = 0;
