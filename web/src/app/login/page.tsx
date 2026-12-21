@@ -198,6 +198,20 @@ export default function LoginPage() {
     setSession(null); setTenants([]); setNotice('You have signed out.'); setBusy(false);
   }
 
+  if (!localMode.checked) {
+    // Until the site has said whether it hosts accounts, show neither the sign-in form nor the device workspace.
+    return (
+      <div className="shell">
+        <SiteHeader />
+        <main id="main-content" className="container subpage">
+          <div className="eyebrow">Workspace</div>
+          <h1>Workspace</h1>
+          <p className="lead" role="status">Checking how this site keeps your workspace…</p>
+        </main>
+      </div>
+    );
+  }
+
   if (localMode.active) {
     return (
       <div className="shell">

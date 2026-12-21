@@ -289,13 +289,13 @@ async function runViewport(browser, viewport) {
       // World tabs: click, and arrow keys between tabs, as in the ARIA tabs pattern.
       const tab = name => page.getByRole('tab', { name });
       let total = 6;
-      for (const [name, count] of [[/World 2/, 6], [/World 3/, 3], [/World 4/, 1]]) {
+      for (const [name, count] of [[/World 2/, 7], [/World 3/, 3], [/World 4/, 1]]) {
         await click(tab(name));
         assert.equal(await tab(name).getAttribute('aria-selected'), 'true');
         assert.equal(await carts.count(), count);
         total += count;
       }
-      assert.equal(total, 16, 'all sixteen cartridges are reachable through the tabs');
+      assert.equal(total, 17, 'all seventeen cartridges are reachable through the tabs');
       assert.match(await carts.last().innerText(), /File Guard/);
       await tab(/World 4/).focus();
       await page.keyboard.press('ArrowRight');
@@ -1101,7 +1101,9 @@ async function runViewport(browser, viewport) {
     },
 
     '/login': async () => {
-      // Browser-only mode: no accounts, the device workspace is the account.
+      // Browser-only mode: no accounts, the device workspace is the account. The page learns the mode from
+      // /api/health after it loads, so wait for it instead of reading the first render.
+      await page.locator('h1').filter({ hasText: 'Your workspace' }).waitFor({ timeout: 15_000 });
       assert.match(await page.locator('main').innerText(), /Your workspace/);
       assert.equal(await page.locator('input[type=password]').count(), 0, 'no password form in browser-only mode');
     },
@@ -1110,6 +1112,8 @@ async function runViewport(browser, viewport) {
       await alert('recovery link is missing or expired').waitFor();
       assert.equal(await button('Update password').isDisabled(), true);
       await page.goto(base + '/reset-password?token=every-control-token', { waitUntil: 'networkidle' });
+      // The page removes the token once it has hydrated; give a slow phone-sized run time to get there.
+      await page.waitForFunction(() => location.search === '', undefined, { timeout: 10_000 }).catch(() => {});
       assert.equal(new URL(page.url()).search, '', 'the token must be removed from the address bar');
       await snap();
       await fill(page.locator('#password'), 'short');
