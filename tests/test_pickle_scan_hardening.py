@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from file_guard import pickle_scan  # noqa: E402
 from file_guard.pickle_scan import classify_import, inspect_pickle_file, parse_npy_header  # noqa: E402
 
 EVASIONS = [
