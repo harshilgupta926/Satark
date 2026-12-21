@@ -176,3 +176,11 @@ def test_script_run_by_an_interpreter_is_linked_only_when_the_graph_knows_the_fi
     linked = {graph.nodes[e["src"]]["path"] for e in graph.edges if e["relation"] == "executed_as"}
     assert "/home/a/Downloads/viewer.py" in linked and "/home/a/unknown.py" not in linked
     assert "WRITE_THEN_EXECUTE" in codes(reconstruct(events))
+
+
+def test_programs_that_own_the_keys_reading_them_is_not_theft():
+    events = [start("k0", 0, 80, 1, "/usr/bin/ssh", "/sbin/init", "ssh deploy@server"),
+              act("k1", 1, "file_read", 80, "/home/a/.ssh/id_ed25519"),
+              act("k2", 1, "file_read", 80, "/home/a/.ssh/known_hosts"),
+              act("k3", 2, "net_connect", 80, peer=PUBLIC)]
+    assert "SENSITIVE_READ_THEN_SEND" not in codes(reconstruct(events))

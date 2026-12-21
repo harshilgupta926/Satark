@@ -12,6 +12,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
@@ -47,6 +48,8 @@ _BACKUP_DESTRUCTION = re.compile(r"vssadmin(?:\.exe)?\s+delete\s+shadows|wbadmin
                                  r"bcdedit(?:\.exe)?\s+/set\s+\S+\s+recoveryenabled\s+no|wmic\s+shadowcopy\s+delete|"
                                  r"tmutil\s+delete", re.IGNORECASE)
 
+_CREDENTIAL_OWNERS = {"ssh", "ssh.exe", "scp", "sftp", "ssh-agent", "git", "git.exe", "git-remote-https", "gpg", "gpg-agent",
+                      "gpg2", "aws", "aws.exe", "gcloud", "az", "kubectl"}
 MASS_CHANGE_FILES = 20
 MASS_CHANGE_SECONDS = 120
 SENSITIVE_READS = 2
@@ -61,13 +64,18 @@ def _cmdline_paths(cmdline: str) -> list[str]:
     return [next(part for part in token if part) for token in tokens[1:40]]
 
 
+@lru_cache(maxsize=65536)
 def _basename(path: str) -> str:
     return re.split(r"[\\/]", path.rstrip("\\/"))[-1].lower() if path else ""
 
 
+_DRIVE = re.compile(r"^[a-zA-Z]:[\\/]")
+
+
+@lru_cache(maxsize=65536)
 def _norm_path(path: str) -> str:
     path = str(path).strip()
-    return path.replace("\\", "/").lower() if re.match(r"^[a-zA-Z]:[\\/]", path) else path
+    return path.replace("\\", "/").lower() if _DRIVE.match(path) else path
 
 
 def _parse_time(value: Any) -> float | None:
@@ -85,6 +93,7 @@ def _parse_time(value: Any) -> float | None:
     return parsed.timestamp()
 
 
+@lru_cache(maxsize=65536)
 def _public_ip(value: str) -> bool:
     try:
         addr = ipaddress.ip_address(value)
@@ -426,14 +435,15 @@ def analyse(graph: Graph) -> dict[str, Any]:
         if _name(graph, proc) in _PACKAGE_MANAGERS | _SYSTEM_ROOTS:
             continue
         tree = _descendants(proc, kids) | {proc}
-        changes = sorted((e for node in tree for e in _out(graph, node, {"wrote", "deleted", "renamed", "renamed_to"})),
+        # A rename is one changed file (its old name), not two.
+        changes = sorted((e for node in tree for e in _out(graph, node, {"wrote", "deleted", "renamed"})),
                          key=lambda e: e["time"])
         files = {e["dst"] for e in changes}
         if len(files) < MASS_CHANGE_FILES:
             continue
         burst = _max_distinct_in_window(changes, MASS_CHANGE_SECONDS) >= MASS_CHANGE_FILES
         if burst:
-            renamed = sum(1 for e in changes if e["relation"] == "renamed_to")
+            renamed = len({e["dst"] for e in changes if e["relation"] == "renamed"})
             mass[proc] = (files, changes, renamed)
     for proc, (files, changes, renamed) in mass.items():
         if parents.get(proc) in mass:
@@ -444,8 +454,10 @@ def analyse(graph: Graph) -> dict[str, Any]:
                 + (f", renaming {renamed} of them to new names" if renamed else "")
                 + ". Ransomware and wipers behave like this; so can sync and backup tools, so check the program.")
 
-    # 5. Sensitive files read, then an outside connection.
+    # 5. Sensitive files read, then an outside connection. Programs whose job is to use these keys are excluded.
     for proc in processes:
+        if _name(graph, proc) in _CREDENTIAL_OWNERS:
+            continue
         reads = [e for e in _out(graph, proc, {"read"}) if _SENSITIVE.search(graph.nodes[e["dst"]]["path"])]
         if len(reads) < SENSITIVE_READS:
             continue
