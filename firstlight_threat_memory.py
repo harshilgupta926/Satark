@@ -132,8 +132,11 @@ class ThreatMemory:
         return [{"id": i, "status": s, "rule": json.loads(r), "source": src}
                 for i, s, r, src in self.db.execute(query, (status,) if status else ())]
 
-    def check(self, event: dict[str, Any]) -> list[dict[str, Any]]:
-        """Which approved rules this (normalised or raw) event would break."""
+    def check(self, event: dict[str, Any], *, program_unknown: bool = False) -> list[dict[str, Any]]:
+        """Which approved rules this (normalised or raw) event would break.
+
+        `program_unknown` is for file-integrity observations, which see a change but not the program that made it:
+        a write rule limited to certain programs then still matches, and the caller must say the program is unknown."""
         proc = event.get("process") if isinstance(event.get("process"), dict) else {}
         program = str(proc.get("image") or event.get("image") or "")
         name = program.replace("\\", "/").rsplit("/", 1)[-1].lower()
@@ -144,7 +147,7 @@ class ThreatMemory:
         for rule in self.rules("approved"):
             r = rule["rule"]
             if r["kind"] == "deny_write_dir" and kind in {"file_create", "file_write", "file_rename", "file_delete", "file_chmod"} \
-                    and path.startswith(r["path_prefix"]) and (not r.get("programs") or name in r["programs"]):
+                    and path.startswith(r["path_prefix"]) and (not r.get("programs") or program_unknown or name in r["programs"]):
                 hits.append(rule)
             elif r["kind"] == "deny_execute_dir" and kind == "process_start" and program.replace("\\", "/").startswith(r["path_prefix"]):
                 hits.append(rule)
