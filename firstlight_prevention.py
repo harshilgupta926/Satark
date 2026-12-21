@@ -52,6 +52,8 @@ def candidates(graph: Graph, chain: dict[str, Any]) -> tuple[list[dict[str, Any]
     # Quarantine a program the chain itself wrote and then ran: prevents it running again. Programs that were already
     # on the machine (a shell, an interpreter, an office suite) are never quarantined; stopping their use is a rule.
     dropped_any = {e["dst"] for e in graph.edges if e["relation"] in {"wrote", "renamed_to"} and e["src"] in members}
+    persistence_files = {n for f in chain["findings"] if f["code"] == "PERSISTENCE_WRITE" for n in f["nodes"]
+                         if graph.nodes.get(n, {}).get("kind") == "file"}
     dropped = dropped_any
     for edge in chain_edges:
         if edge["relation"] == "executed_as" and edge["src"] in dropped:
@@ -59,7 +61,9 @@ def candidates(graph: Graph, chain: dict[str, Any]) -> tuple[list[dict[str, Any]
             covered = {e["event_id"] for e in chain_edges if e["src"] == edge["src"] or e["dst"] == edge["src"]
                        or (e["relation"] == "executed_as" and e["src"] == edge["src"])}
             covered |= {e["event_id"] for e in chain_edges if e["src"] == edge["dst"]}
-            out.append({"kind": "quarantine_file", "action": QUARANTINE_FILE, "target": path, "covers": covered,
+            # Removing the program does not remove a start-up entry it wrote; that needs its own lasting action.
+            covered -= {e["event_id"] for e in chain_edges if e["dst"] in persistence_files}
+            out.append({"kind": "quarantine_file", "action": QUARANTINE_FILE, "target": path, "origin": "dropped_program", "covers": covered,
                         "cost": COST["quarantine_file"], "side_effects": "the file is moved to a root-only quarantine; it can be restored",
                         "requires": "the file's current SHA-256, so a different file at that path is never moved"})
 
@@ -70,8 +74,9 @@ def candidates(graph: Graph, chain: dict[str, Any]) -> tuple[list[dict[str, Any]
         for node in finding["nodes"]:
             if graph.nodes.get(node, {}).get("kind") == "file" and node in dropped_any:
                 covered = {e["event_id"] for e in chain_edges if e["dst"] == node}
+                writers = sorted({_proc_name(graph, e["src"]) for e in chain_edges if e["dst"] == node})
                 out.append({"kind": "quarantine_file", "action": QUARANTINE_FILE, "target": graph.nodes[node]["path"],
-                            "covers": covered, "cost": COST["quarantine_file"],
+                            "origin": "startup_entry", "programs": writers, "covers": covered, "cost": COST["quarantine_file"],
                             "side_effects": "the start-up entry is moved to a root-only quarantine; it can be restored",
                             "requires": "the file's current SHA-256, so a different file at that path is never moved"})
 
@@ -171,6 +176,9 @@ def rule_proposals(prevention: dict[str, Any]) -> list[dict[str, Any]]:
         if option["kind"] in {"deny_write_dir", "deny_execute_dir"}:
             rules.append({"kind": option["kind"], "path_prefix": option["target"].rstrip("/") + "/",
                           "programs": option.get("programs", []), "why": option["side_effects"]})
+        elif option["kind"] == "quarantine_file" and option.get("origin") == "startup_entry":
+            rules.append({"kind": "deny_write_dir", "path_prefix": posixpath.dirname(option["target"]).rstrip("/") + "/",
+                          "programs": option.get("programs", []), "why": "the attack added a start-up entry here"})
         elif option["kind"] == "quarantine_file":
             rules.append({"kind": "deny_execute_file", "path": option["target"], "why": "program dropped and run during the attack"})
         elif option["kind"] == "block_peer":

@@ -52,6 +52,15 @@ MASS_CHANGE_SECONDS = 120
 SENSITIVE_READS = 2
 
 
+_INTERPRETERS = {"sh", "bash", "dash", "zsh", "python", "python3", "python.exe", "pythonw.exe", "perl", "ruby", "node",
+                 "node.exe", "powershell.exe", "pwsh", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "osascript"}
+
+
+def _cmdline_paths(cmdline: str) -> list[str]:
+    tokens = re.findall(r'"([^"]+)"|\'([^\']+)\'|(\S+)', cmdline or "")
+    return [next(part for part in token if part) for token in tokens[1:40]]
+
+
 def _basename(path: str) -> str:
     return re.split(r"[\\/]", path.rstrip("\\/"))[-1].lower() if path else ""
 
@@ -227,6 +236,13 @@ def build_graph(raw_events: Iterable[dict[str, Any]]) -> Graph:
             live[(event["host"], event["pid"])] = node
             image_file = graph.node(f"file:{event['host']}:{event['image']}", kind="file", host=event["host"], path=event["image"])
             graph.edge(image_file, node, "executed_as", event)
+            # An interpreter running a script: link the script only when the command line names a file already in the
+            # graph (one some process wrote or read), so the link comes from recorded fields, never from a guess.
+            if _basename(event["image"]) in _INTERPRETERS:
+                for token in _cmdline_paths(event["cmdline"]):
+                    key = f"file:{event['host']}:{_norm_path(token)}"
+                    if key in graph.nodes and key != image_file:
+                        graph.edge(key, node, "executed_as", event)
             continue
         actor = process_for(event)
         if kind == "process_exit":
@@ -355,6 +371,8 @@ def analyse(graph: Graph) -> dict[str, Any]:
                     f"A document, mail or browser program ({parent}) started a command shell or script host ({child}). "
                     "Genuine programs rarely do this; it is how malicious documents and drive-by downloads begin.")
 
+    merged: dict[tuple[str, str, str], dict[str, Any]] = {}
+
     # 2. A file written, then started as a program, where the writer is untrusted, networked or the file is in temp.
     writes = {}
     for edge in graph.edges:
@@ -377,9 +395,16 @@ def analyse(graph: Graph) -> dict[str, Any]:
             if _TEMP_OR_DOWNLOAD.search(path):
                 reasons.append("it was written to a temporary or downloads folder")
             if reasons:
+                key = ("WRITE_THEN_EXECUTE", writer, edge["src"])
+                existing = merged.get(key)
+                if existing:  # the same file run again (or via a launcher stub): one finding, more evidence
+                    existing["nodes"] = sorted(set(existing["nodes"]) | {edge["dst"]})
+                    existing["evidence"] = sorted(set(existing["evidence"]) | {edge["event_id"]})
+                    continue
                 finding("WRITE_THEN_EXECUTE", f"{_name(graph, writer)} wrote {_basename(path)}, which was then run", "high",
                         [writer, edge["src"], edge["dst"]], [write, edge, *networked],
                         f"{path} was created by {_name(graph, writer)} and later started as a program; " + "; ".join(reasons) + ".")
+                merged[key] = findings[-1]
 
     # 3. Persistence written by something other than a package manager.
     for edge in graph.edges:
