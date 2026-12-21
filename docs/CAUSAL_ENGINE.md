@@ -74,9 +74,9 @@ Measured with real files:
 
 ## Limits
 
-- Process, file-read and network events need a collector: Sysmon on Windows (`from_sysmon`), auditd or eBPF on Linux, or an import. The current native sensor collects auth logs, file-integrity changes and persistence files only, so its events produce file nodes without attribution.
+- The Linux sensor records process starts and exits and outbound connections attributed to their process (`/proc` polling, so processes shorter than one collection interval can be missed). It does not record file reads or which program changed a file: file-integrity changes stay unattributed, and start-up or credential locations among them are listed separately. Windows needs Sysmon (`from_sysmon`).
 - The rules are hand-written and the evaluation is constructed. Real performance must be measured on recorded incidents and normal workstation activity before any accuracy is claimed.
 - Allow-lists (package managers, credential-owning programs) can be abused by an attacker who runs those programs.
 - Snapshot storage holds files up to 64 MB each and 20,000 files per folder. The key file sits on the same machine, so an attacker with the owner's rights can read it.
 - The simulator models common POSIX shell commands only. Downloaded or decoded code, and any command it does not know, is reported as not simulated rather than predicted.
-- Threat-memory rules are recorded and checked against events, but they are enforced only through the existing approval-gated actions. There is no kernel-level blocking yet.
+- Approved threat-memory rules are checked by the Linux sensor (`satark_native_sensor.py collect --rules <threat memory db>`): an event that breaks one is marked high severity and names the rule, and the rule store is trusted only if its ledger verifies. Nothing is blocked by the rule itself; blocking goes through the approval-gated endpoint actions. There is no kernel-level enforcement (eBPF/fanotify) yet.
