@@ -173,6 +173,41 @@ def from_sysmon(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+_NATIVE_FILE = {"file_added": "file_create", "file_modified": "file_write", "file_missing": "file_delete"}
+
+
+def from_native_sensor(records: Iterable[dict[str, Any]], host: str = "native") -> list[dict[str, Any]]:
+    """Map FIRSTLIGHT native sensor events (satark.native-event.v1) to raw events.
+
+    Process starts carry pid, ppid, executable and command line; connections carry the owning pid when the sensor
+    could see it; file-integrity changes carry no process and stay unattributed. A process running with effective
+    root for a non-root owner becomes an alert on that process."""
+    out: list[dict[str, Any]] = []
+    for rec in records:
+        if not isinstance(rec, dict) or rec.get("schema") != "satark.native-event.v1":
+            continue
+        kind, details = rec.get("event_type"), rec.get("details") if isinstance(rec.get("details"), dict) else {}
+        when, eid = rec.get("observed_at_unix"), str(rec.get("event_id") or "")
+        base = {"id": eid, "time": when, "host": str(rec.get("host") or host)}
+        if kind == "process_start":
+            image = details.get("executable") or details.get("process") or ""
+            out.append({**base, "type": "process_start",
+                        "process": {"pid": details.get("pid"), "ppid": details.get("ppid"), "image": image,
+                                    "cmdline": details.get("cmdline") or "", "user": str(details.get("uid", ""))}})
+            if details.get("privilege_indicator"):
+                out.append({**base, "id": eid + ":privilege", "type": "alert", "process": {"pid": details.get("pid")},
+                            "alert": {"rule": "Effective root for a non-root owner", "severity": rec.get("severity", "medium")}})
+        elif kind == "process_end":
+            out.append({**base, "type": "process_exit", "process": {"pid": details.get("pid")}})
+        elif kind == "network_connection":
+            out.append({**base, "type": "net_connect",
+                        "process": {"pid": details.get("pid"), "image": details.get("executable") or ""},
+                        "net": {"dst_ip": details.get("remote_ip") or "", "dst_port": details.get("remote_port")}})
+        elif kind in _NATIVE_FILE and rec.get("path"):
+            out.append({**base, "type": _NATIVE_FILE[kind], "file": {"path": rec["path"]}})
+    return out
+
+
 def _int(value: Any) -> int | None:
     try:
         return int(value)
@@ -485,8 +520,16 @@ def analyse(graph: Graph) -> dict[str, Any]:
                     [edge["src"], edge["dst"]], [edge], "A detector raised an alert on this entity.")
 
     chains = _chains(graph, findings, parents, kids)
+    notable = []
+    for event in graph.unattributed:  # changes nobody can be blamed for yet, but which matter on their own
+        path = event.get("path", "")
+        if path and (_PERSISTENCE.search(path) or _SENSITIVE.search(path)):
+            notable.append({"event_id": event["id"], "type": event["type"], "path": path,
+                            "why": "start-up location" if _PERSISTENCE.search(path) else "credential or key file",
+                            "time": datetime.fromtimestamp(event["time"], timezone.utc).isoformat()})
     return {"findings": findings, "chains": chains, "nodes": len(graph.nodes), "edges": len(graph.edges),
-            "unattributed_events": len(graph.unattributed), "rejected_events": graph.rejected}
+            "unattributed_events": len(graph.unattributed), "unattributed_notable": notable[:200],
+            "rejected_events": graph.rejected}
 
 
 def _chains(graph: Graph, findings: list[dict[str, Any]], parents: dict[str, str], kids: dict[str, list[str]]) -> list[dict[str, Any]]:
