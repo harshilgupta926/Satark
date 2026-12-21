@@ -31,8 +31,9 @@ def test_only_files_the_chain_wrote_are_quarantined():
     quarantined = {o["target"] for o in prevention["chosen"] + prevention["alternatives"] if o["kind"] == "quarantine_file"}
     assert "/bin/bash" not in quarantined and "/usr/bin/thunderbird" not in quarantined, "pre-existing programs are never quarantined"
     assert quarantined == {"/tmp/.x/upd", "/home/a/.config/autostart/upd.desktop"}, "only files the attack itself wrote"
-    chosen = {o["kind"]: o["target"] for o in prevention["chosen"]}
-    assert chosen.get("quarantine_file") == "/tmp/.x/upd" and chosen.get("block_peer") == PUBLIC
+    chosen = {(o["kind"], o["target"]) for o in prevention["chosen"]}
+    assert ("quarantine_file", "/tmp/.x/upd") in chosen and ("block_peer", PUBLIC) in chosen
+    assert ("quarantine_file", "/home/a/.config/autostart/upd.desktop") in chosen, "a start-up entry needs its own removal"
 
 
 def test_system_processes_are_never_proposed_for_termination():

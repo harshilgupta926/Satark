@@ -165,3 +165,14 @@ def test_large_input_is_bounded_and_fast():
     began = clock.perf_counter()
     reconstruct(events)
     assert clock.perf_counter() - began < 20
+
+
+def test_script_run_by_an_interpreter_is_linked_only_when_the_graph_knows_the_file():
+    events = [start("i1", 0, 10, 1, "/usr/bin/firefox", "/sbin/init"),
+              act("i2", 1, "file_create", 10, "/home/a/Downloads/viewer.py"),
+              start("i3", 2, 11, 1, "/usr/bin/python3", "/sbin/init", "python3 /home/a/Downloads/viewer.py --open"),
+              start("i4", 3, 12, 1, "/usr/bin/python3", "/sbin/init", "python3 /home/a/unknown.py")]
+    graph = build_graph(events)
+    linked = {graph.nodes[e["src"]]["path"] for e in graph.edges if e["relation"] == "executed_as"}
+    assert "/home/a/Downloads/viewer.py" in linked and "/home/a/unknown.py" not in linked
+    assert "WRITE_THEN_EXECUTE" in codes(reconstruct(events))
