@@ -484,6 +484,67 @@ def _decode_proc_address(value: str, ipv6: bool) -> tuple[str, int]:
     return socket.inet_ntop(family, raw), int(port_hex, 16)
 
 
+MAX_FD_LINKS = 200_000
+
+
+def socket_owners(proc_root: Path, inodes: set[int], max_links: int = MAX_FD_LINKS) -> dict[int, int]:
+    """Map socket inodes to the PID holding them, from /proc/<pid>/fd links ("socket:[inode]").
+
+    Read-only and bounded. Processes the collector may not inspect (other users without privilege) are skipped, so a
+    connection can stay unattributed; it is never assigned to a guessed process."""
+    owners: dict[int, int] = {}
+    if not inodes:
+        return owners
+    budget = max_links
+    try:
+        entries = sorted((entry for entry in os.listdir(proc_root) if entry.isdecimal()), key=int)
+    except OSError:
+        return owners
+    for entry in entries:
+        fd_dir = proc_root / entry / "fd"
+        try:
+            names = os.listdir(fd_dir)
+        except OSError:
+            continue
+        for name in names:
+            budget -= 1
+            if budget < 0:
+                return owners
+            try:
+                target = os.readlink(fd_dir / name)
+            except OSError:
+                continue
+            if target.startswith("socket:[") and target.endswith("]"):
+                try:
+                    inode = int(target[8:-1])
+                except ValueError:
+                    continue
+                if inode in inodes and inode not in owners:
+                    owners[inode] = int(entry)
+        if len(owners) == len(inodes):
+            break
+    return owners
+
+
+def _process_identity(proc_root: Path, pid: int) -> dict[str, Any]:
+    base = proc_root / str(pid)
+    identity: dict[str, Any] = {"pid": pid}
+    try:
+        identity["process"] = _read_proc_text(base / "comm").strip()[:256]
+    except OSError:
+        pass
+    try:
+        identity["executable"] = os.readlink(base / "exe")[:1024]
+    except OSError:
+        pass
+    try:
+        head, _, tail = _read_proc_text(base / "stat").rpartition(")")
+        identity["start_ticks"] = int(tail.split()[19])
+    except (OSError, ValueError, IndexError):
+        pass
+    return identity
+
+
 def scan_network_connections(proc_root: Path = Path("/proc"), max_connections: int = 8192) -> dict[str, dict[str, Any]]:
     """Read a bounded snapshot of active outbound Linux TCP/UDP sockets."""
     if not 1 <= max_connections <= 32768:
@@ -535,6 +596,11 @@ def scan_network_connections(proc_root: Path = Path("/proc"), max_connections: i
             except (ValueError, IndexError, OSError):
                 complete = False
                 continue
+    owners = socket_owners(proc_root, {record["inode"] for record in snapshot.values()})
+    for record in snapshot.values():
+        pid = owners.get(record["inode"])
+        if pid is not None:
+            record["owner"] = _process_identity(proc_root, pid)
     snapshot["_scan_complete"] = {"complete": complete}
     return snapshot
 
@@ -554,6 +620,9 @@ def network_connection_events(previous: dict[str, Any], current: dict[str, Any],
             "local_port": item["local_port"], "remote_ip": item["remote_ip"],
             "remote_port": item["remote_port"], "state": item["state"], "uid": item["uid"],
         }
+        owner = item.get("owner")
+        if isinstance(owner, dict):  # the process holding the socket, when the collector could see it
+            event["details"].update({key: owner[key] for key in ("pid", "process", "executable", "start_ticks") if key in owner})
         event["severity"] = "info"
         events.append(event)
     return events
