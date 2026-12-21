@@ -36,7 +36,7 @@ def candidates(graph: Graph, chain: dict[str, Any]) -> tuple[list[dict[str, Any]
     out: list[dict[str, Any]] = []
 
     # Terminate a process tree: cuts everything the tree did after it started. Never for system or protected programs.
-    for proc in members:
+    for proc in sorted(members):
         name = _proc_name(graph, proc)
         if name in _SYSTEM_ROOTS or name in PROTECTED_PROCESS_NAMES or name in _PACKAGE_MANAGERS:
             continue

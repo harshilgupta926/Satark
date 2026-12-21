@@ -21,6 +21,7 @@ const PUBLIC_ROUTES: Array<{ path: string; priority: number }> = [
   { path: '/cases', priority: 0.6 },
   { path: '/reports', priority: 0.5 },
   { path: '/native-sensor', priority: 0.5 },
+  { path: '/causal', priority: 0.5 },
   { path: '/learn', priority: 0.6 },
   { path: '/challenge', priority: 0.5 },
   { path: '/classroom', priority: 0.5 },

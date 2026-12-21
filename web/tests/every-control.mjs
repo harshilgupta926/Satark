@@ -42,6 +42,7 @@ const HEADINGS = {
   '/cases': /Manage saved cases/,
   '/reports': /Keep the reasoning reviewable/,
   '/native-sensor': /Inspect endpoint logs/,
+  '/causal': /Trace an attack/,
   '/learn': /Pause\. Verify\. Then act/,
   '/challenge': /Spot the scam|Welcome back/,
   '/classroom': /Teach from a live session/,
@@ -332,7 +333,7 @@ async function runViewport(browser, viewport) {
 
     '/tools': async () => {
       const cards = page.locator('article.workspace-card');
-      assert.equal(await cards.count(), 10);
+      assert.equal(await cards.count(), 11);
       assert.match(await textOf(cards.filter({ hasText: 'Link inspector' })), /never opened/);
       // The brand link on another page takes you home after its tilt.
       await click(page.getByRole('link', { name: /SATARK\./ }).first());
@@ -913,6 +914,61 @@ async function runViewport(browser, viewport) {
       await alert('This file is empty').waitFor();
     },
 
+    '/causal': async () => {
+      // Empty input is refused with a message, not a blank result.
+      await click(button('Trace the attack'));
+      await alert('Paste events or choose a file').waitFor();
+      await fill(page.locator('#causal-events'), 'not json at all');
+      await click(button('Trace the attack'));
+      await alert('No events were found').waitFor();
+      // The built-in example reconstructs a high-confidence chain with its evidence.
+      await click(button('Load the example'));
+      const chains = page.getByLabel('Attack chains');
+      await chains.waitFor();
+      const chainText = await textOf(chains);
+      assert.match(chainText, /High confidence: started from \/usr\/bin\/thunderbird/);
+      for (const title of [/thunderbird started bash/, /wrote upd, which was then run/, /changed a start-up location/, /thunderbird changed 26 files/]) assert.match(chainText, title);
+      assert.match(chainText, /Connections: 45\.33\.32\.156:443/);
+      assert.match(await textOf(page.getByLabel('Prevention proposals').first()), /quarantine file: \/tmp\/\.cache\/upd/);
+      assert.match(chainText, /kept apart/, 'the event that names no process is reported, not attributed');
+      await click(page.locator('summary', { hasText: 'Timeline' }).first());
+      assert.match(await textOf(page.locator('details').first()), /bash \(pid 200\) connected to 45\.33\.32\.156/);
+      const exported = await download(button('Export investigation'));
+      assert.equal(exported.name, 'satark-investigation.json');
+      const investigation = JSON.parse(exported.bytes.toString('utf8'));
+      assert.equal(investigation.format, 'satark.investigation.v1');
+      assert.equal(investigation.chains[0].confidence, 'high');
+      assert.equal(investigation.chains[0].affected.files_changed.filter(p => p.endsWith('.locked')).length, 24);
+      // A FIRSTLIGHT Linux sensor journal, uploaded as a file, attributes the connection to its process.
+      const journal = [
+        { schema: 'satark.native-event.v1', event_id: 'a'.repeat(64), observed_at_unix: 1800000000, event_type: 'process_start', details: { pid: 10, ppid: 1, executable: '/usr/bin/firefox' } },
+        { schema: 'satark.native-event.v1', event_id: 'b'.repeat(64), observed_at_unix: 1800000005, event_type: 'process_start', details: { pid: 20, ppid: 10, executable: '/usr/bin/bash', cmdline: 'bash -c x' } },
+        { schema: 'satark.native-event.v1', event_id: 'c'.repeat(64), observed_at_unix: 1800000006, event_type: 'network_connection', details: { pid: 20, executable: '/usr/bin/bash', remote_ip: '45.33.32.156', remote_port: 443 } },
+        { schema: 'satark.native-event.v1', event_id: 'd'.repeat(64), observed_at_unix: 1800000008, event_type: 'file_modified', path: '/etc/cron.d/upd' },
+      ].map(e => JSON.stringify(e)).join('\n');
+      await upload(page.locator('#causal-file'), { name: 'native-events.jsonl', mimeType: 'application/json', buffer: Buffer.from(journal) });
+      await status('FIRSTLIGHT native sensor').waitFor();
+      const sensorText = await textOf(page.getByLabel('Attack chains'));
+      assert.match(sensorText, /firefox started bash/);
+      assert.match(sensorText, /Connections: 45\.33\.32\.156:443/);
+      assert.match(sensorText, /\/etc\/cron\.d\/upd \(start-up location/);
+      // The script check refuses an empty script, then predicts the example without running anything.
+      await click(button('Simulate'));
+      await alert('Paste a shell script first').waitFor();
+      await fill(page.locator('#sim-home'), '/home/user');
+      await click(button('Load an example script'));
+      const simulation = page.getByLabel('Simulation result');
+      await simulation.waitFor();
+      const simText = await textOf(simulation);
+      assert.match(simText, /SIMULATED: nothing was run/);
+      assert.match(simText, /Risk: high\. Would delete 25/);
+      assert.match(simText, /\/etc\/cron\.d\/k/);
+      assert.match(simText, /Line 6: python3 helper\.py/, 'a line it cannot model is listed, not guessed');
+      await fill(page.locator('#sim-script'), 'mkdir -p ~/build\necho done');
+      await fill(page.locator('#sim-listing'), '');
+      await click(button('Simulate'));
+      await status('Risk: low').waitFor();
+    },
     '/native-sensor': async () => {
       await click(button('Analyze logs'));
       await alert('Paste auth.log lines').waitFor();
@@ -1099,7 +1155,7 @@ async function runViewport(browser, viewport) {
   };
 
   const order = ['/', '/tools', '/firstlight', '/cases', '/investigate', '/classroom', '/reports', '/url', '/qr', '/image-review', '/pdf-review',
-    '/media-review', '/file-guard', '/native-sensor', '/learn', '/challenge', '/login', '/reset-password', '/verify-email', '/accept-invitation', '/privacy', '/terms'];
+    '/media-review', '/file-guard', '/native-sensor', '/causal', '/learn', '/challenge', '/login', '/reset-password', '/verify-email', '/accept-invitation', '/privacy', '/terms'];
   for (const path of order) {
     if (only.length && !only.includes(path)) continue;
     await visit(path, scenarios[path]);

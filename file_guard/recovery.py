@@ -576,3 +576,124 @@ class Journal:
             previous = hashlib.sha256(raw.strip()).hexdigest()
             count += 1
         return {"ok": True, "entries": count}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Command line: python -m file_guard.recovery {snapshot,status,plan,apply,rotate-key,recover-interrupted}
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _investigation_paths(path: Path, root: Path) -> list[str]:
+    """Relative paths under `root` that an exported investigation says the attack changed or deleted."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    chains = data.get("chains") if isinstance(data, dict) else None
+    if not isinstance(chains, list):
+        raise RecoveryError("That file is not a SATARK investigation export (no chains).")
+    prefix = str(Path(root).resolve()).replace("\\", "/").rstrip("/") + "/"
+    fold = os.name == "nt"
+    known = {}
+    for rel, _ in _walk(root):
+        known[(prefix + rel).lower() if fold else prefix + rel] = rel
+    out = set()
+    for chain in chains:
+        affected = chain.get("affected", {}) if isinstance(chain, dict) else {}
+        for item in list(affected.get("files_changed", [])) + list(affected.get("files_deleted", [])):
+            text = str(item).replace("\\", "/")
+            key = text.lower() if fold else text
+            if key.startswith(prefix.lower() if fold else prefix):
+                out.add(known.get(key) or _safe_relpath(text[len(prefix):]))
+    return sorted(out)
+
+
+def _print_plan(plan: dict[str, Any]) -> None:
+    print(f"Plan {plan['plan_id'][:12]} from trusted snapshot #{plan['baseline_seq']}: {plan['summary']}")
+    for action in plan["actions"][:40]:
+        print(f"  {action['action']:<20} {action['path']}" + (f"  ({action['reason']})" if action.get("reason") else ""))
+    if len(plan["actions"]) > 40:
+        print(f"  ... and {len(plan['actions']) - 40} more")
+    for note in plan["notes"][:10]:
+        print(f"  note: {note['path']}: {note['note']}")
+    for warning in plan["warnings"]:
+        print("  WARNING: " + warning)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    from datetime import datetime
+
+    parser = argparse.ArgumentParser(prog="python -m file_guard.recovery", description="File Guard offline recovery.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("snapshot", "status", "plan", "apply", "rotate-key", "recover-interrupted"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("--store", type=Path, required=True, help="folder for encrypted snapshots, keys and journal")
+        cmd.add_argument("--keys", type=Path, help="key file (default: STORE/keys.json)")
+        if name in {"snapshot", "plan"}:
+            cmd.add_argument("--folder", type=Path, required=True)
+        if name == "snapshot":
+            cmd.add_argument("--label", default="")
+        if name == "plan":
+            cmd.add_argument("--investigation", type=Path, help="satark-investigation.json exported from the Trace an attack page")
+            cmd.add_argument("--before", help="use the newest snapshot taken before this time (ISO 8601 with a time zone)")
+            cmd.add_argument("--out", type=Path, default=Path("plan.json"))
+        if name == "apply":
+            cmd.add_argument("--plan", type=Path, required=True)
+            cmd.add_argument("--approve", help="the first 8 characters of the plan id, to approve without a prompt")
+    args = parser.parse_args(argv)
+    try:
+        store = SnapshotStore(args.store, KeyRing(args.keys or args.store / "keys.json"))
+        if args.command == "snapshot":
+            manifest = store.snapshot(args.folder, args.label)
+            print(f"Snapshot #{manifest['seq']}: {len(manifest['files'])} files, {len(manifest['skipped'])} skipped.")
+            for item in manifest["skipped"][:10]:
+                print(f"  skipped {item['path']}: {item['reason']}")
+        elif args.command == "status":
+            points = store.recovery_points()
+            journal = store.journal.verify()
+            print(f"{len(points['points'])} trusted snapshot(s); journal {'intact' if journal['ok'] else 'ALTERED: ' + journal['problem']}.")
+            for point in points["points"][-5:]:
+                when = datetime.fromtimestamp(point["created_at"]).isoformat(timespec="seconds")
+                print(f"  #{point['seq']} {when} {len(point['files'])} files {point['root']} {point['label']}")
+            for problem in points["problems"]:
+                print("  PROBLEM: " + problem)
+            return 0 if journal["ok"] and not points["problems"] else 3
+        elif args.command == "plan":
+            affected = _investigation_paths(args.investigation, args.folder) if args.investigation else None
+            before = None
+            if args.before:
+                parsed = datetime.fromisoformat(args.before.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    raise RecoveryError("--before needs a time zone, for example 2026-12-21T10:00:00Z")
+                before = parsed.timestamp()
+            plan = store.plan(args.folder, affected=affected, before=before)
+            _write_private(args.out, json.dumps(plan, indent=2).encode("utf-8"))
+            _print_plan(plan)
+            print(f"Saved to {args.out}. Nothing has been changed. Read it, then run: apply --plan {args.out}")
+        elif args.command == "apply":
+            plan = json.loads(args.plan.read_text(encoding="utf-8"))
+            _print_plan(plan)
+            typed = args.approve if args.approve is not None else input("Type the first 8 characters of the plan id to approve: ")
+            if len(typed.strip()) < 8 or not plan.get("plan_id", "").startswith(typed.strip()):
+                print("Not approved. Nothing was changed.")
+                return 4
+            result = store.apply(plan, store.approve(plan))
+            for row in result["results"]:
+                print(f"  {row['status']:<22} {row['path']}" + (f"  ({row['reason']})" if row.get("reason") else ""))
+            verification = result["verification"]
+            print(f"Verified: {verification['ok']} ({verification['checked']} checked). Replaced copies: {result['quarantine']}")
+            return 0 if verification["ok"] else 5
+        elif args.command == "rotate-key":
+            old = store.keys.active_id
+            store.keys.rotate()
+            counts = store.reseal()
+            store.keys.retire(old)
+            print(f"New key active; resealed {counts['blobs']} stored copies and {counts['manifests']} snapshots; old key removed.")
+        elif args.command == "recover-interrupted":
+            report = store.recover_interrupted()
+            print("No interrupted restore." if not report else "\n".join(f"  {r['path']}: {r['state']}" for r in report))
+    except RecoveryError as error:
+        print("Refused: " + str(error))
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

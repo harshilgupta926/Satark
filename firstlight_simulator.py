@@ -1,8 +1,8 @@
 """Pre-execution consequence simulator for shell scripts and command lines.
 
 SIMULATION ONLY: the script is never executed and no real file is touched. Commands are read from the text, and their
-file effects are applied with plain Python to placeholder files inside a disposable temporary folder that mirrors a
-listing of the target (names only, no contents). The report says which resources would be affected, which steps
+file effects are applied with plain Python to placeholder entries in a disposable in-memory model that mirrors a
+listing of the target (names only, no contents); nothing is written to disk. The report says which resources would be affected, which steps
 need administrator rights, which create persistence, which are destructive, and what to contain. Lines the simulator
 cannot model are listed as "not simulated" instead of being guessed.
 """
@@ -12,14 +12,12 @@ import fnmatch
 import posixpath
 import re
 import shlex
-import shutil
-import tempfile
-from pathlib import Path
 from typing import Any, Iterable
 
 MAX_SCRIPT_CHARS = 256 * 1024
 MAX_LISTING = 50_000
 LABEL = "SIMULATED: nothing was run. Consequences are predicted from the script text against placeholder files."
+DEFAULT_MODE = 0o644
 
 PERSISTENCE = re.compile(
     r"^/etc/cron|^/var/spool/cron/|/etc/systemd/system/|/lib/systemd/system/|/\.config/systemd/user/|^/etc/rc\.local$|"
@@ -45,85 +43,84 @@ def _split_commands(script: str) -> list[tuple[int, str]]:
 
 
 class _Sandbox:
-    """Placeholder files in a temporary folder standing for the real paths in the listing."""
+    """Placeholder files held in memory (path -> permission bits), standing for the real paths in the listing.
+
+    Nothing is written to disk: the model is disposable by construction and behaves the same on every platform."""
 
     def __init__(self, listing: Iterable[str], home: str):
-        self.tmp = tempfile.TemporaryDirectory(prefix="satark-sim-")
-        self.root = Path(self.tmp.name)
         self.home = home.rstrip("/") or "/root"
-        count = 0
-        for path in listing:
-            count += 1
-            if count > MAX_LISTING:
+        self.entries: dict[str, int] = {}
+        for count, path in enumerate(listing):
+            if count >= MAX_LISTING:
                 break
             self._touch(self._norm(path))
 
     def close(self) -> None:
-        self.tmp.cleanup()
+        self.entries.clear()
 
     def _norm(self, path: str) -> str:
         path = path.strip().strip("'\"").replace("\\", "/")
         if re.match(r"^[A-Za-z]:/", path):
-            path = "/" + path[3:]  # a drive letter is only a name here; everything stays inside the sandbox
+            path = "/" + path[3:]  # a drive letter is only a name here
         if path == "~" or path.startswith("~/"):
             path = self.home + path[1:]
         path = path.replace("$HOME", self.home).replace("${HOME}", self.home)
         return posixpath.normpath(path if path.startswith("/") else self.home + "/" + path)
 
-    def _real(self, path: str) -> Path:
-        return self.root / path.lstrip("/")
+    def _is_dir(self, path: str) -> bool:
+        prefix = path.rstrip("/") + "/"
+        return any(key.startswith(prefix) for key in self.entries)
 
     def _touch(self, path: str) -> None:
-        target = self._real(path)
-        if target.exists() and target.is_dir():
-            return
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b"")
+        if path not in self.entries and not self._is_dir(path):
+            self.entries[path] = DEFAULT_MODE
 
     def files(self) -> dict[str, int]:
-        return {"/" + p.relative_to(self.root).as_posix(): p.stat().st_mode for p in self.root.rglob("*") if p.is_file()}
+        return dict(self.entries)
 
     def expand(self, pattern: str) -> list[str]:
         norm = self._norm(pattern)
         if not any(ch in norm for ch in "*?["):
             return [norm]
-        matches = []
-        for path in self.files():
-            if fnmatch.fnmatchcase(path, norm) or fnmatch.fnmatchcase(path, norm.rstrip("/") + "/*"):
-                matches.append(path)
+        matches = [path for path in self.entries
+                   if fnmatch.fnmatchcase(path, norm) or fnmatch.fnmatchcase(path, norm.rstrip("/") + "/*")]
         return sorted(matches) or [norm]
 
     def remove(self, path: str, recursive: bool) -> list[str]:
-        target = self._real(path)
-        gone = []
-        if target.is_dir() and recursive:
-            gone = ["/" + p.relative_to(self.root).as_posix() for p in target.rglob("*") if p.is_file()]
-            shutil.rmtree(target)
-        elif target.is_file():
-            gone = [path]
-            target.unlink()
-        return gone
+        if path in self.entries:
+            del self.entries[path]
+            return [path]
+        if recursive and (self._is_dir(path) or path == "/"):
+            prefix = "/" if path == "/" else path.rstrip("/") + "/"
+            gone = sorted(key for key in self.entries if key.startswith(prefix))
+            for key in gone:
+                del self.entries[key]
+            return gone
+        return []
 
     def write(self, path: str) -> None:
         self._touch(path)
 
     def move(self, src: str, dst: str) -> None:
-        source, target = self._real(src), self._real(dst)
-        if not source.exists():
+        if src not in self.entries and not self._is_dir(src):
             self._touch(src)
-        if target.is_dir():
-            target = target / source.name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(source), str(target))
+        if self._is_dir(dst):
+            dst = dst.rstrip("/") + "/" + posixpath.basename(src)
+        if src in self.entries:
+            self.entries[dst] = self.entries.pop(src)
+            return
+        prefix = src.rstrip("/") + "/"
+        for key in sorted(k for k in self.entries if k.startswith(prefix)):
+            self.entries[dst.rstrip("/") + "/" + key[len(prefix):]] = self.entries.pop(key)
 
     def chmod(self, path: str, mode: str) -> None:
-        target = self._real(path)
-        if not target.exists():
-            self._touch(path)
+        self._touch(path)
+        if path not in self.entries:
+            return
         if re.fullmatch(r"[0-7]{3,4}", mode):
-            target.chmod(int(mode, 8) & 0o777)
+            self.entries[path] = int(mode, 8) & 0o777
         elif "+x" in mode:
-            target.chmod(target.stat().st_mode | 0o111)
+            self.entries[path] |= 0o111
 
 
 def simulate(script: str, *, listing: Iterable[str] = (), home: str = "/home/user", as_root: bool = False) -> dict[str, Any]:
@@ -231,7 +228,7 @@ def _simulate_command(box: _Sandbox, command: str, as_root: bool) -> dict[str, A
             if program == "mv":
                 box.move(src, dest)
             else:
-                box.write(dest if not box._real(dest).is_dir() else dest + "/" + posixpath.basename(src))
+                box.write(dest if not box._is_dir(dest) else dest.rstrip("/") + "/" + posixpath.basename(src))
         step.update(effect=f"{'moves' if program == 'mv' else 'copies'} {len(sources)} item(s) to {dest}")
         mark([dest, *sources])
         return step
@@ -277,7 +274,8 @@ def _simulate_command(box: _Sandbox, command: str, as_root: bool) -> dict[str, A
         return step
     if program in {"iptables", "nft", "ufw", "firewall-cmd", "netsh"}:
         step.update(effect="changes firewall rules", needs_admin=True,
-                    destructive=bool(re.search(r"\b(?:-F|flush|disable|stop|reset)\b", " ".join(args))), why="may remove network protection")
+                    destructive=bool(re.search(r"(?:^|\s)(?:-F|--flush|flush|disable|stop|reset)(?:\s|$)", " ".join(args))),
+                    why="may remove network protection")
         return step
     if program in {"curl", "wget", "scp", "rsync", "nc", "ncat", "ftp"}:
         outputs = [args[i + 1] for i, a in enumerate(args[:-1]) if a in {"-o", "-O", "--output"}]

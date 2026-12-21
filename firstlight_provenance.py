@@ -471,8 +471,8 @@ def analyse(graph: Graph) -> dict[str, Any]:
             continue
         tree = _descendants(proc, kids) | {proc}
         # A rename is one changed file (its old name), not two.
-        changes = sorted((e for node in tree for e in _out(graph, node, {"wrote", "deleted", "renamed"})),
-                         key=lambda e: e["time"])
+        changes = sorted((e for node in sorted(tree) for e in _out(graph, node, {"wrote", "deleted", "renamed"})),
+                         key=lambda e: (e["time"], e["event_id"]))
         files = {e["dst"] for e in changes}
         if len(files) < MASS_CHANGE_FILES:
             continue
@@ -544,7 +544,7 @@ def _chains(graph: Graph, findings: list[dict[str, Any]], parents: dict[str, str
             lineage = _lineage(graph, proc, parents)
             trimmed = [n for n in lineage if _name(graph, n) not in _SYSTEM_ROOTS] or lineage[:1]
             roots.add(trimmed[-1])
-        root = sorted(roots, key=lambda n: graph.nodes[n]["first_seen"])[0]
+        root = sorted(roots, key=lambda n: (graph.nodes[n]["first_seen"], n))[0]
         groups.setdefault(root, []).append(item)
     chains = []
     for root, items in groups.items():

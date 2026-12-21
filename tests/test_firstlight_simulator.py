@@ -1,5 +1,3 @@
-import os
-
 from firstlight_simulator import LABEL, simulate
 
 HOME = "/home/user"
@@ -60,6 +58,10 @@ def test_paths_cannot_escape_the_sandbox():
 
 def test_mass_chmod_is_reported():
     result = simulate("chmod 777 ~/docs/*", listing=LISTING, home=HOME)
-    if os.name == "posix":
-        assert len(result["affected"]["permissions_changed"]) == 40
+    assert len(result["affected"]["permissions_changed"]) == 40
     assert result["needs_admin"]
+
+
+def test_flushing_the_firewall_is_destructive():
+    assert simulate("iptables -F", home=HOME)["destructive"]
+    assert not simulate("iptables -A INPUT -p tcp --dport 22 -j ACCEPT", home=HOME)["destructive"]
