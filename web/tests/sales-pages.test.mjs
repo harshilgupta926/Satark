@@ -69,18 +69,21 @@ test('sitemap lists public routes and robots hides account and API routes', asyn
   const robots = (await load('../src/app/robots.ts')).default;
   const entries = sitemap();
   const urls = entries.map((e) => e.url);
-  const base = 'https://satark-rose.vercel.app';
-  assert.ok(urls.includes(base));
-  for (const p of ['/accuracy', '/plans', '/investigate', '/privacy', '/terms']) assert.ok(urls.includes(base + p), p);
+  // Parse every entry and compare exact origins and paths (not substrings).
+  const parsed = urls.map((u) => new URL(u));
+  assert.ok(parsed.every((u) => u.origin === 'https://satark-rose.vercel.app'), 'every sitemap URL is on the SATARK origin');
+  const paths = parsed.map((u) => u.pathname.replace(/\/$/, '') || '/');
+  assert.ok(paths.includes('/'));
+  for (const p of ['/accuracy', '/plans', '/investigate', '/privacy', '/terms']) assert.ok(paths.includes(p), p);
   assert.equal(new Set(urls).size, urls.length);
   for (const p of ['/login', '/reset-password', '/verify-email', '/accept-invitation', '/api']) {
-    assert.ok(!urls.some((u) => u.startsWith(base + p)), `${p} must not be in the sitemap`);
+    assert.ok(!paths.some((path) => path === p || path.startsWith(p + '/')), `${p} must not be in the sitemap`);
   }
   const r = robots();
   const rule = [].concat(r.rules)[0];
   assert.equal(rule.userAgent, '*');
   for (const p of ['/login', '/reset-password', '/verify-email', '/accept-invitation', '/api']) assert.ok(rule.disallow.includes(p), p);
-  assert.equal(r.sitemap, `${base}/sitemap.xml`);
+  assert.equal(r.sitemap, 'https://satark-rose.vercel.app/sitemap.xml');
 });
 
 test('every sitemap route has a page in the app', async () => {
