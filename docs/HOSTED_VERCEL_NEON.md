@@ -5,7 +5,7 @@ Accounts, shared cases, evidence, FIRSTLIGHT investigations and endpoint sensors
 | Part | Where it runs |
 |---|---|
 | Website | Existing Vercel project (`web/`, satark-rose.vercel.app) |
-| API | A second Vercel project from the repository root (`pyproject.toml` → `firstlight_api:app`, region Singapore) |
+| API | Vercel project `satark-api` (https://satark-api.vercel.app) from the repository root: `pyproject.toml` → `firstlight_api:app`; framework FastAPI and region sin1 are set in its project settings, not in a vercel.json (a root vercel.json would also affect the website project) |
 | Database | Neon project `satark-production` (Singapore, Postgres 17), migrated to `20261221_0015` with row-level security |
 | Evidence | PostgreSQL (`SATARK_EVIDENCE_BACKEND=database`) |
 | Investigation worker | GitHub Actions every 5 minutes (`.github/workflows/firstlight-worker.yml`), separate `satark_worker` login |
