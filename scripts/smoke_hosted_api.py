@@ -16,6 +16,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sys
 import time
@@ -61,8 +62,15 @@ class Check:
         return bool(ok)
 
 
+def protection_headers() -> dict:
+    """Reach a Vercel preview behind Deployment Protection with the caller's short-lived development token (run under
+    `vercel env run`); the token is only sent as a header, never printed."""
+    token = os.environ.get("VERCEL_OIDC_TOKEN", "").strip()
+    return {"x-vercel-trusted-oidc-idp-token": token} if token else {}
+
+
 def client(base: str, forwarded_https: bool) -> httpx.Client:
-    headers = {"Origin": base.rstrip("/")}
+    headers = {"Origin": base.rstrip("/"), **protection_headers()}
     if forwarded_https:
         headers["X-Forwarded-Proto"] = "https"
     return httpx.Client(base_url=base, headers=headers, timeout=60, follow_redirects=False)
@@ -125,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:
         events = [event_record("smoke:auth", "auth_failed", f"Failed password for invalid user smoke{i} from 192.0.2.{i} port 22".encode(),
                                observed_at=int(time.time()) - 60 + i, cursor=f"smoke-{tag}-{i}") for i in range(3)]
         body, headers = create_signed_batch(sensor["sensor_id"], events, bytes.fromhex(sensor["sensor_key"]))
-        with httpx.Client(base_url=base, timeout=60, headers={"X-Forwarded-Proto": "https"} if local else {}) as device:
+        device_headers = {**protection_headers(), **({"X-Forwarded-Proto": "https"} if local else {})}
+        with httpx.Client(base_url=base, timeout=60, headers=device_headers) as device:
             sent = device.post("/api/firstlight/native-sensors/events", content=body, headers=headers)
             check("signed sensor batch accepted", sent.status_code == 202 and sent.json().get("received") == 3, sent.text[:200])
             replay = device.post("/api/firstlight/native-sensors/events", content=body, headers=headers)
