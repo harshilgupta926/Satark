@@ -28,7 +28,7 @@ jobs:
       - name: Install pip-audit
         run: python -m pip install --upgrade pip pip-audit
       - name: Audit Streamlit and local analysis runtime
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r ml/requirements.txt
       - name: Audit self-hosted API runtime
         run: pip-audit -r firstlight-api-requirements.txt
       - name: Audit optional local transcription runtime
