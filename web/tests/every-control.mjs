@@ -119,7 +119,9 @@ async function runViewport(browser, viewport) {
     viewport: { width: viewport.width, height: viewport.height },
     isMobile: viewport.mobile, hasTouch: viewport.mobile, acceptDownloads: true,
     // Separate per-run client key for the per-client analysis rate limit, so desktop and mobile runs do not share a bucket.
-    extraHTTPHeaders: { 'x-real-ip': 'every-control-' + viewport.name + '-' + process.pid },
+    extraHTTPHeaders: { 'x-real-ip': 'every-control-' + viewport.name + '-' + process.pid,
+      // A Vercel preview behind Deployment Protection: run under `vercel env run` to send the short-lived token.
+      ...(process.env.VERCEL_OIDC_TOKEN ? { 'x-vercel-trusted-oidc-idp-token': process.env.VERCEL_OIDC_TOKEN } : {}) },
   });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   await context.addInitScript(installKeyFunction);
@@ -134,7 +136,9 @@ async function runViewport(browser, viewport) {
   // A step may declare that the server is expected to refuse with HTTP 422 (for example the link survey on a private address).
   let expectRefusal = false;
   const watch = (p, label) => {
-    p.on('console', msg => { if (msg.type() === 'error' && !(expectRefusal && /status of 422/.test(msg.text()))) issues.push(`${label} console error: ${msg.text()}`); });
+    // Vercel injects its feedback toolbar into previews and SATARK's CSP blocks it; that platform script alone is ignored.
+    const vercelToolbar = text => /^Loading the script 'https:\/\/vercel\.live\/[^']*' violates the following Content Security Policy/.test(text);
+    p.on('console', msg => { if (msg.type() === 'error' && !(expectRefusal && /status of 422/.test(msg.text())) && !vercelToolbar(msg.text())) issues.push(`${label} console error: ${msg.text()}`); });
     p.on('pageerror', error => issues.push(`${label} uncaught: ${error.message}`));
     p.on('requestfailed', request => {
       const failure = request.failure()?.errorText || '';
@@ -1175,8 +1179,16 @@ const browser = await chromium.launch({
   ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
 });
 try {
-  const health = await (await fetch(base + '/api/health')).json();
-  assert.equal(health?.checks?.persistentStorage?.configured, false, 'this test needs a server in browser-only mode (no SATARK API configured)');
+  const protection = process.env.VERCEL_OIDC_TOKEN ? { 'x-vercel-trusted-oidc-idp-token': process.env.VERCEL_OIDC_TOKEN } : {};
+  const health = await (await fetch(base + '/api/health', { headers: protection })).json();
+  if (health?.checks?.persistentStorage?.configured !== false) {
+    // A deployment in account mode: only pages whose behaviour does not depend on the mode may run here, and only on
+    // request. Account features are covered by tests/hosted-journey.mjs.
+    const modeIndependent = new Set(['/causal', '/url', '/qr', '/file-guard', '/native-sensor', '/image-review', '/pdf-review',
+      '/media-review', '/privacy', '/terms', '/learn', '/challenge', '/tools']);
+    assert.ok(process.env.EVERY_CONTROL_ALLOW_HOSTED === '1' && only.length && only.every(route => modeIndependent.has(route)),
+      'this test needs a server in browser-only mode (no SATARK API configured), or EVERY_CONTROL_ALLOW_HOSTED=1 with mode-independent EVERY_CONTROL_ROUTES');
+  }
   for (const viewport of [
     { name: 'desktop', width: 1366, height: 900, mobile: false },
     { name: 'mobile', width: 375, height: 812, mobile: true },
